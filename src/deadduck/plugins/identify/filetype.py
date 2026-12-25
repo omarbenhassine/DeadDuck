@@ -42,6 +42,7 @@ SIGNATURES = [
     (0, b"regf", "windows/registry-hive"),
     (0, b"ITSF", "windows/chm"),
     (0, b"\xe4\x52\x5c\x7b\x8c\xd8\xa7\x4d\xae\xb1\x53\x78\xd0\x29\x96\xd3", "document/onenote"),
+    (0, b"#@~^", "script/encoded"),
     (0, b"dex\n", "android/dex"),
     (0, b"\x00asm", "web/wasm"),
     (0, b"\xcf\xfa\xed\xfe", "macos/macho"),
