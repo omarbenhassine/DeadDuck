@@ -107,3 +107,10 @@ kind = "tool"
 licence = "LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause AND LicenseRef-unRAR"
 use = "separate-download"
 source = "https://github.com/ip7z/7zip/blob/26.06/DOC/License.txt"
+
+[[component]]
+name = "lief"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/lief-project/LIEF"
