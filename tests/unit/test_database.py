@@ -58,6 +58,13 @@ def example_run() -> Run:
                 Origin.RULE,
                 ("T1059.001",),
             ),
+            Finding(
+                "Signed",
+                Severity.INFO,
+                Confidence.MEDIUM,
+                (Evidence(A, EvidenceKind.OFFSET, 0, 4),),
+                reassuring=True,
+            ),
         ),
         indicators=(Indicator("domain", "example.com", "found in a string"),),
         facts={"sections": [{"name": ".text\x00", "entropy": 7.5}]},

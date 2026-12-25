@@ -169,3 +169,10 @@ def test_random_damage_never_escapes_the_checker() -> None:
         except ResultError:
             continue
         assert all(isinstance(finding, Finding) for finding in result.findings)
+
+
+def test_reassuring_finding_must_be_harmless() -> None:
+    good = {**FINDING, "severity": "info", "reassuring": True}
+    assert check(findings=[good]).findings[0].reassuring
+    assert "reassuring" in check(findings=[{**FINDING, "reassuring": True}]).dropped[0]
+    assert "reassuring" in check(findings=[{**good, "reassuring": 1}]).dropped[0]

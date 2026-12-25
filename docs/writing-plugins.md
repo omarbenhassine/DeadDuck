@@ -70,6 +70,7 @@ Only `contract` is required.
 - **Severity** is `info`, `low`, `medium` or `high`. **Confidence** is `low`, `medium` or `high`.
 - **Evidence** is an `offset` with a length, a `line` counted from 1, or a `function` address.
 - **`rule`**, optional in a finding, names the detection rule behind it.
+- **`reassuring`**, optional in a finding of severity `info`, marks something that speaks against the file being malicious, such as a valid signature. It is shown beside the verdict, but never lowers it.
 - **`files`** gives an extracted file its real name and says how it was obtained: `extracted`, `decoded` or `unpacked`. Write the file itself under a name you choose, because a name from a sample may be hostile.
 
 DeadDuck refuses a result with the wrong shape. It drops any claim whose evidence lies outside the file, and says so.
