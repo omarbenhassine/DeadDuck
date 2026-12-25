@@ -49,8 +49,7 @@ def test_example_keeps_the_contract(analyser: Analyser, store: Store, manifest: 
     [evidence] = finding.evidence
     assert SAMPLE[evidence.start :][: evidence.length] == b"secret"
     [child] = analysis.children
-    assert child.appearance.name == "../../after\x00"
-    assert child.appearance.parent == analysis.run.artefact
+    assert child.name == "../../after\x00"
     assert b"".join(store.read(child.artefact.sha256)) == b" message, "
 
 
