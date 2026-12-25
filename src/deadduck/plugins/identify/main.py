@@ -4,11 +4,11 @@ import hashlib
 import math
 import mmap
 
+import deadduck_text as text
 import numpy
 from deadduck_plugin import SAMPLE, Result
 from magika import Magika
 
-from deadduck.plugins.identify import text
 from deadduck.plugins.identify.filetype import HEAD, decide
 
 MB = 1024 * 1024

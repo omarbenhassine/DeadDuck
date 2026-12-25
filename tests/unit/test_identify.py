@@ -1,9 +1,9 @@
 import struct
 
 import pytest
+from deadduck_text import indicators, strings
 
 from deadduck.plugins.identify.filetype import decide
-from deadduck.plugins.identify.text import indicators, strings
 
 PE_START = 0x80
 

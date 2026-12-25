@@ -1,0 +1,15 @@
+name = "floss"
+version = "1.0.0"
+contract = 1
+accepts = ["windows/exe", "windows/dll"]
+level = "L2"
+licence = "MIT"
+produces = ["facts", "finding", "indicator"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.floss.main"]
+slow = true
+
+[limits]
+seconds = 600
+memory_mb = 3072
+output_mb = 1

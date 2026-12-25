@@ -1,11 +1,29 @@
 """Builds small, harmless Windows programs. Their code is one instruction that returns."""
 
 import struct
+from collections.abc import Callable
 from dataclasses import dataclass
 
 ALIGN_FILE, ALIGN_MEMORY = 0x200, 0x1000
 CODE, DATA, WRITABLE_CODE = 0x60000020, 0xC0000040, 0xE0000020
 RETURN = b"\xc3"
+
+
+def call(address: int, position: int) -> bytes:
+    """Machine code that calls the function whose address is stored at ``address``.
+
+    ``position`` is where in the code section this instruction starts.
+    """
+    return b"\xff\x15" + struct.pack("<i", address - (ALIGN_MEMORY + position + 6))
+
+
+def spelled_out(text: bytes) -> bytes:
+    """Machine code that puts ``text`` together on the stack, one letter at a time."""
+    letters = b"".join(b"\xc6\x44\x24" + bytes([i + 32, c]) for i, c in enumerate(text + b"\x00"))
+    return b"\x48\x81\xec\x88\x00\x00\x00" + letters + b"\x48\x8d\x4c\x24\x20"
+
+
+LEAVE = b"\x48\x81\xc4\x88\x00\x00\x00" + RETURN
 
 
 @dataclass
@@ -19,8 +37,9 @@ def up(value: int, step: int) -> int:
     return -(-value // step) * step
 
 
-def import_table(libraries: dict[str, list[str]], base: int) -> bytes:
-    """The import section, for loading at address ``base``."""
+def import_table(libraries: dict[str, list[str]], base: int) -> tuple[bytes, dict[str, int]]:
+    """The import section for address ``base``, and where each function's address will be."""
+    found = {}
     descriptors = bytearray(20 * (len(libraries) + 1))
     body = bytearray()
 
@@ -35,7 +54,8 @@ def import_table(libraries: dict[str, list[str]], base: int) -> bytes:
         table = struct.pack(f"<{len(names) + 1}Q", *names, 0)
         lookup, addresses, name = add(table), add(table), add(library.encode() + b"\x00")
         struct.pack_into("<5I", descriptors, 20 * number, lookup, 0, 0, name, addresses)
-    return bytes(descriptors + body)
+        found.update({function: addresses + 8 * i for i, function in enumerate(functions)})
+    return bytes(descriptors + body), found
 
 
 def resource_table(content: bytes, base: int, kind: int = 10) -> bytes:
@@ -57,15 +77,18 @@ def program(
     overlay: bytes = b"",
     entry: int | None = None,
     dotnet: bool = False,
+    code: Callable[[dict[str, int]], bytes] | None = None,
 ) -> bytes:
-    """A 64-bit Windows program."""
+    """A 64-bit Windows program. ``code`` gets the address of each import, and may use one page."""
     sections = [Section(".text", RETURN * 64, CODE), *(sections or [])]
     directories = [(0, 0)] * 16
     address = ALIGN_MEMORY
     for section in sections:
         address += up(max(len(section.content), 1), ALIGN_MEMORY)
     if imports:
-        content = import_table(imports, address)
+        content, addresses = import_table(imports, address)
+        if code:
+            sections[0].content = code(addresses)
         sections.append(Section(".idata", content))
         directories[1] = (address, 20 * (len(imports) + 1))
         address += up(len(content), ALIGN_MEMORY)

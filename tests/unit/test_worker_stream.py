@@ -102,6 +102,9 @@ def test_analyser_failure_is_reported(tmp_path: Path, store: Store) -> None:
     result = run(tmp_path, store, frame(b"L", b"crashed") + frame(b"E", b"3"))
     assert (result.outcome, result.log) == (Outcome.FAILED, "crashed")
     assert "exit code 3" in result.message
+    killed = run(tmp_path, store, frame(b"E", b"137"))
+    assert killed.outcome is Outcome.FAILED
+    assert "out of memory" in killed.message
 
 
 def test_a_failing_store_is_not_hidden(tmp_path: Path, store: Store) -> None:
