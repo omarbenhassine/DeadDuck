@@ -12,3 +12,15 @@ def printable(text: str, longest: int = 200) -> str:
         for letter in text[: longest + 1]
     )
     return shown if len(shown) <= longest else shown[: longest - 1] + "…"
+
+
+def defanged(kind: str, value: str) -> str:
+    """An address that cannot be clicked or opened by accident."""
+    if kind == "url":
+        start, colon, rest = value.partition("://")
+        host, slash, path = rest.partition("/")
+        scheme = start.lower().replace("http", "hxxp")
+        return f"{scheme}{colon}{host.replace('.', '[.]')}{slash}{path}" if colon else value
+    if kind in ("domain", "ip", "email"):
+        return value.replace(".", "[.]").replace("@", "[@]")
+    return value

@@ -25,6 +25,7 @@ from deadduck.core.model import (
     Run,
     Severity,
 )
+from deadduck.core.text import defanged
 from deadduck.core.workspace import Workspace
 
 from .test_schedule import ALL, INSPECT, FakeAnalyser
@@ -271,4 +272,16 @@ def test_tree_with_a_file_inside_itself() -> None:
     ],
 )
 def test_addresses_cannot_be_clicked(kind: str, value: str, shown: str) -> None:
-    assert show.defanged(kind, value) == shown
+    assert defanged(kind, value) == shown
+
+
+def test_reports_are_written_and_never_overwritten(desk: Desk) -> None:
+    desk.run("scan", desk.file("note", "a"))
+    page, data = str(desk.folder / "r.html"), desk.folder / "r.json"
+    assert desk.run("report", "1", page) == (0, f"Wrote {page}\n")
+    assert "No threat found" in Path(page).read_text()
+    assert desk.run("report", "1", page)[0] == 1
+    assert desk.run("report", "1", str(data))[0] == 0
+    assert json.loads(data.read_text()) == desk.json("case", "1")
+    code, text = desk.run("report", "1", str(desk.folder / "r.txt"))
+    assert (code, "must end in" in text) == (1, True)

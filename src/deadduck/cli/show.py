@@ -4,16 +4,11 @@ import json
 from collections.abc import Iterable, Iterator
 from typing import Any
 
-from deadduck.core.text import printable
+from deadduck.core import report
+from deadduck.core.text import defanged, printable
 
-RESULTS = {
-    "malicious": "Malicious",
-    "suspicious": "Suspicious",
-    "no-threat-found": "No threat found",
-    "unknown": "Unknown",
-}
+RESULTS = {name: words[0] for name, words in report.RESULTS.items()}
 COLOURS = {"malicious": "31;1", "suspicious": "33;1", "no-threat-found": "36", "unknown": "35"}
-SEVERITIES = ("high", "medium", "low", "info")
 WIDTH = 72
 SAMPLE = 256  # bytes of evidence to show
 
@@ -84,7 +79,7 @@ def next_step(view: dict[str, Any]) -> str:
 
 def findings(view: dict[str, Any]) -> Iterator[str]:
     names = {file["sha256"]: file["found"][0]["name"] for file in view["files"]}
-    order = {name: place for place, name in enumerate(SEVERITIES)}
+    order = {name: place for place, name in enumerate(report.SEVERITIES)}
     for finding in sorted(view["findings"], key=lambda f: (order[f["severity"]], f["id"])):
         where = printable(names.get(finding["file"], finding["file"][:12]), 40)
         yield f"  F-{finding['id']:<5} {finding['severity']:6}  {claim(finding)}  ({where})"
@@ -121,18 +116,6 @@ def tree(view: dict[str, Any]) -> Iterator[str]:
             )
 
 
-def defanged(kind: str, value: str) -> str:
-    """An address that cannot be clicked or opened by accident."""
-    if kind == "url":
-        start, colon, rest = value.partition("://")
-        host, slash, path = rest.partition("/")
-        scheme = start.lower().replace("http", "hxxp")
-        return f"{scheme}{colon}{host.replace('.', '[.]')}{slash}{path}" if colon else value
-    if kind in ("domain", "ip", "email"):
-        return value.replace(".", "[.]").replace("@", "[@]")
-    return value
-
-
 def indicators(view: dict[str, Any], *, raw: bool) -> Iterator[str]:
     for item in view["indicators"]:
         value = item["value"] if raw else defanged(item["kind"], item["value"])
@@ -156,14 +139,7 @@ def finding(
     for where, start, data in pieces:
         yield ""
         yield f"EVIDENCE  {where}"
-        yield from hexadecimal(data, start)
-
-
-def hexadecimal(data: bytes, start: int) -> Iterator[str]:
-    for at in range(0, len(data), 16):
-        row = data[at : at + 16]
-        letters = "".join(chr(byte) if 32 <= byte < 127 else "." for byte in row)
-        yield f"  {start + at:08x}  {row.hex(' '):47}  {letters}"
+        yield from (f"  {row}" for row in report.hexadecimal(data, start))
 
 
 def file(entry: dict[str, Any], view: dict[str, Any]) -> Iterator[str]:

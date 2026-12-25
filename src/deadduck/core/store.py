@@ -150,6 +150,16 @@ class Store:
         if digest.hexdigest() != sha256:
             raise StoreError(f"{sha256} does not contain the file it is named after")
 
+    def read_part(self, sha256: str, start: int, length: int) -> bytes:
+        """Some bytes of a sample, to show as evidence."""
+        kept, at = b"", 0
+        for chunk in self.read(sha256):
+            kept += chunk[max(start - at, 0) : max(start + length - at, 0)]
+            at += len(chunk)
+            if at >= start + length:
+                break
+        return kept
+
     def export(self, sha256: str, target: Path) -> None:
         """Write the sample to a new AES-encrypted ZIP with the password ``infected``."""
         try:

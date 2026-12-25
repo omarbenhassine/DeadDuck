@@ -17,6 +17,7 @@ from typing import Any, BinaryIO
 from deadduck import __version__
 from deadduck.cli import show
 from deadduck.cli.doctor import examine
+from deadduck.core import report
 from deadduck.core.database import DatabaseError
 from deadduck.core.model import Case, EvidenceKind, Result
 from deadduck.core.overview import describe_finding
@@ -99,6 +100,14 @@ def build_parser() -> argparse.ArgumentParser:
     export = add("export", "Write a sample to a ZIP with the password: infected")
     export.add_argument("file", help="the start of the file's SHA-256")
     export.add_argument("target", type=Path, help="the new ZIP file")
+    written = add("report", "Write a report that opens without a network")
+    written.add_argument("case")
+    written.add_argument(
+        "target",
+        nargs="?",
+        type=Path,
+        help="new file ending in .html or .json (default: deadduck-case-NUMBER.html)",
+    )
     purge = add("purge", "Delete a case and its samples for good")
     purge.add_argument("case")
     purge.add_argument("--yes", action="store_true", help="do not ask")
@@ -333,7 +342,7 @@ def _show_finding(workspace: Workspace, number: int, asked: Any) -> int:
     for piece in item["evidence"]:
         start, length = piece["start"], piece.get("length")
         if piece["kind"] == EvidenceKind.OFFSET:
-            data = _read(workspace, run.artefact, start, min(length, show.SAMPLE))
+            data = workspace.store.read_part(run.artefact, start, min(length, show.SAMPLE))
             more = f", the first {show.SAMPLE} shown" if length > show.SAMPLE else ""
             pieces.append((f"offset {start:#x}, {length} bytes{more}", start, data))
         elif piece["kind"] == EvidenceKind.FUNCTION:
@@ -342,17 +351,6 @@ def _show_finding(workspace: Workspace, number: int, asked: Any) -> int:
             pieces.append((f"{piece['kind']} {start}", start, b""))
     _print(show.finding(item, name, pieces))
     return 0
-
-
-def _read(workspace: Workspace, sha256: str, start: int, length: int) -> bytes:
-    """Part of a sample. The bytes are only shown, never interpreted."""
-    kept, at = b"", 0
-    for chunk in workspace.store.read(sha256):
-        kept += chunk[max(start - at, 0) : max(start + length - at, 0)]
-        at += len(chunk)
-        if at >= start + length:
-            break
-    return kept
 
 
 def _show_file(workspace: Workspace, sha256: str, asked: Any) -> int:
@@ -395,6 +393,25 @@ def _export(workspace: Workspace, asked: Any) -> int:
         _print_json({"sha256": sha256, "target": str(asked.target), "password": "infected"})
     else:
         print(f"Wrote {asked.target}. This may be live malware. The password is: infected")
+    return 0
+
+
+def _report(workspace: Workspace, asked: Any) -> int:
+    case = _case(workspace, asked.case)
+    target = asked.target or Path(f"deadduck-case-{show.case_name(case.id)}.html")
+    view = workspace.overview(case)
+    if target.suffix == ".json":
+        content = json.dumps(view, indent=2) + "\n"
+    elif target.suffix in (".html", ".htm"):
+        content = report.html(view, workspace.store.read_part)
+    else:
+        raise UsageError("the report's name must end in .html or .json")
+    with target.open("x", encoding="utf-8") as file:
+        file.write(content)
+    if asked.json:
+        _print_json({"case": case.id, "report": str(target)})
+    else:
+        print(f"Wrote {target}")
     return 0
 
 
@@ -464,6 +481,7 @@ COMMANDS = {
     "tree": _tree,
     "iocs": _iocs,
     "export": _export,
+    "report": _report,
     "purge": _purge,
     "plugins": _plugins,
     "doctor": _doctor,
