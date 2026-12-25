@@ -105,6 +105,10 @@ class Runner:
         options = json.loads(self._ask("info", "--format", "{{json .SecurityOptions}}")) or []
         return any(option.startswith("name=apparmor") for option in options)
 
+    def image_id(self, image: str) -> str:
+        """The exact version of an image, which changes whenever its contents do."""
+        return self._ask("image", "inspect", "--format", "{{.Id}}", image)
+
     def _options(self, name: str, limits: Limits, sample_size: int, seccomp: str) -> list[str]:
         # The sample and results live in the container's memory-backed /tmp.
         disk_mb = sample_size // MB + limits.output_mb + 16
