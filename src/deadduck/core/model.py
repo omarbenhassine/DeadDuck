@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Any
 
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -110,6 +111,15 @@ class Appearance:
 
 
 @dataclass(frozen=True)
+class Child:
+    """A file that a plugin took out of another one."""
+
+    artefact: Artefact
+    name: str  # hostile text, never a path to use
+    how: How
+
+
+@dataclass(frozen=True)
 class Evidence:
     artefact: str
     kind: EvidenceKind
@@ -163,6 +173,7 @@ class Run:
     message: str = ""
     findings: tuple[Finding, ...] = ()
     indicators: tuple[Indicator, ...] = ()
+    facts: dict[str, Any] = field(default_factory=dict)  # such as sections or hashes
     started: datetime = field(default_factory=now)
     id: int | None = None  # set when saved
 
@@ -170,6 +181,30 @@ class Run:
         check_sha256(self.artefact)
         if self.outcome not in (Outcome.OK, Outcome.INCOMPLETE) and self.findings:
             raise ValueError("a run that did not finish cannot have findings")
+
+
+class JobState(StrEnum):
+    WAITING = "waiting"
+    RUNNING = "running"
+    HELD = "held"  # a case limit was reached; it runs if the analyst raises the limit
+    DONE = "done"
+    CANCELLED = "cancelled"
+
+
+@dataclass(frozen=True)
+class Job:
+    """One plugin, with exact settings, to run on one artefact of a case."""
+
+    case_id: int
+    artefact: str
+    plugin: str
+    plugin_version: str
+    settings: str
+    state: JobState = JobState.WAITING
+    reason: str = ""
+    attempts: int = 0
+    run_id: int | None = None
+    id: int | None = None  # set when saved
 
 
 @dataclass(frozen=True)

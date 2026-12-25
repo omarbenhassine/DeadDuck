@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from importlib.resources import files
@@ -13,12 +13,15 @@ from deadduck.core.model import (
     Appearance,
     Artefact,
     Case,
+    Child,
     Confidence,
     Evidence,
     EvidenceKind,
     Finding,
     How,
     Indicator,
+    Job,
+    JobState,
     Origin,
     Outcome,
     Result,
@@ -133,11 +136,7 @@ class Database:
         if appearance.artefact != artefact.sha256:
             raise ValueError("the appearance describes a different artefact")
         with self._change():
-            self._db.execute(
-                "INSERT INTO artefacts (sha256, size, type) VALUES (?, ?, ?)"
-                " ON CONFLICT (sha256) DO UPDATE SET type = coalesce(excluded.type, type)",
-                (artefact.sha256, artefact.size, artefact.type),
-            )
+            self._insert_artefact(artefact)
             added = self._db.execute(
                 "INSERT INTO appearances (case_id, artefact, name, parent, how)"
                 " VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
@@ -154,62 +153,76 @@ class Database:
         return Artefact(row["sha256"], row["size"], row["type"]) if row else None
 
     def appearances(self, case_id: int) -> list[Appearance]:
+        return [appearance for _, appearance in self.new_appearances(case_id, 0)]
+
+    def new_appearances(self, case_id: int, after: int) -> list[tuple[int, Appearance]]:
+        """Appearances recorded after number ``after``, each with its own number."""
         rows = self._db.execute(
-            "SELECT * FROM appearances WHERE case_id = ? ORDER BY id", (case_id,)
+            "SELECT * FROM appearances WHERE case_id = ? AND id > ? ORDER BY id", (case_id, after)
         )
-        return [
-            Appearance(
-                row["artefact"], row["name"], row["parent"], How(row["how"]) if row["how"] else None
-            )
-            for row in rows
-        ]
+        return [(row["id"], _appearance(row)) for row in rows]
 
     # Runs, findings and indicators
 
     def save_run(self, run: Run) -> Run:
         """Save a run with its findings, and return it with every ID filled in."""
         with self._change():
-            run_id = self._insert(
-                "INSERT INTO runs (artefact, plugin, plugin_version, settings, outcome, message,"
-                " started, seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                run.artefact,
-                run.plugin,
-                run.plugin_version,
-                run.settings,
-                run.outcome,
-                run.message,
-                run.started.isoformat(),
-                run.seconds,
+            run_id = self._insert_run(run)
+        return self.run(run_id)
+
+    def _insert_artefact(self, artefact: Artefact) -> None:
+        self._db.execute(
+            "INSERT INTO artefacts (sha256, size, type) VALUES (?, ?, ?)"
+            " ON CONFLICT (sha256) DO UPDATE SET type = coalesce(excluded.type, type)",
+            (artefact.sha256, artefact.size, artefact.type),
+        )
+
+    def _insert_run(self, run: Run) -> int:
+        run_id = self._insert(
+            "INSERT INTO runs (artefact, plugin, plugin_version, settings, outcome, message,"
+            " started, seconds, facts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            run.artefact,
+            run.plugin,
+            run.plugin_version,
+            run.settings,
+            run.outcome,
+            run.message,
+            run.started.isoformat(),
+            run.seconds,
+            json.dumps(run.facts),
+        )
+        for finding in run.findings:
+            finding_id = self._insert(
+                "INSERT INTO findings (run_id, claim, severity, confidence, origin, attack)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                run_id,
+                finding.claim,
+                finding.severity,
+                finding.confidence,
+                finding.origin,
+                json.dumps(finding.attack),
             )
-            for finding in run.findings:
-                finding_id = self._insert(
-                    "INSERT INTO findings (run_id, claim, severity, confidence, origin, attack)"
-                    " VALUES (?, ?, ?, ?, ?, ?)",
-                    run_id,
-                    finding.claim,
-                    finding.severity,
-                    finding.confidence,
-                    finding.origin,
-                    json.dumps(finding.attack),
-                )
-                for item in finding.evidence:
-                    self._insert(
-                        "INSERT INTO evidence (finding_id, artefact, kind, start, length)"
-                        " VALUES (?, ?, ?, ?, ?)",
-                        finding_id,
-                        item.artefact,
-                        item.kind,
-                        item.start,
-                        item.length,
-                    )
-            for indicator in run.indicators:
+            for item in finding.evidence:
                 self._insert(
-                    "INSERT INTO indicators (run_id, kind, value, context) VALUES (?, ?, ?, ?)",
-                    run_id,
-                    indicator.kind,
-                    indicator.value,
-                    indicator.context,
+                    "INSERT INTO evidence (finding_id, artefact, kind, start, length)"
+                    " VALUES (?, ?, ?, ?, ?)",
+                    finding_id,
+                    item.artefact,
+                    item.kind,
+                    item.start,
+                    item.length,
                 )
+        for indicator in run.indicators:
+            self._insert(
+                "INSERT INTO indicators (run_id, kind, value, context) VALUES (?, ?, ?, ?)",
+                run_id,
+                indicator.kind,
+                indicator.value,
+                indicator.context,
+            )
+        return run_id
+
+    def run(self, run_id: int) -> Run:
         return self._run(self._db.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone())
 
     def runs(self, sha256: str) -> list[Run]:
@@ -219,6 +232,130 @@ class Database:
     def finding(self, finding_id: int) -> Finding | None:
         row = self._db.execute("SELECT * FROM findings WHERE id = ?", (finding_id,)).fetchone()
         return self._finding(row) if row else None
+
+    # Jobs
+
+    def add_jobs(self, jobs: Iterable[Job]) -> None:
+        """Add jobs that are new to their case. A job that is already known is left as it is."""
+        with self._change():
+            self._db.executemany(
+                "INSERT INTO jobs (case_id, artefact, plugin, plugin_version, settings, state,"
+                " reason) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                [
+                    (
+                        job.case_id,
+                        job.artefact,
+                        job.plugin,
+                        job.plugin_version,
+                        job.settings,
+                        job.state,
+                        job.reason,
+                    )
+                    for job in jobs
+                ],
+            )
+
+    def jobs(self, case_id: int, *states: JobState) -> list[Job]:
+        rows = self._db.execute("SELECT * FROM jobs WHERE case_id = ? ORDER BY id", (case_id,))
+        return [_job(row) for row in rows if not states or row["state"] in states]
+
+    def next_job(self, case_id: int, plugins: Iterable[str]) -> Job | None:
+        names = json.dumps(list(plugins))
+        row = self._db.execute(
+            "SELECT * FROM jobs WHERE case_id = ? AND state = 'waiting'"
+            " AND plugin IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT 1",
+            (case_id, names),
+        ).fetchone()
+        return _job(row) if row else None
+
+    def count_jobs(self, case_id: int, *states: JobState) -> int:
+        row = self._db.execute(
+            "SELECT count(*) FROM jobs WHERE case_id = ?"
+            " AND state IN (SELECT value FROM json_each(?))",
+            (case_id, json.dumps(states)),
+        ).fetchone()
+        return int(row[0])
+
+    def drop_outdated_jobs(self, case_id: int, current: Iterable[tuple[str, str, str]]) -> None:
+        """Forget unfinished jobs, except those for these plugins, versions and settings."""
+        with self._change():
+            self._db.execute(
+                "DELETE FROM jobs WHERE case_id = ? AND state != 'done' AND NOT EXISTS ("
+                " SELECT 1 FROM json_each(?) WHERE plugin = value ->> 0"
+                " AND plugin_version = value ->> 1 AND settings = value ->> 2)",
+                (case_id, json.dumps(list(current))),
+            )
+
+    def requeue_job(self, job: Job, *, attempts: int) -> None:
+        with self._change():
+            self._db.execute(
+                "UPDATE jobs SET state = 'waiting', attempts = ? WHERE id = ?", (attempts, job.id)
+            )
+
+    def start_job(self, job: Job) -> None:
+        with self._change():
+            self._db.execute(
+                "UPDATE jobs SET state = 'running', attempts = attempts + 1 WHERE id = ?",
+                (job.id,),
+            )
+
+    def move_jobs(self, case_id: int, old: JobState, new: JobState) -> None:
+        with self._change():
+            self._db.execute(
+                "UPDATE jobs SET state = ?, reason = '' WHERE case_id = ? AND state = ?",
+                (new, case_id, old),
+            )
+
+    def hold_job(self, job: Job, reason: str) -> None:
+        with self._change():
+            self._db.execute(
+                "UPDATE jobs SET state = 'held', reason = ? WHERE id = ?", (reason, job.id)
+            )
+
+    def finish_job(self, job: Job, run: Run, kind: str | None, children: Iterable[Child]) -> int:
+        """Save all a job produced and mark it done, in one step that a crash cannot split."""
+        with self._change():
+            run_id = self._insert_run(run)
+            if kind is not None:
+                self._db.execute(
+                    "UPDATE artefacts SET type = ? WHERE sha256 = ?", (kind, job.artefact)
+                )
+            for child in children:
+                self._insert_artefact(child.artefact)
+                self._insert(
+                    "INSERT INTO children (run_id, artefact, name, how) VALUES (?, ?, ?, ?)",
+                    run_id,
+                    child.artefact.sha256,
+                    child.name,
+                    child.how,
+                )
+            self._complete(job, run_id)
+        return run_id
+
+    def reuse_run(self, job: Job) -> int | None:
+        """Finish a job with an earlier run of the same plugin and settings, if there is one."""
+        with self._change():
+            row = self._db.execute(
+                "SELECT id FROM runs WHERE artefact = ? AND plugin = ? AND plugin_version = ?"
+                " AND settings = ? AND outcome IN ('ok', 'incomplete') ORDER BY id DESC LIMIT 1",
+                (job.artefact, job.plugin, job.plugin_version, job.settings),
+            ).fetchone()
+            if row is None:
+                return None
+            self._complete(job, row["id"])
+        return int(row["id"])
+
+    def _complete(self, job: Job, run_id: int) -> None:
+        """Mark a job done, and show the files its run produced in the job's case."""
+        self._db.execute(
+            "UPDATE jobs SET state = 'done', run_id = ? WHERE id = ?", (run_id, job.id)
+        )
+        self._db.execute(
+            "INSERT INTO appearances (case_id, artefact, name, parent, how)"
+            " SELECT ?, artefact, name, ?, how FROM children WHERE run_id = ? ORDER BY id"
+            " ON CONFLICT DO NOTHING",
+            (job.case_id, job.artefact, run_id),
+        )
 
     # Verdicts
 
@@ -290,6 +427,7 @@ class Database:
             message=row["message"],
             started=datetime.fromisoformat(row["started"]),
             seconds=row["seconds"],
+            facts=json.loads(row["facts"]),
             findings=tuple(self._finding(finding) for finding in findings),
             indicators=tuple(Indicator(i["kind"], i["value"], i["context"]) for i in indicators),
         )
@@ -307,6 +445,26 @@ class Database:
             not_checked=tuple(json.loads(row["not_checked"])),
             created=datetime.fromisoformat(row["created"]),
         )
+
+
+def _appearance(row: sqlite3.Row) -> Appearance:
+    how = How(row["how"]) if row["how"] else None
+    return Appearance(row["artefact"], row["name"], row["parent"], how)
+
+
+def _job(row: sqlite3.Row) -> Job:
+    return Job(
+        id=row["id"],
+        case_id=row["case_id"],
+        artefact=row["artefact"],
+        plugin=row["plugin"],
+        plugin_version=row["plugin_version"],
+        settings=row["settings"],
+        state=JobState(row["state"]),
+        reason=row["reason"],
+        attempts=row["attempts"],
+        run_id=row["run_id"],
+    )
 
 
 def _case(row: sqlite3.Row) -> Case:

@@ -1,0 +1,88 @@
+import struct
+
+import pytest
+
+from deadduck.plugins.identify.filetype import decide
+from deadduck.plugins.identify.text import indicators, strings
+
+PE_START = 0x80
+
+
+def windows(characteristics: int = 0x102, subsystem: int = 3) -> bytes:
+    program = bytearray(512)
+    program[:2] = b"MZ"
+    struct.pack_into("<I", program, 60, PE_START)
+    program[PE_START : PE_START + 4] = b"PE\x00\x00"
+    struct.pack_into("<H", program, PE_START + 22, characteristics)
+    struct.pack_into("<H", program, PE_START + 92, subsystem)
+    return bytes(program)
+
+
+@pytest.mark.parametrize(
+    ("data", "guess", "group", "score", "kind"),
+    [
+        (b"", "empty", "inode", 1, "empty"),
+        (windows(), "pebin", "executable", 1, "windows/exe"),
+        (windows(0x2102), "txt", "text", 1, "windows/dll"),
+        (windows(subsystem=1), "pebin", "executable", 1, "windows/driver"),
+        (b"MZ" + bytes(100), "pebin", "executable", 1, "windows/dos-program"),
+        (b"\x00\x01" * 200, "pebin", "executable", 0.99, "unknown"),
+        (b"PK\x03\x04 word/document.xml", "docx", "document", 1, "document/docx"),
+        (b"PK\x03\x04 nothing", "docx", "document", 1, "archive/zip"),
+        (b"PK\x03\x04", "png", "image", 1, "archive/zip"),
+        (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "msi", "archive", 1, "windows/msi"),
+        (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "txt", "text", 1, "document/ole"),
+        (b"\xca\xfe\xba\xbe\x00\x00\x00\x34", "x", "x", 1, "java/class"),
+        (b"\xca\xfe\xba\xbe\x00\x00\x00\x02", "x", "x", 1, "macos/macho"),
+        (bytes(0x8001) + b"CD001", "iso", "archive", 1, "archive/iso"),
+        (b"hello there, this is a note", "txt", "text", 1, "text/plain"),
+        (b"powershell -enc SQBFAFgA", "txt", "text", 1, "script/batch"),
+        (b"IEX (New-Object Net.WebClient)", "txt", "text", 1, "script/powershell"),
+        ("IEX $a".encode("utf-16"), "txt", "text", 1, "script/powershell"),
+        (b'Set s = CreateObject("WScript.Shell")', "txt", "text", 1, "script/vbscript"),
+        (b"var a = 1; eval(a)", "txt", "text", 0.3, "script/javascript"),
+        (b"@echo off\r\ncopy a b", "txt", "text", 1, "script/batch"),
+        (b"<html><HTA:APPLICATION id=x>", "html", "code", 1, "script/hta"),
+        (b"<html><body>eval(1)</body>", "html", "code", 1, "web/html"),
+        (b"#include <a.h>", "c", "code", 0.9, "code/c"),
+        (b"\x00\x01\x02\x03" * 9, "javascript", "code", 0.3, "unknown"),
+        (b"\x00\x01\x02\x03" * 9, "../Weird Name", "??", 0.9, "data/..weirdname"),
+    ],
+)
+def test_types(data: bytes, guess: str, group: str, score: float, kind: str) -> None:
+    assert decide(data, data, guess, group, score) == kind
+
+
+def test_strings_have_offsets_in_file_order() -> None:
+    data = b"\x00\x01short\x00readable\x01" + "wide text".encode("utf-16-le") + b"\x00\xfflast one"
+    found = list(strings(data))
+    assert [(encoding, text) for _, encoding, text in found] == [
+        ("ascii", "readable"),
+        ("utf-16", "wide text"),
+        ("ascii", "last one"),
+    ]
+    for start, encoding, text in found:
+        assert data[start:].startswith(text.encode("ascii" if encoding == "ascii" else "utf-16-le"))
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("get http://evil.test/a.exe now", [("url", "http://evil.test/a.exe")]),
+        ("(https://a.example.com/x).", [("url", "https://a.example.com/x")]),
+        ("connect 203.0.113.7:443", [("ip", "203.0.113.7")]),
+        ("version 1.0.0.0 or 999.1.1.1 or 127.0.0.1", []),
+        ("mail bad.guy@example.com", [("email", "bad.guy@example.com")]),
+        ("host c2.example.com", [("domain", "c2.example.com")]),
+        ("System.IO.File and kernel32.dll", []),
+        ("http://www.w3.org/2000/svg http://ocsp.digicert.com", []),
+        (r"C:\Users\Public\x.exe", [("path", r"C:\Users\Public\x.exe")]),
+        (r"%APPDATA%\up.js", [("path", r"%APPDATA%\up.js")]),
+        (
+            r"HKCU\Software\Acme\Run",
+            [("registry-key", r"HKCU\Software\Acme\Run")],
+        ),
+    ],
+)
+def test_indicators(text: str, expected: list[tuple[str, str]]) -> None:
+    assert list(indicators(text)) == expected

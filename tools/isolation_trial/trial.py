@@ -22,6 +22,7 @@ from functools import cache
 from pathlib import Path
 
 HERE = Path(__file__).parent
+PROFILES = HERE.parents[1] / "src/deadduck/worker_image"
 IMAGE = "deadduck-isolation-trial"
 CAPA = "capa -q -j -r /opt/capa-rules -s /opt/capa-sigs"
 TOOLS = {
@@ -72,7 +73,7 @@ def docker_options(name: str, memory: str) -> list[str]:
         *("--rm", "--name", name, "--network", "none", "--read-only"),
         *("--cap-drop", "ALL", "--cap-add", "SYS_CHROOT"),
         *("--security-opt", "no-new-privileges"),
-        *("--security-opt", f"seccomp={HERE / 'seccomp.json'}"),
+        *("--security-opt", f"seccomp={PROFILES / 'seccomp.json'}"),
         *apparmor_options(),
         *("--memory", memory, "--memory-swap", memory, "--pids-limit", "512", "--cpus", "2"),
         *("--tmpfs", "/tmp:size=512m,mode=1777"),  # noqa: S108

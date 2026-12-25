@@ -1,0 +1,14 @@
+name = "identify"
+version = "1.0.0"
+contract = 1
+accepts = ["*"]
+level = "L0"
+licence = "MIT"
+produces = ["type", "facts", "indicator"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.identify.main"]
+
+[limits]
+seconds = 60
+memory_mb = 768
+output_mb = 1

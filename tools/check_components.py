@@ -11,18 +11,23 @@ from importlib.metadata import PackageNotFoundError, requires
 from pathlib import Path
 from typing import Any
 
+from packaging.requirements import Requirement
+
 APPROVED_LICENCES = frozenset(
     {
         "0BSD",
         "Apache-2.0",
         "BSD-2-Clause",
         "BSD-3-Clause",
+        "CC0-1.0",
         "ISC",
         "MIT",
+        "MIT-0",
         "MPL-2.0",
         "PSF-2.0",
         "Python-2.0",
         "Unlicense",
+        "Zlib",
     }
 )
 USES = frozenset({"integrate", "separate-download"})
@@ -42,15 +47,24 @@ def runtime_dependencies(root: str = "deadduck") -> set[str]:
         try:
             requirements = requires(queue.pop()) or []
         except PackageNotFoundError:
-            continue  # An optional or other-platform dependency that is not installed.
-        for requirement in requirements:
-            if "extra ==" in requirement:
-                continue
-            match = re.match(r"[A-Za-z0-9._-]+", requirement)
-            if match and (name := normalise(match.group())) not in found:
+            continue
+        for requirement in map(Requirement, requirements):
+            if requirement.marker and not requirement.marker.evaluate({"extra": ""}):
+                continue  # For another system or Python version, or an optional extra.
+            if (name := normalise(requirement.name)) not in found:
                 found.add(name)
                 queue.append(name)
     return found
+
+
+def image_dependencies(plugins: Path) -> set[str]:
+    """Names of every Python package pinned for a plugin's image."""
+    pinned = re.compile(r"^([A-Za-z0-9][\w.-]*)==", re.MULTILINE)
+    return {
+        normalise(name)
+        for file in plugins.glob("*/requirements.txt")
+        for name in pinned.findall(file.read_text(encoding="utf-8"))
+    }
 
 
 def problems(components: list[dict[str, Any]], dependencies: set[str]) -> list[str]:
@@ -66,7 +80,7 @@ def problems(components: list[dict[str, Any]], dependencies: set[str]) -> list[s
             result.append(f"{label}: unknown kind {entry['kind']!r}")
         if entry["use"] not in USES:
             result.append(f"{label}: unknown use {entry['use']!r}")
-        if entry["use"] == "integrate" and entry["licence"] not in APPROVED_LICENCES:
+        if entry["use"] == "integrate" and set(entry["licence"].split(" AND ")) - APPROVED_LICENCES:
             result.append(f"{label}: licence {entry['licence']} is not approved for integration")
         if entry["kind"] == "python" and entry["use"] == "integrate":
             registered.add(normalise(label))
@@ -79,7 +93,8 @@ def problems(components: list[dict[str, Any]], dependencies: set[str]) -> list[s
 
 def main() -> int:
     register = tomllib.loads(Path("components.toml").read_text(encoding="utf-8"))
-    found = problems(register["component"], runtime_dependencies())
+    needed = runtime_dependencies() | image_dependencies(Path("src/deadduck/plugins"))
+    found = problems(register["component"], needed)
     for problem in found:
         print(problem, file=sys.stderr)
     return 1 if found else 0

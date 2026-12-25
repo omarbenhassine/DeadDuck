@@ -1,8 +1,9 @@
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from check_components import problems, runtime_dependencies
+from check_components import image_dependencies, problems, runtime_dependencies
 
 
 def component(**changes: str) -> dict[str, Any]:
@@ -48,3 +49,17 @@ def test_incomplete_entry_fails(field: str) -> None:
 def test_dependencies_are_followed_indirectly() -> None:
     # pytest is installed for these tests and itself depends on pluggy.
     assert "pluggy" in runtime_dependencies("pytest")
+
+
+def test_packages_in_plugin_images_are_found(tmp_path: Path) -> None:
+    (tmp_path / "example").mkdir()
+    (tmp_path / "example" / "requirements.txt").write_text(
+        "Some_Package==1.0 \\\n    --hash=sha256:00\nother==2\n"
+    )
+    assert image_dependencies(tmp_path) == {"some-package", "other"}
+
+
+def test_every_part_of_a_combined_licence_must_be_approved() -> None:
+    entry = {"name": "x", "kind": "python", "use": "integrate", "source": "https://example.test"}
+    assert problems([{**entry, "licence": "MIT AND Zlib"}], set()) == []
+    assert problems([{**entry, "licence": "MIT AND GPL-3.0-only"}], set())

@@ -1,0 +1,94 @@
+"""Helper for plugins written in Python. It is installed in every worker image.
+
+    result = Result()
+    result.finding("Starts PowerShell", "high", "medium", [offset(120, 40)])
+    result.save()
+
+Plugins in other languages can write /out/result.json themselves.
+"""
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+CONTRACT = 1
+SAMPLE = Path("/in/sample")
+FILES = Path("/out/files")
+RESULT = Path("/out/result.json")
+
+
+def request() -> dict[str, Any]:
+    """What DeadDuck asks for: ``type`` is the file's type, ``options`` are the analyst's."""
+    found: dict[str, Any] = json.loads(sys.argv[-1])
+    return found
+
+
+def offset(start: int, length: int) -> dict[str, Any]:
+    return {"kind": "offset", "start": start, "length": length}
+
+
+def line(number: int) -> dict[str, Any]:
+    return {"kind": "line", "start": number}
+
+
+def function(address: int) -> dict[str, Any]:
+    return {"kind": "function", "start": address}
+
+
+class Result:
+    def __init__(self) -> None:
+        self.type: str | None = None
+        self.facts: dict[str, Any] = {}
+        self._incomplete: list[str] = []
+        self._findings: list[dict[str, Any]] = []
+        self._indicators: list[dict[str, str]] = []
+        self._files: list[dict[str, str]] = []
+
+    def incomplete(self, reason: str) -> None:
+        """Say what could not be seen. A plugin must never hide this."""
+        if reason not in self._incomplete:
+            self._incomplete.append(reason)
+
+    def finding(
+        self,
+        claim: str,
+        severity: str,
+        confidence: str,
+        evidence: list[dict[str, Any]],
+        attack: tuple[str, ...] = (),
+    ) -> None:
+        self._findings.append(
+            {
+                "claim": claim,
+                "severity": severity,
+                "confidence": confidence,
+                "attack": list(attack),
+                "evidence": evidence,
+            }
+        )
+
+    def indicator(self, kind: str, value: str, context: str) -> None:
+        entry = {"kind": kind, "value": value, "context": context}
+        if entry not in self._indicators:
+            self._indicators.append(entry)
+
+    def new_file(self, name: str, how: str = "extracted") -> Path:
+        """Where to write an extracted file. ``name`` is only a label, so any text is safe."""
+        FILES.mkdir(exist_ok=True)
+        path = f"{len(self._files):06}"
+        self._files.append({"path": path, "name": name[:1000] or "(no name)", "how": how})
+        return FILES / path
+
+    def save(self) -> None:
+        table: dict[str, Any] = {
+            "contract": CONTRACT,
+            "incomplete": "; ".join(self._incomplete)[:500],
+            "facts": self.facts,
+            "findings": self._findings,
+            "indicators": self._indicators,
+            "files": self._files,
+        }
+        if self.type:
+            table["type"] = self.type
+        RESULT.write_text(json.dumps(table), encoding="utf-8")
