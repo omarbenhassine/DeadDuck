@@ -98,3 +98,12 @@ kind = "python"
 licence = "BSD-3-Clause"
 use = "integrate"
 source = "https://github.com/protocolbuffers/protobuf"
+
+# Downloaded from its own site when the plugin's image is built. DeadDuck runs it as a separate
+# program and does not include it. Its RAR code may not be used to make a RAR compressor.
+[[component]]
+name = "7-zip"
+kind = "tool"
+licence = "LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause AND LicenseRef-unRAR"
+use = "separate-download"
+source = "https://github.com/ip7z/7zip/blob/26.06/DOC/License.txt"

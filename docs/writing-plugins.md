@@ -39,7 +39,7 @@ DeadDuck refuses a manifest with an unknown setting, and a plugin that asks for 
 ## What it does
 
 1. Read the file from `/in/sample`.
-2. Read the last command-line argument. It is JSON with `contract`, `type` (the file's type, or null) and `options`.
+2. Read the last command-line argument. It is JSON with `contract`, `type` (the file's type, or null), `limits` (from the manifest) and `options`.
 3. Write extracted files anywhere under `/out/files`.
 4. Write `/out/result.json` and exit with code 0.
 

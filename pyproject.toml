@@ -48,18 +48,18 @@ ignore = ["S603", "S607"]
 [tool.mypy]
 strict = true
 files = ["src", "tools", "tests"]
-mypy_path = "src:tools"
+mypy_path = "src:tools:src/deadduck/worker_image/lib"
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["pyzipper", "deadduck_plugin", "magika", "numpy"]
+module = ["pyzipper", "magika", "numpy"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers --strict-config -ra -m 'not isolation'"
 markers = ["isolation: needs Docker and the isolation layer; run with -m isolation"]
 testpaths = ["tests"]
-pythonpath = ["tools"]
+pythonpath = ["tools", "src/deadduck/worker_image/lib"]
 filterwarnings = ["error"]
 
 [tool.coverage.run]
