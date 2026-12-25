@@ -10,7 +10,10 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = []
+dependencies = [
+    "cryptography>=51.0.1",
+    "pyzipper>=0.4.0",
+]
 
 [project.scripts]
 deadduck = "deadduck.cli.main:main"
@@ -18,6 +21,7 @@ deadduck = "deadduck.cli.main:main"
 [dependency-groups]
 dev = [
     "mypy>=2.5",
+    "packaging>=26.4",
     "pip-audit>=2.10",
     "pytest>=9.2",
     "pytest-cov>=7.1",
@@ -44,6 +48,10 @@ strict = true
 files = ["src", "tools", "tests"]
 mypy_path = "src:tools"
 explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = "pyzipper"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers --strict-config -ra"

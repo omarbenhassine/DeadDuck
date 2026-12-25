@@ -8,4 +8,37 @@
 # use = "integrate"           # "integrate" or "separate-download"
 # source = "https://..."      # where the licence was read
 
-component = []
+[[component]]
+name = "cryptography"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/pyca/cryptography"
+
+[[component]]
+name = "cffi"
+kind = "python"
+licence = "MIT-0"
+use = "integrate"
+source = "https://github.com/python-cffi/cffi"
+
+[[component]]
+name = "pycparser"
+kind = "python"
+licence = "BSD-3-Clause"
+use = "integrate"
+source = "https://github.com/eliben/pycparser"
+
+[[component]]
+name = "pyzipper"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/danifus/pyzipper"
+
+[[component]]
+name = "pycryptodomex"
+kind = "python"
+licence = "BSD-2-Clause"
+use = "integrate"
+source = "https://github.com/Legrandin/pycryptodome"
