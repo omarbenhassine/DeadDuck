@@ -1,0 +1,15 @@
+name = "capa"
+version = "1.0.0"
+contract = 1
+accepts = ["windows/exe", "windows/dll", "windows/driver"]
+level = "L2"
+licence = "MIT"
+produces = ["facts", "finding"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.capa.main"]
+slow = true
+
+[limits]
+seconds = 900
+memory_mb = 4096
+output_mb = 1

@@ -121,3 +121,262 @@ kind = "python"
 licence = "BSD-3-Clause"
 use = "integrate"
 source = "https://github.com/VirusTotal/yara-x"
+
+[[component]]
+name = "annotated-types"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/annotated-types/annotated-types"
+
+[[component]]
+name = "colorama"
+kind = "python"
+licence = "BSD-3-Clause"
+use = "integrate"
+source = "https://github.com/tartley/colorama"
+
+[[component]]
+name = "cxxfilt"
+kind = "python"
+licence = "BSD-2-Clause"
+use = "integrate"
+source = "https://github.com/afq984/python-cxxfilt"
+
+[[component]]
+name = "dncil"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/mandiant/dncil"
+
+[[component]]
+name = "dnfile"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/malwarefrank/dnfile"
+
+[[component]]
+name = "flare-capa"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/mandiant/capa"
+
+[[component]]
+name = "flare-floss"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/mandiant/flare-floss"
+
+[[component]]
+name = "funcy"
+kind = "python"
+licence = "BSD-3-Clause"
+use = "integrate"
+source = "https://github.com/Suor/funcy"
+
+[[component]]
+name = "humanize"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/python-humanize/humanize"
+
+[[component]]
+name = "intervaltree"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/chaimleib/intervaltree"
+
+[[component]]
+name = "markdown-it-py"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/executablebooks/markdown-it-py"
+
+[[component]]
+name = "mdurl"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/executablebooks/mdurl"
+
+[[component]]
+name = "msgpack"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/msgpack/msgpack-python"
+
+[[component]]
+name = "msgspec"
+kind = "python"
+licence = "BSD-3-Clause"
+use = "integrate"
+source = "https://github.com/msgspec/msgspec"
+
+[[component]]
+name = "networkx"
+kind = "python"
+licence = "BSD-3-Clause"
+use = "integrate"
+source = "https://github.com/networkx/networkx"
+
+[[component]]
+name = "pefile"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/erocarrera/pefile"
+
+[[component]]
+name = "pyasn1"
+kind = "python"
+licence = "BSD-2-Clause"
+use = "integrate"
+source = "https://github.com/pyasn1/pyasn1"
+
+[[component]]
+name = "pyasn1-modules"
+kind = "python"
+licence = "BSD-2-Clause"
+use = "integrate"
+source = "https://github.com/pyasn1/pyasn1-modules"
+
+[[component]]
+name = "pydantic"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/pydantic/pydantic"
+
+[[component]]
+name = "pydantic-core"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/pydantic/pydantic-core"
+
+[[component]]
+name = "pyelftools"
+kind = "python"
+licence = "Unlicense"
+use = "integrate"
+source = "https://github.com/eliben/pyelftools"
+
+[[component]]
+name = "pygments"
+kind = "python"
+licence = "BSD-2-Clause"
+use = "integrate"
+source = "https://github.com/pygments/pygments"
+
+[[component]]
+name = "python-flirt"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/williballenthin/lancelot"
+
+[[component]]
+name = "pyyaml"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/yaml/pyyaml"
+
+[[component]]
+name = "rich"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/Textualize/rich"
+
+[[component]]
+name = "ruamel-yaml"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://sourceforge.net/projects/ruamel-yaml/"
+
+[[component]]
+name = "six"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/benjaminp/six"
+
+[[component]]
+name = "sortedcontainers"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/grantjenks/python-sortedcontainers"
+
+[[component]]
+name = "tabulate"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/astanin/python-tabulate"
+
+[[component]]
+name = "tqdm"
+kind = "python"
+licence = "MPL-2.0 AND MIT"
+use = "integrate"
+source = "https://github.com/tqdm/tqdm"
+
+[[component]]
+name = "typing-extensions"
+kind = "python"
+licence = "PSF-2.0"
+use = "integrate"
+source = "https://github.com/python/typing_extensions"
+
+[[component]]
+name = "typing-inspection"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/pydantic/typing-inspection"
+
+[[component]]
+name = "viv-utils"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/williballenthin/viv-utils"
+
+[[component]]
+name = "vivisect"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/vivisect/vivisect"
+
+[[component]]
+name = "xmltodict"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/martinblech/xmltodict"
+
+[[component]]
+name = "zstandard"
+kind = "python"
+licence = "BSD-3-Clause"
+use = "integrate"
+source = "https://github.com/indygreg/python-zstandard"
+
+[[component]]
+name = "capa-rules"
+kind = "tool"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/mandiant/capa-rules"
