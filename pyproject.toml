@@ -52,7 +52,7 @@ mypy_path = "src:tools:src/deadduck/worker_image/lib"
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["pyzipper", "magika", "numpy", "lief"]
+module = ["pyzipper", "magika", "numpy", "lief", "yara_x"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

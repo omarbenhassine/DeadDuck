@@ -114,3 +114,10 @@ kind = "python"
 licence = "Apache-2.0"
 use = "integrate"
 source = "https://github.com/lief-project/LIEF"
+
+[[component]]
+name = "yara-x"
+kind = "python"
+licence = "BSD-3-Clause"
+use = "integrate"
+source = "https://github.com/VirusTotal/yara-x"

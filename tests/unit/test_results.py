@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from deadduck.core.model import Evidence, EvidenceKind, Finding, How, Indicator
+from deadduck.core.model import Evidence, EvidenceKind, Finding, How, Indicator, Origin
 from deadduck.core.plugin import Manifest
 from deadduck.core.results import CheckedResult, ChildNote, ResultError, check_result
 
@@ -137,6 +137,12 @@ def test_bad_indicators_and_files_are_dropped() -> None:
 def test_bad_shape_refuses_everything(data: bytes | None) -> None:
     with pytest.raises(ResultError):
         check_result(data, MANIFEST, SHA, SIZE)
+
+
+def test_rule_is_named_as_the_source() -> None:
+    [finding] = check(findings=[{**FINDING, "rule": "core/loader"}]).findings
+    assert (finding.origin, finding.claim) == (Origin.RULE, "Starts PowerShell [core/loader]")
+    assert check(findings=[{**FINDING, "rule": ""}]).findings == ()
 
 
 def test_undeclared_products_are_refused() -> None:
