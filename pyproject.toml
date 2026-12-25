@@ -33,6 +33,8 @@ src = ["src", "tools", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "PTH", "RET", "SIM", "RUF"]
+# These flag every subprocess call, safe or not. Calls here never use a shell on the host.
+ignore = ["S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]

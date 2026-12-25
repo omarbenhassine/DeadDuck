@@ -6,7 +6,7 @@ dist/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
-requirements.txt
+/requirements.txt
 
 # Local cases and samples must never be committed.
 /cases/
