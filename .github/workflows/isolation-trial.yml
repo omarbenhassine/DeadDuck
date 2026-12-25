@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - tools/isolation_trial/**
+      - src/deadduck/worker_image/*.json
+      - src/deadduck/worker_image/*.profile
       - .github/workflows/isolation-trial.yml
 
 permissions:
@@ -24,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Load the AppArmor profile
-        run: sudo apparmor_parser --replace tools/isolation_trial/apparmor.profile
+        run: sudo apparmor_parser --replace src/deadduck/worker_image/apparmor.profile
       - name: Run the trial
         run: python3 tools/isolation_trial/trial.py --report "$GITHUB_STEP_SUMMARY"
 

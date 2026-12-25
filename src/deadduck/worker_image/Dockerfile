@@ -1,0 +1,13 @@
+# syntax=docker/dockerfile:1
+# Base image for every analyser. It holds gVisor and the code that starts it, nothing else.
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS downloads
+ADD --checksum=sha256:7a423538180d3a41165843920829b9b6bfa22429d93652d5f8cb54b84242b2f9 https://storage.googleapis.com/gvisor/releases/pool/20261225.0/binary-amd64/runsc.deb /dl/runsc.deb
+RUN dpkg-deb -x /dl/runsc.deb /dl/gvisor
+
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+COPY --from=downloads /dl/gvisor/usr/bin/ /usr/bin/
+COPY entry.py /deadduck/entry.py
+# gVisor mounts the sample and the results folder here, and cannot create them itself.
+RUN mkdir /in /out && touch /in/sample
+USER 1000:1000
+ENTRYPOINT ["python", "-I", "/deadduck/entry.py"]

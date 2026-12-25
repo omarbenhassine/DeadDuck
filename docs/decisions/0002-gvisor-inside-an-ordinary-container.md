@@ -26,6 +26,7 @@ gVisor is not installed as a Docker runtime on the analyst's computer.
 
 - **capa runs in a second, slower pass.** It took over 100 seconds on a 0.6 MB program even without gVisor, so it cannot be part of a quick answer. The first verdict comes from faster checks and is updated when capa finishes.
 - **Results are cleaned before comparison.** capa gives some results random names and an unstable order. Its plugin must remove both, or two identical scans would look different.
+- **Tools run as gVisor's own user 0, with every capability removed.** In this mode gVisor lets no other user write to the results folder. Outside gVisor that user is still the container's ordinary user 1000. The isolation tests check that no capability is left. The trial used another user, because it only read text output.
 
 ## Reconsider when
 

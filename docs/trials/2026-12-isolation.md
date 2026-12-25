@@ -46,7 +46,7 @@ Afterwards a new worker started normally and nothing was left running.
 You need Docker and Python 3.12 or later. On Ubuntu, load the profile first.
 
 ```sh
-sudo apparmor_parser --replace tools/isolation_trial/apparmor.profile
+sudo apparmor_parser --replace src/deadduck/worker_image/apparmor.profile
 python3 tools/isolation_trial/trial.py --report report.md
 ```
 
