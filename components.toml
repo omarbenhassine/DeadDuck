@@ -42,3 +42,10 @@ kind = "python"
 licence = "BSD-2-Clause"
 use = "integrate"
 source = "https://github.com/Legrandin/pycryptodome"
+
+[[component]]
+name = "gvisor"
+kind = "tool"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/google/gvisor"

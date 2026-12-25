@@ -41,7 +41,9 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "PTH", "RET", "SIM", "RUF"]
 ignore = ["S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "S103"]
+"src/deadduck/core/worker.py" = ["S101"]
+"src/deadduck/worker_image/entry.py" = ["S101"]
 
 [tool.mypy]
 strict = true
@@ -54,7 +56,8 @@ module = "pyzipper"
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-addopts = "--strict-markers --strict-config -ra"
+addopts = "--strict-markers --strict-config -ra -m 'not isolation'"
+markers = ["isolation: needs Docker and the isolation layer; run with -m isolation"]
 testpaths = ["tests"]
 pythonpath = ["tools"]
 filterwarnings = ["error"]

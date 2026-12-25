@@ -5,7 +5,7 @@
 # is Docker's default plus those permissions. It applies only to containers that ask for it, so
 # the system-wide protection stays on.
 #
-# Load it once:  sudo apparmor_parser --replace tools/isolation_trial/apparmor.profile
+# Load it once:  sudo apparmor_parser --replace src/deadduck/worker_image/apparmor.profile
 abi <abi/4.0>,
 include <tunables/global>
 
