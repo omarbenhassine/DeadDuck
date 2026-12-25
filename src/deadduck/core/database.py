@@ -147,9 +147,9 @@ class Database:
         going = {
             row[0]
             for row in self._db.execute(
-                "SELECT artefact FROM appearances WHERE case_id = ?1 EXCEPT"
-                " SELECT artefact FROM appearances WHERE case_id != ?1",
-                (case_id,),
+                "SELECT artefact FROM appearances WHERE case_id = ? EXCEPT"
+                " SELECT artefact FROM appearances WHERE case_id != ?",
+                (case_id, case_id),
             )
         }
         # Another case may reuse a run on a file it has, and that run's children with it.
