@@ -1,0 +1,23 @@
+name = "script"
+version = "1.0.0"
+contract = 1
+accepts = [
+    "script/powershell",
+    "script/javascript",
+    "script/vbscript",
+    "script/batch",
+    "script/hta",
+    "script/wsf",
+    "script/encoded",
+]
+level = "L2"
+licence = "MIT"
+produces = ["facts", "finding", "artefact"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.script.main"]
+
+[limits]
+seconds = 60
+memory_mb = 1024
+output_mb = 64
+files = 200
