@@ -59,6 +59,10 @@ class WorkerError(Exception):
     """Workers cannot run at all, for example because Docker is missing."""
 
 
+class WorkerStopped(Exception):
+    """The run was abandoned because ``Runner.stop`` was called."""
+
+
 class _BadStream(Exception):
     pass
 
@@ -86,6 +90,11 @@ class _Block:
 class Runner:
     def __init__(self, docker: str = "docker") -> None:
         self._docker = docker
+        self._stop = threading.Event()
+
+    def stop(self) -> None:
+        """Kill every worker of this runner. Their runs raise WorkerStopped."""
+        self._stop.set()
 
     def _ask(self, *arguments: str) -> str:
         try:
@@ -151,7 +160,8 @@ class Runner:
                 )
             except FileNotFoundError:
                 raise WorkerError("Docker is not installed, or not on the PATH") from None
-            return _Session(process, lambda: self._kill(name), limits, started).run(sample, keep)
+            session = _Session(process, lambda: self._kill(name), limits, started, self._stop)
+            return session.run(sample, keep)
 
     def _kill(self, name: str) -> None:
         with suppress(WorkerError):  # It may have stopped by itself already.
@@ -167,11 +177,13 @@ class _Session:
         kill: Callable[[], None],
         limits: Limits,
         started: float,
+        stop: threading.Event,
     ) -> None:
         self._process = process
         self._kill = kill
         self._limits = limits
         self._started = started
+        self._stop = stop
         self._timed_out = False
         self._finished = threading.Event()
         self._errors = b""
@@ -205,6 +217,8 @@ class _Session:
             self._process.wait()
             for helper in helpers:
                 helper.join()
+        if self._stop.is_set() and self._code is None:
+            raise WorkerStopped
         return self._summary(limit, broken=broken)
 
     def _summary(self, limit: str, *, broken: bool) -> WorkerResult:
@@ -232,12 +246,14 @@ class _Session:
         )
 
     def _watch_clock(self) -> None:
-        left = self._limits.seconds - (time.monotonic() - self._started)
-        if not self._finished.wait(max(left, 0)):
-            self._timed_out = True
-            # The container may still be starting, so keep trying until it is gone.
-            while not self._finished.wait(0.5):
-                self._kill()
+        deadline = self._started + self._limits.seconds
+        while not self._stop.is_set() and time.monotonic() < deadline:
+            if self._finished.wait(min(0.2, max(deadline - time.monotonic(), 0))):
+                return
+        self._timed_out = True
+        # The container may still be starting, so keep trying until it is gone.
+        while not self._finished.wait(0.5):
+            self._kill()
 
     def _read_errors(self) -> None:
         assert self._process.stderr is not None

@@ -5,17 +5,11 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from deadduck.core.model import Appearance, Artefact, How, Outcome, Run, now
+from deadduck.core.model import Artefact, Child, How, Outcome, Run, now
 from deadduck.core.plugin import Manifest
 from deadduck.core.results import ChildNote, ResultError, check_result
 from deadduck.core.store import Store
 from deadduck.core.worker import Limits, Runner
-
-
-@dataclass(frozen=True)
-class Child:
-    artefact: Artefact
-    appearance: Appearance
 
 
 @dataclass(frozen=True)
@@ -30,12 +24,22 @@ class Analyser:
         self._runner = runner
         self._store = store
         self._ceiling = ceiling
+        self._images: dict[str, str] = {}
+
+    def stop(self) -> None:
+        self._runner.stop()
+
+    def _image_id(self, name: str) -> str:
+        """Looked up once, so that everything in one scan uses the same image."""
+        if name not in self._images:
+            self._images[name] = self._runner.image_id(name)
+        return self._images[name]
 
     def settings(self, manifest: Manifest, options: Mapping[str, Any] | None = None) -> str:
         """Everything that decides a plugin's result besides the file, as canonical JSON."""
         return json.dumps(
             {
-                "image": self._runner.image_id(manifest.image),
+                "image": self._image_id(manifest.image),
                 "limits": asdict(manifest.limits),
                 "options": dict(options or {}),
             },
@@ -76,7 +80,7 @@ class Analyser:
         children = answer.files if "artefact" in manifest.produces else ()
         if answer.outcome not in (Outcome.OK, Outcome.INCOMPLETE):
             # Files it saved before it stopped are real, so they still get analysed.
-            kept = tuple(_child(artefact, file.name, None, file.artefact) for file in children)
+            kept = tuple(Child(file.artefact, file.name, How.EXTRACTED) for file in children)
             return Analysis(record(answer.outcome, answer.message), children=kept)
         try:
             checked = check_result(answer.result, manifest, artefact.sha256, artefact.size)
@@ -101,12 +105,8 @@ class Analyser:
             ),
             type=checked.type,
             children=tuple(
-                _child(artefact, file.name, checked.children.get(file.name), file.artefact)
+                Child(file.artefact, note.name, note.how)
                 for file in children
+                for note in [checked.children.get(file.name, ChildNote(file.name, How.EXTRACTED))]
             ),
         )
-
-
-def _child(parent: Artefact, path: str, note: ChildNote | None, artefact: Artefact) -> Child:
-    note = note or ChildNote(path, How.EXTRACTED)
-    return Child(artefact, Appearance(artefact.sha256, note.name, parent.sha256, note.how))
