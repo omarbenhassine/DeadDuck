@@ -218,6 +218,7 @@ class Program:
                 "info",
                 "medium",
                 [where],
+                reassuring=True,
             )
         elif flags.BAD_DIGEST in found or flags.BAD_SIGNATURE in found:
             self.result.finding(

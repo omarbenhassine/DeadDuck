@@ -144,6 +144,7 @@ class Finding:
     evidence: tuple[Evidence, ...]
     origin: Origin = Origin.TOOL
     attack: tuple[str, ...] = ()  # MITRE ATT&CK technique IDs
+    reassuring: bool = False  # speaks against the file being malicious
     id: int | None = None  # set when saved
 
     def __post_init__(self) -> None:
@@ -151,6 +152,8 @@ class Finding:
             raise ValueError("a finding needs a claim")
         if not self.evidence:
             raise ValueError("a finding needs evidence")
+        if self.reassuring and self.severity is not Severity.INFO:
+            raise ValueError("a reassuring finding must have severity info")
 
 
 @dataclass(frozen=True)

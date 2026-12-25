@@ -174,7 +174,7 @@ def _text(row: dict[str, Any], key: str, longest: int) -> str:
 def _finding(item: Any, sha256: str, size: int) -> Finding:
     row = _table(
         item,
-        {"claim", "severity", "confidence", "attack", "evidence", "rule"},
+        {"claim", "severity", "confidence", "attack", "evidence", "rule", "reassuring"},
         {"claim", "severity", "confidence", "evidence"},
     )
     evidence, attack = row["evidence"], row.get("attack", [])
@@ -184,6 +184,8 @@ def _finding(item: Any, sha256: str, size: int) -> Finding:
         isinstance(name, str) and TECHNIQUE.fullmatch(name) for name in attack
     ):
         raise _Dropped("an ATT&CK technique is badly formed")
+    if type(row.get("reassuring", False)) is not bool:
+        raise _Dropped("reassuring must be true or false")
     rule = _text(row, "rule", MAX_RULE) if "rule" in row else ""
     return Finding(
         claim=_text(row, "claim", MAX_CLAIM) + (f" [{rule}]" if rule else ""),
@@ -191,6 +193,7 @@ def _finding(item: Any, sha256: str, size: int) -> Finding:
         severity=Severity(row["severity"]),
         confidence=Confidence(row["confidence"]),
         attack=tuple(attack),
+        reassuring=row.get("reassuring", False),
         evidence=tuple(_evidence(piece, sha256, size) for piece in evidence),
     )
 

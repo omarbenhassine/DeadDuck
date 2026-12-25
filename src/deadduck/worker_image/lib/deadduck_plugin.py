@@ -61,11 +61,17 @@ class Result:
         evidence: list[dict[str, Any]],
         attack: tuple[str, ...] = (),
         rule: str = "",
+        *,
+        reassuring: bool = False,
     ) -> None:
-        """``rule`` names the detection rule behind the claim, if there is one."""
+        """``rule`` names the detection rule behind the claim, if there is one.
+
+        ``reassuring`` marks something that speaks against the file being malicious.
+        """
         self._findings.append(
             {
                 **({"rule": rule} if rule else {}),
+                **({"reassuring": True} if reassuring else {}),
                 "claim": claim,
                 "severity": severity,
                 "confidence": confidence,

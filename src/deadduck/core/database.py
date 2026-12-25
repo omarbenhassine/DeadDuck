@@ -193,14 +193,15 @@ class Database:
         )
         for finding in run.findings:
             finding_id = self._insert(
-                "INSERT INTO findings (run_id, claim, severity, confidence, origin, attack)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO findings (run_id, claim, severity, confidence, origin, attack,"
+                " reassuring) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 run_id,
                 finding.claim,
                 finding.severity,
                 finding.confidence,
                 finding.origin,
                 json.dumps(finding.attack),
+                finding.reassuring,
             )
             for item in finding.evidence:
                 self._insert(
@@ -404,6 +405,7 @@ class Database:
             confidence=Confidence(row["confidence"]),
             origin=Origin(row["origin"]),
             attack=tuple(json.loads(row["attack"])),
+            reassuring=bool(row["reassuring"]),
             evidence=tuple(
                 Evidence(e["artefact"], EvidenceKind(e["kind"]), e["start"], e["length"])
                 for e in evidence
