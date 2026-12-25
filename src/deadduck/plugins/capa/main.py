@@ -1,10 +1,8 @@
 """Lists what a Windows program is able to do, using capa."""
 
-import json
-import subprocess
 from pathlib import Path
 
-from deadduck_plugin import SAMPLE, Result, function, offset, request
+from deadduck_plugin import SAMPLE, Result, function, json_from, offset
 
 from deadduck.plugins.capa.report import MB, capabilities, limitations
 
@@ -18,22 +16,9 @@ def analyse(result: Result) -> None:
         result.incomplete(f"programs above {LARGEST // MB} MB take capa too long")
         return
     command = ["capa", "--quiet", "--json", "--rules", "/opt/capa-rules"]
-    with REPORT.open("wb") as output:
-        try:
-            done = subprocess.run(
-                [*command, "--signatures", "/opt/capa-sigs", str(SAMPLE)],
-                stdout=output,
-                stderr=subprocess.PIPE,
-                timeout=request()["limits"]["seconds"] * 0.9,
-            )
-        except subprocess.TimeoutExpired:
-            result.incomplete("capa ran out of time")
-            return
-    try:
-        report = json.loads(REPORT.read_bytes())
-    except ValueError:
-        reason = done.stderr.decode(errors="replace").strip().splitlines()
-        result.incomplete(f"capa could not read the program: {reason[-1] if reason else ''}"[:300])
+    command += ["--signatures", "/opt/capa-sigs", str(SAMPLE)]
+    report = json_from(result, "capa", command, REPORT)
+    if report is None:
         return
 
     for limitation in limitations(report):

@@ -236,6 +236,9 @@ class _Session:
             message = "the worker stopped unexpectedly, possibly because it ran out of memory"
         elif limit:
             outcome, message = Outcome.INCOMPLETE, limit
+        elif self._code == 137:  # killed from outside, which is how Linux ends memory shortages
+            outcome = Outcome.FAILED
+            message = "the analyser was killed, probably because it ran out of memory"
         elif self._code != 0:
             outcome, message = Outcome.FAILED, f"the analyser failed with exit code {self._code}"
         else:

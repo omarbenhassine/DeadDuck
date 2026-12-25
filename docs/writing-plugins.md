@@ -80,4 +80,6 @@ DeadDuck refuses a result with the wrong shape. It drops any claim whose evidenc
 - Say in `incomplete` when something could not be seen. Never leave a gap unmentioned.
 - Give the same answer for the same file every time.
 
-`deadduck.plugin_kit.check_plugin` tests all three. Every built-in plugin must pass it.
+A damaged file can make another program use far more memory than usual. Start such programs with `json_from` from `deadduck_plugin`: it stops them before they reach the worker's limits, so the plugin can still answer.
+
+`deadduck.plugin_kit.check_plugin` tests the three rules. Every built-in plugin must pass it.

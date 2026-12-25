@@ -3,16 +3,13 @@
 FLOSS imitates small parts of the program. It never runs the program itself.
 """
 
-import json
-import subprocess
 from pathlib import Path
 from typing import Any
 
 import deadduck_text as text
-from deadduck_plugin import SAMPLE, Result, function, request
+from deadduck_plugin import MB, SAMPLE, Result, function, json_from
 
 REPORT = Path("/tmp/report.json")  # noqa: S108 - private to this container
-MB = 1024 * 1024
 LARGEST = 10 * MB
 MAX_TEXTS = 2000
 MAX_PLACES = 10
@@ -22,23 +19,11 @@ def analyse(result: Result) -> None:
     if SAMPLE.stat().st_size > LARGEST:
         result.incomplete(f"programs above {LARGEST // MB} MB take FLOSS too long")
         return
-    with REPORT.open("wb") as output:
-        try:
-            done = subprocess.run(
-                ["floss", "--quiet", "--json", "--no", "static", "--", str(SAMPLE)],
-                stdout=output,
-                stderr=subprocess.PIPE,
-                timeout=request()["limits"]["seconds"] * 0.9,
-            )
-        except subprocess.TimeoutExpired:
-            result.incomplete("FLOSS ran out of time")
-            return
-    try:
-        strings = json.loads(REPORT.read_bytes())["strings"]
-    except (ValueError, KeyError):
-        reason = done.stderr.decode(errors="replace").strip().splitlines()
-        result.incomplete(f"FLOSS could not read the program: {reason[-1] if reason else ''}"[:300])
+    command = ["floss", "--quiet", "--json", "--no", "static", "--", str(SAMPLE)]
+    found = json_from(result, "FLOSS", command, REPORT)
+    if found is None:
         return
+    strings = found["strings"]
     report(result, "decoded", strings["decoded_strings"], "decoding_routine")
     report(result, "stack", strings["stack_strings"], "function")
     report(result, "tight", strings["tight_strings"], "function")
