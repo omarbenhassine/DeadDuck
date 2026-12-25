@@ -21,18 +21,18 @@ class Analysis:
 
 class Analyser:
     def __init__(self, runner: Runner, store: Store, ceiling: Limits = CEILING) -> None:
-        self._runner = runner
+        self.runner = runner
         self._store = store
         self._ceiling = ceiling
         self._images: dict[str, str] = {}
 
     def stop(self) -> None:
-        self._runner.stop()
+        self.runner.stop()
 
     def _image_id(self, name: str) -> str:
         """Looked up once, so that everything in one scan uses the same image."""
         if name not in self._images:
-            self._images[name] = self._runner.image_id(name)
+            self._images[name] = self.runner.image_id(name)
         return self._images[name]
 
     def settings(self, manifest: Manifest, options: Mapping[str, Any] | None = None) -> str:
@@ -60,7 +60,7 @@ class Analyser:
             }
         )
         started = now()
-        answer = self._runner.run(
+        answer = self.runner.run(
             json.loads(settings)["image"],  # exactly the image that the settings name
             [*manifest.command, request],
             self._store.read(artefact.sha256),

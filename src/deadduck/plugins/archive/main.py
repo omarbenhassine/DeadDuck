@@ -168,7 +168,7 @@ class Unpacker:
                 found += 1
                 if found <= MAX_NAME_FINDINGS:
                     where = self.where(entry["Path"])
-                    self.result.finding(claim, severity, "high", [where], attack)
+                    self.result.finding(claim, severity, "medium", [where], attack)
         if found > MAX_NAME_FINDINGS:
             self.result.incomplete(f"only the first {MAX_NAME_FINDINGS} odd names were reported")
 

@@ -1,25 +1,473 @@
 """Entry point for the ``deadduck`` command."""
 
 import argparse
-from collections.abc import Sequence
+import getpass
+import json
+import os
+import re
+import sqlite3
+import stat
+import sys
+import time
+from collections.abc import Iterable, Sequence
+from contextlib import ExitStack
+from pathlib import Path
+from typing import Any, BinaryIO
 
 from deadduck import __version__
+from deadduck.cli import show
+from deadduck.cli.doctor import examine
+from deadduck.core.database import DatabaseError
+from deadduck.core.model import Case, EvidenceKind, Result
+from deadduck.core.overview import describe_finding
+from deadduck.core.plugin import ManifestError
+from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
+from deadduck.core.store import StoreError
+from deadduck.core.text import printable
+from deadduck.core.worker import WorkerError
+from deadduck.core.workspace import Workspace, default_home
+
+EXIT = {
+    Result.NO_THREAT_FOUND.value: 0,
+    Result.SUSPICIOUS.value: 10,
+    Result.MALICIOUS.value: 20,
+    Result.UNKNOWN.value: 30,
+}
+EXIT_HELP = """exit codes:
+  0   no threat found, or a command without a verdict succeeded
+  10  suspicious
+  20  malicious
+  30  unknown
+  1   something went wrong
+  2   the command was not understood
+  130 stopped with Ctrl-C
+"""
+
+
+class UsageError(Exception):
+    """The analyst asked for something that does not exist or cannot be done."""
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="deadduck",
         description="Analyse suspicious files privately and link every finding to its evidence.",
+        epilog=EXIT_HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"deadduck {__version__}")
+    parser.add_argument(
+        "--home", type=Path, help="folder for cases and samples (default: $DEADDUCK_HOME)"
+    )
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND", title="commands")
+
+    def add(name: str, text: str) -> argparse.ArgumentParser:
+        command = commands.add_parser(name, help=text, description=text)
+        command.add_argument("--json", action="store_true", help="print data for other programs")
+        return command
+
+    def add_work(name: str, text: str) -> argparse.ArgumentParser:
+        command = add(name, text)
+        command.add_argument("--quick", action="store_true", help="leave out the slower checks")
+        limits = CaseLimits()
+        group = command.add_argument_group("limits of the case")
+        group.add_argument("--depth", type=_count, default=limits.depth, metavar="LEVELS")
+        group.add_argument("--files", type=_count, default=limits.files, metavar="COUNT")
+        group.add_argument("--megabytes", type=_count, default=limits.total_mb, metavar="MB")
+        group.add_argument(
+            "--minutes", type=_count, default=int(limits.seconds / 60), metavar="MINUTES"
+        )
+        return command
+
+    scan = add_work("scan", "Analyse files in a new case")
+    scan.add_argument("path", nargs="+", help="a file, or - for standard input")
+    scan.add_argument("--title", default="", help="name of the case (default: the file's name)")
+    scan.add_argument("--password", action="append", default=[], help="password of an archive")
+    resume = add_work("resume", "Carry on with a case that is not finished")
+    resume.add_argument("case")
+    password = add_work("add-password", "Open a case's locked archives with a password")
+    password.add_argument("case")
+    password.add_argument("password", nargs="?", help="asked for if left out")
+
+    add("case", "List cases, or show one").add_argument("case", nargs="?")
+    shown = add("show", "Show a finding with its evidence, a file, or a case")
+    shown.add_argument("what", help="F-12, the start of a file's SHA-256, or a case number")
+    add("tree", "Show which file came out of which").add_argument("case")
+    iocs = add("iocs", "List addresses, paths and hashes to search for")
+    iocs.add_argument("case")
+    iocs.add_argument("--raw", action="store_true", help="leave addresses clickable")
+    export = add("export", "Write a sample to a ZIP with the password: infected")
+    export.add_argument("file", help="the start of the file's SHA-256")
+    export.add_argument("target", type=Path, help="the new ZIP file")
+    purge = add("purge", "Delete a case and its samples for good")
+    purge.add_argument("case")
+    purge.add_argument("--yes", action="store_true", help="do not ask")
+    add("plugins", "List the analysis plugins")
+    add("doctor", "Check that this computer can run DeadDuck")
     return parser
+
+
+def _count(text: str) -> int:
+    value = int(text)
+    if not 0 < value < 1_000_000:
+        raise ValueError
+    return value
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
-    parser.parse_args(argv)
-    parser.print_help()
+    asked = parser.parse_args(argv)
+    if asked.command is None:
+        parser.print_help()
+        return 0
+    try:
+        with Workspace(asked.home or default_home()) as workspace:
+            return COMMANDS[asked.command](workspace, asked)
+    except KeyboardInterrupt:
+        print("Stopped. Finished work is kept.", file=sys.stderr)
+        return 130
+    except BrokenPipeError:
+        # The reader, such as "head", has seen enough.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
+    except (
+        CaseBusyError,
+        DatabaseError,
+        ManifestError,
+        OSError,
+        StoreError,
+        UsageError,
+        WorkerError,
+        sqlite3.Error,
+    ) as error:
+        text = str(error)
+        if isinstance(error, OSError) and error.strerror:
+            text = f"{error.filename}: {error.strerror}" if error.filename else error.strerror
+        print(f"deadduck: {printable(text, 1000)}", file=sys.stderr)
+        return 1
+
+
+# Finding things
+
+
+def _case(workspace: Workspace, text: str) -> Case:
+    case = workspace.db.case(int(text)) if re.fullmatch(r"\d{1,9}", text) else None
+    if case is None:
+        raise UsageError(f"there is no case {text}. To list cases: deadduck case")
+    return case
+
+
+def _file(workspace: Workspace, text: str) -> str:
+    found = workspace.db.find_artefacts(text) if re.fullmatch(r"[0-9a-fA-F]{6,64}", text) else []
+    if len(found) != 1:
+        raise UsageError(
+            f"{text} fits more than one file. Give more of its SHA-256"
+            if found
+            else f"there is no file {text}. Give at least 6 letters of its SHA-256"
+        )
+    return found[0]
+
+
+# Printing
+
+
+def _print(lines: Iterable[str]) -> None:
+    encoding = sys.stdout.encoding or "utf-8"
+    for line in lines:
+        print(line.encode(encoding, "replace").decode(encoding))
+
+
+def _print_json(data: object) -> None:
+    # ASCII only, so text from a sample cannot disturb a terminal here either.
+    print(json.dumps(data, indent=2))
+
+
+def _print_case(workspace: Workspace, case: Case, asked: Any, seconds: float | None = None) -> int:
+    view = workspace.overview(case)
+    if asked.json:
+        _print_json(view)
+    else:
+        colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+        _print(show.summary(view, colour=colour, seconds=seconds))
+    return EXIT[view["verdict"]["result"]]
+
+
+class _Ticker:
+    """One line on the screen that says what is going on."""
+
+    def __init__(self) -> None:
+        self._on = sys.stderr.isatty()
+
+    def __call__(self, progress: Progress) -> None:
+        self.say(f"{progress.done} done, {progress.left} left: {progress.job.plugin} finished")
+
+    def say(self, text: str = "") -> None:
+        if self._on:
+            print(f"\r\x1b[K{text}", end="", file=sys.stderr, flush=True)
+
+
+# Commands
+
+
+def _scan(workspace: Workspace, asked: Any) -> int:
+    _require_tools(workspace)
+    with ExitStack() as stack:
+        files: list[tuple[str, BinaryIO]] = []
+        for path in asked.path:
+            if path == "-":
+                files.append(("standard input", sys.stdin.buffer))
+                continue
+            file = stack.enter_context(_open_file(path))
+            files.append((Path(path).name, file))
+        case = workspace.open_case(files, printable(asked.title), asked.megabytes)
+    return _work(workspace, case, asked, asked.password)
+
+
+def _open_file(path: str) -> BinaryIO:
+    # Without O_NONBLOCK, opening a named pipe would wait forever.
+    handle = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    if not stat.S_ISREG(os.fstat(handle).st_mode):
+        os.close(handle)
+        raise UsageError(f"{path} is not an ordinary file. Pack a folder into a ZIP first")
+    return os.fdopen(handle, "rb")
+
+
+def _require_tools(workspace: Workspace) -> None:
+    for plugin in workspace.plugins:
+        try:
+            workspace.analyser.settings(plugin)
+        except WorkerError as error:
+            raise UsageError(
+                f"the {plugin.name} plugin is not ready ({error}). Run: deadduck doctor"
+            ) from None
+
+
+def _work(workspace: Workspace, case: Case, asked: Any, passwords: Sequence[str] = ()) -> int:
+    limits = CaseLimits(asked.depth, asked.files, asked.megabytes, asked.minutes * 60)
+    options = {"archive": {"passwords": list(passwords)}} if passwords else None
+    ticker = _Ticker()
+    started = time.monotonic()
+    number = show.case_name(case.id)
+    try:
+        ticker.say(f"Case {number}: identifying")
+        early = workspace.scan(case, slow=False, limits=limits, options=options, report=ticker)
+        if not asked.quick:
+            result = show.RESULTS[early.verdict.result]
+            ticker.say()
+            if not asked.json:
+                print(
+                    f"Case {number}: {result} so far. The slower checks are running, and Ctrl-C"
+                    " keeps what is finished.",
+                    file=sys.stderr,
+                )
+            workspace.scan(case, slow=True, limits=limits, options=options, report=ticker)
+    except KeyboardInterrupt:
+        ticker.say()
+        _print_case(workspace, case, asked)
+        raise
+    ticker.say()
+    return _print_case(workspace, case, asked, time.monotonic() - started)
+
+
+def _resume(workspace: Workspace, asked: Any) -> int:
+    case = _case(workspace, asked.case)
+    _require_tools(workspace)
+    return _work(workspace, case, asked)
+
+
+def _add_password(workspace: Workspace, asked: Any) -> int:
+    case = _case(workspace, asked.case)
+    _require_tools(workspace)
+    password = asked.password or getpass.getpass("Password of the archive: ")
+    if not password:
+        raise UsageError("no password was given")
+    return _work(workspace, case, asked, [password])
+
+
+def _cases(workspace: Workspace, asked: Any) -> int:
+    if asked.case is not None:
+        case = _case(workspace, asked.case)
+        return _print_case(workspace, case, asked)
+    rows = []
+    for case in workspace.db.cases():
+        verdicts = workspace.db.verdicts(case.id)
+        result = verdicts[-1].result.value if verdicts else None
+        created = case.created.isoformat()
+        rows.append({"id": case.id, "title": case.title, "created": created, "verdict": result})
+    if asked.json:
+        _print_json(rows)
+    else:
+        for row in rows:
+            result = show.RESULTS.get(str(row["verdict"]), "Not finished")
+            number, title = show.case_name(int(str(row["id"]))), printable(str(row["title"]), 80)
+            print(f"{number}  {str(row['created'])[:10]}  {result:15}  {title}")
     return 0
+
+
+def _show(workspace: Workspace, asked: Any) -> int:
+    if found := re.fullmatch(r"[Ff]-?(\d{1,9})", asked.what):
+        return _show_finding(workspace, int(found[1]), asked)
+    if re.fullmatch(r"\d{1,5}", asked.what):
+        case = _case(workspace, asked.what)
+        code = _print_case(workspace, case, asked)
+        view = workspace.overview(case)
+        if view["findings"] and not asked.json:
+            _print(["", "ALL FINDINGS", *show.findings(view)])
+        return code
+    return _show_file(workspace, _file(workspace, asked.what), asked)
+
+
+def _show_finding(workspace: Workspace, number: int, asked: Any) -> int:
+    run = workspace.db.run_of(number)
+    if run is None:
+        raise UsageError(f"there is no finding F-{number}")
+    item = describe_finding(next(f for f in run.findings if f.id == number), run)
+    if asked.json:
+        _print_json(item)
+        return 0
+    cases = workspace.db.cases_with(run.artefact)
+    name = next(
+        (a.name for a in workspace.db.appearances(cases[0]) if a.artefact == run.artefact), ""
+    )
+    pieces = []
+    for piece in item["evidence"]:
+        start, length = piece["start"], piece.get("length")
+        if piece["kind"] == EvidenceKind.OFFSET:
+            data = _read(workspace, run.artefact, start, min(length, show.SAMPLE))
+            more = f", the first {show.SAMPLE} shown" if length > show.SAMPLE else ""
+            pieces.append((f"offset {start:#x}, {length} bytes{more}", start, data))
+        elif piece["kind"] == EvidenceKind.FUNCTION:
+            pieces.append((f"function at {start:#x}", start, b""))
+        else:
+            pieces.append((f"{piece['kind']} {start}", start, b""))
+    _print(show.finding(item, name, pieces))
+    return 0
+
+
+def _read(workspace: Workspace, sha256: str, start: int, length: int) -> bytes:
+    """Part of a sample. The bytes are only shown, never interpreted."""
+    kept, at = b"", 0
+    for chunk in workspace.store.read(sha256):
+        kept += chunk[max(start - at, 0) : max(start + length - at, 0)]
+        at += len(chunk)
+        if at >= start + length:
+            break
+    return kept
+
+
+def _show_file(workspace: Workspace, sha256: str, asked: Any) -> int:
+    case = workspace.db.case(workspace.db.cases_with(sha256)[-1])
+    assert case is not None  # noqa: S101 - the database guarantees it
+    view = workspace.overview(case)
+    entry = next(file for file in view["files"] if file["sha256"] == sha256)
+    if asked.json:
+        runs = [run for run in view["runs"] if run["file"] == sha256]
+        findings = [item for item in view["findings"] if item["file"] == sha256]
+        _print_json({**entry, "case": case.id, "runs": runs, "findings": findings})
+    else:
+        _print(show.file(entry, view))
+    return 0
+
+
+def _tree(workspace: Workspace, asked: Any) -> int:
+    view = workspace.overview(_case(workspace, asked.case))
+    if asked.json:
+        _print_json(view["files"])
+    else:
+        _print(show.tree(view))
+    return 0
+
+
+def _iocs(workspace: Workspace, asked: Any) -> int:
+    view = workspace.overview(_case(workspace, asked.case))
+    if asked.json:
+        hashes = [{"kind": "sha256", "value": file["sha256"], "seen": []} for file in view["files"]]
+        _print_json(view["indicators"] + hashes)
+    else:
+        _print(show.indicators(view, raw=asked.raw))
+    return 0
+
+
+def _export(workspace: Workspace, asked: Any) -> int:
+    sha256 = _file(workspace, asked.file)
+    workspace.store.export(sha256, asked.target)
+    if asked.json:
+        _print_json({"sha256": sha256, "target": str(asked.target), "password": "infected"})
+    else:
+        print(f"Wrote {asked.target}. This may be live malware. The password is: infected")
+    return 0
+
+
+def _purge(workspace: Workspace, asked: Any) -> int:
+    case = _case(workspace, asked.case)
+    number = show.case_name(case.id)
+    if not asked.yes:
+        if not sys.stdin.isatty():
+            raise UsageError("purge cannot be undone. Add --yes to confirm")
+        print(f"Case {number}  {printable(case.title, 80)}")
+        if input("Delete this case and its samples for good? Type yes: ").strip() != "yes":
+            print("Nothing was deleted.")
+            return 1
+    removed = workspace.purge(case)
+    if asked.json:
+        _print_json({"case": case.id, "samples_deleted": removed})
+    else:
+        print(f"Case {number} is gone, with {show.files(removed)} that no other case has.")
+    return 0
+
+
+def _plugins(workspace: Workspace, asked: Any) -> int:
+    rows = [
+        {
+            "name": plugin.name,
+            "version": plugin.version,
+            "accepts": list(plugin.accepts),
+            "slow": plugin.slow,
+            "licence": plugin.licence,
+        }
+        for plugin in workspace.plugins
+    ]
+    if asked.json:
+        _print_json(rows)
+    else:
+        for plugin in workspace.plugins:
+            slow = "  (slower check)" if plugin.slow else ""
+            print(f"{plugin.name:16} {plugin.version:8} {', '.join(plugin.accepts)}{slow}")
+    return 0
+
+
+def _doctor(workspace: Workspace, asked: Any) -> int:
+    good = True
+    rows = []
+    for check in examine(workspace.home, workspace.plugins, workspace.analyser.runner):
+        good = good and (check.ok or not check.required)
+        if asked.json:
+            rows.append(vars(check))
+            continue
+        mark = "ok  " if check.ok else "FAIL" if check.required else "note"
+        print(f"{mark}  {check.name}: {printable(check.detail, 500)}", flush=True)
+        if not check.ok:
+            print(f"      {check.fix}")
+    if asked.json:
+        _print_json({"ready": good, "checks": rows})
+    else:
+        print("\nDeadDuck is ready." if good else "\nDeadDuck cannot analyse files yet.")
+    return 0 if good else 1
+
+
+COMMANDS = {
+    "scan": _scan,
+    "resume": _resume,
+    "add-password": _add_password,
+    "case": _cases,
+    "show": _show,
+    "tree": _tree,
+    "iocs": _iocs,
+    "export": _export,
+    "purge": _purge,
+    "plugins": _plugins,
+    "doctor": _doctor,
+}
 
 
 if __name__ == "__main__":

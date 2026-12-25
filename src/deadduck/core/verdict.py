@@ -36,6 +36,8 @@ from deadduck.core.text import printable
 
 RULES_VERSION = "1"
 MANY_STRONG = 3
+# Every script "uses an interpreter", so sharing only that does not make two findings one.
+TOO_BROAD = {"T1059"}
 MAX_GAPS = 50
 MAX_CLAIMS = 300  # different claims to compare with each other
 MAX_PLACES = 10  # pieces of evidence to compare for each
@@ -131,7 +133,7 @@ def root_causes(findings: Iterable[Finding]) -> list[Finding]:
 
 def _related(one: Finding, other: Finding) -> bool:
     # T1027.002 and T1027.007 are both ways to hide code, so only the main number counts.
-    mine, theirs = ({name.partition(".")[0] for name in f.attack} for f in (one, other))
+    mine, theirs = ({name.partition(".")[0] for name in f.attack} - TOO_BROAD for f in (one, other))
     return bool(mine & theirs) or same_place(one, other)
 
 
@@ -166,24 +168,31 @@ def judge(findings: Sequence[Finding], gaps: Sequence[str]) -> Verdict:
 def assess(db: Database, case_id: int, plugins: Iterable[Manifest]) -> Assessment:
     """Judge everything known about a case so far. This does not save the verdict."""
     known = {plugin.name: plugin for plugin in plugins}
+    latest = latest_jobs(db, case_id)
     names: dict[str, str] = {}
     for appearance in db.appearances(case_id):
         names.setdefault(appearance.artefact, _name(appearance))
-    # A plugin that ran again, for example with a password, replaces its earlier result.
-    latest = {(job.artefact, job.plugin): job for job in db.jobs(case_id) if job.plugin in known}
-    runs = {job: db.run(job.run_id) for job in latest.values() if job.run_id is not None}
-    gaps = [gap for job in latest.values() if (gap := _gap(job, runs.get(job), known[job.plugin]))]
-    gaps += _without_checks(db, names, known.values(), latest.values())
+    runs = {job: db.run(job.run_id) for job in latest if job.run_id is not None}
+    gaps = [gap for job in latest if (gap := _gap(job, runs.get(job), known.get(job.plugin)))]
+    gaps += _without_checks(db, names, known.values(), latest)
     findings = [finding for run in runs.values() for finding in run.findings]
     verdict = judge(findings, _describe(gaps, names))
     return Assessment(verdict, _advice(verdict, gaps))
+
+
+def latest_jobs(db: Database, case_id: int) -> list[Job]:
+    """The newest job of each plugin on each file.
+
+    A plugin that runs again, for example with a password, replaces its earlier result.
+    """
+    return list({(job.artefact, job.plugin): job for job in db.jobs(case_id)}.values())
 
 
 def _name(appearance: Appearance) -> str:
     return printable(appearance.name.replace("\\", "/").rpartition("/")[2] or appearance.name, 80)
 
 
-def _gap(job: Job, run: Run | None, plugin: Manifest) -> Gap | None:
+def _gap(job: Job, run: Run | None, plugin: Manifest | None) -> Gap | None:
     """What this job leaves unseen, if anything."""
     if run is None:
         reasons = {
@@ -191,7 +200,8 @@ def _gap(job: Job, run: Run | None, plugin: Manifest) -> Gap | None:
             JobState.CANCELLED: ("stopped by the analyst", Next.CONTINUE),
         }
         reason, advice = reasons.get(
-            job.state, ("a slower check" if plugin.slow else "not finished", Next.CONTINUE)
+            job.state,
+            ("a slower check" if plugin and plugin.slow else "not finished", Next.CONTINUE),
         )
         return Gap(job.artefact, f"{job.plugin} has not run ({reason})", advice)
     message = printable(run.message, 300)

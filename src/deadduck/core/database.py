@@ -52,6 +52,7 @@ class Database:
         try:
             self._db.execute("PRAGMA foreign_keys = ON")
             self._db.execute("PRAGMA journal_mode = WAL")
+            self._db.execute("PRAGMA secure_delete = ON")  # a purged case leaves no traces
             self._upgrade(load_migrations() if migrations is None else migrations)
         except BaseException:
             self._db.close()
@@ -130,6 +131,50 @@ class Database:
 
     def cases(self) -> list[Case]:
         return [_case(row) for row in self._db.execute("SELECT * FROM cases ORDER BY id")]
+
+    def delete_case(self, case_id: int) -> None:
+        """Forget a case, and every file and result that no other case needs."""
+        going = self.only_in(case_id)
+        with self._change():
+            # Runs, findings and children point at each other, so check only at the end.
+            self._db.execute("PRAGMA defer_foreign_keys = ON")
+            self._db.execute("DELETE FROM cases WHERE id = ?", (case_id,))
+            self._db.executemany("DELETE FROM artefacts WHERE sha256 = ?", [(s,) for s in going])
+        self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+    def only_in(self, case_id: int) -> set[str]:
+        """The files of a case that no other case has or can still reach."""
+        going = {
+            row[0]
+            for row in self._db.execute(
+                "SELECT artefact FROM appearances WHERE case_id = ? EXCEPT"
+                " SELECT artefact FROM appearances WHERE case_id != ?",
+                (case_id, case_id),
+            )
+        }
+        # Another case may reuse a run on a file it has, and that run's children with it.
+        links = self._db.execute(
+            "SELECT DISTINCT runs.artefact AS parent, children.artefact AS child"
+            " FROM children JOIN runs ON runs.id = run_id"
+        ).fetchall()
+        while kept := {r["child"] for r in links if r["parent"] not in going} & going:
+            going -= kept
+        return going
+
+    def find_artefacts(self, start: str) -> list[str]:
+        """Hashes that begin with ``start``."""
+        rows = self._db.execute(
+            "SELECT sha256 FROM artefacts WHERE substr(sha256, 1, ?) = ? LIMIT 10",
+            (len(start), start.lower()),
+        )
+        return [row[0] for row in rows]
+
+    def cases_with(self, sha256: str) -> list[int]:
+        rows = self._db.execute(
+            "SELECT DISTINCT case_id FROM appearances WHERE artefact = ? ORDER BY case_id",
+            (sha256,),
+        )
+        return [row[0] for row in rows]
 
     def add_artefact(self, case_id: int, artefact: Artefact, appearance: Appearance) -> bool:
         """Record an artefact in a case. Returns False if this exact appearance was known."""
@@ -233,6 +278,11 @@ class Database:
     def finding(self, finding_id: int) -> Finding | None:
         row = self._db.execute("SELECT * FROM findings WHERE id = ?", (finding_id,)).fetchone()
         return self._finding(row) if row else None
+
+    def run_of(self, finding_id: int) -> Run | None:
+        """The run that made a finding."""
+        row = self._db.execute("SELECT run_id FROM findings WHERE id = ?", (finding_id,)).fetchone()
+        return self.run(row[0]) if row else None
 
     # Jobs
 

@@ -7,6 +7,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
+import deadduck.plugins
 from deadduck.core.worker import Limits
 
 SUPPORTED_CONTRACTS = (1,)  # the current major version, and the previous one once there is one
@@ -49,6 +50,12 @@ class Manifest:
                 raise ManifestError(
                     f"{self.name} asks for {item.name} = {asked}, but the settings allow {allowed}"
                 )
+
+
+def built_in() -> list[tuple[Manifest, Path]]:
+    """DeadDuck's own plugins, each with the folder that holds its Dockerfile."""
+    root = Path(next(iter(deadduck.plugins.__path__)))
+    return [(load_manifest(path), path.parent) for path in sorted(root.glob("*/plugin.toml"))]
 
 
 def load_manifest(path: Path) -> Manifest:
