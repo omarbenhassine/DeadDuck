@@ -49,6 +49,11 @@ def report(result: Result, kind: str, found: list[dict[str, Any]], place: str) -
         for name, indicator in text.indicators(value):
             result.indicator(name, indicator, f"hidden text built at {start:#x}")
     claim, severity, confidence = CLAIMS[kind]
+    if kind != "stack":
+        # Joining ordinary texts, such as a path and a name, looks like decoding to FLOSS too.
+        unique = text.not_in(SAMPLE.read_bytes(), unique)
+        if not unique:
+            return
     places = sorted({start for _, start in unique})[:MAX_PLACES]
     result.finding(
         claim.format(len(unique)),
