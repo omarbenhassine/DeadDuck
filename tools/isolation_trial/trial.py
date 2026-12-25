@@ -80,7 +80,7 @@ def docker_options(name: str, memory: str) -> list[str]:
     ]
 
 
-def run(mode: str, command: str, *, seconds: float = 240, memory: str = "3g") -> Result:
+def run(mode: str, command: str, *, seconds: float = 600, memory: str = "3g") -> Result:
     name = f"deadduck-trial-{uuid.uuid4().hex[:12]}"
     # Some tools look up their own user name, so the plain runs use the same user as gVisor's.
     user = ["--user", "65534:65534"] if mode == "plain" else []
