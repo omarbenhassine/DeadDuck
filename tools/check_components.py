@@ -11,6 +11,8 @@ from importlib.metadata import PackageNotFoundError, requires
 from pathlib import Path
 from typing import Any
 
+from packaging.requirements import Requirement
+
 APPROVED_LICENCES = frozenset(
     {
         "0BSD",
@@ -19,6 +21,7 @@ APPROVED_LICENCES = frozenset(
         "BSD-3-Clause",
         "ISC",
         "MIT",
+        "MIT-0",
         "MPL-2.0",
         "PSF-2.0",
         "Python-2.0",
@@ -42,12 +45,11 @@ def runtime_dependencies(root: str = "deadduck") -> set[str]:
         try:
             requirements = requires(queue.pop()) or []
         except PackageNotFoundError:
-            continue  # An optional or other-platform dependency that is not installed.
-        for requirement in requirements:
-            if "extra ==" in requirement:
-                continue
-            match = re.match(r"[A-Za-z0-9._-]+", requirement)
-            if match and (name := normalise(match.group())) not in found:
+            continue
+        for requirement in map(Requirement, requirements):
+            if requirement.marker and not requirement.marker.evaluate({"extra": ""}):
+                continue  # For another system or Python version, or an optional extra.
+            if (name := normalise(requirement.name)) not in found:
                 found.add(name)
                 queue.append(name)
     return found
