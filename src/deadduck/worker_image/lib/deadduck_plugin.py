@@ -19,7 +19,7 @@ RESULT = Path("/out/result.json")
 
 
 def request() -> dict[str, Any]:
-    """What DeadDuck asks for: ``type`` is the file's type, ``options`` are the analyst's."""
+    """What DeadDuck asks for: ``type``, ``limits`` and the analyst's ``options``."""
     found: dict[str, Any] = json.loads(sys.argv[-1])
     return found
 
