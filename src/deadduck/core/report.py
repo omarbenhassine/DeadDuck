@@ -1,0 +1,273 @@
+"""Writes a case as one HTML page that opens without a network and shows samples only as text.
+
+Three layers keep a hostile sample out of the reader's browser. Every value passes ``text``, which
+spells out control characters and escapes HTML. The page has no scripts, links or images. And its
+own security policy tells the browser to refuse anything but the one style sheet below.
+"""
+
+import base64
+import hashlib
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from html import escape
+from typing import Any
+
+from deadduck.core.text import defanged, printable
+
+type Reader = Callable[[str, int, int], bytes]
+"""Part of a sample, given its hash, a position and a length."""
+
+RESULTS = {
+    "malicious": ("Malicious", "Strong evidence that this is malware."),
+    "suspicious": ("Suspicious", "Signs of malware, but no proof."),
+    "no-threat-found": (
+        "No threat found",
+        "Every check that applies ran and found nothing notable. This is not a guarantee.",
+    ),
+    "unknown": ("Unknown", "Too much could not be checked to say more."),
+}
+SEVERITIES = ("high", "medium", "low", "info")
+MAX_ROWS = 1000
+MAX_DEPTH = 12  # levels to indent
+EXCERPT = 96  # bytes of evidence for each reason
+
+STYLE = """
+:root { color-scheme: light dark; --ink: #1d2327; --soft: #5b666e; --line: #d5dbdf;
+  --page: #fbfcfc; --panel: #f0f3f4; --malicious: #a31621; --suspicious: #8a5300;
+  --no-threat-found: #1f5f7a; --unknown: #5a4a78; }
+@media (prefers-color-scheme: dark) { :root { --ink: #e4e9ec; --soft: #9daab2; --line: #37424a;
+  --page: #14191c; --panel: #1d2428; --malicious: #ff8a8f; --suspicious: #f0b35a;
+  --no-threat-found: #7cc4e2; --unknown: #bba9de; } }
+* { box-sizing: border-box; }
+body { margin: 0 auto; padding: 2.5rem 1.25rem 4rem; max-width: 62rem; background: var(--page);
+  color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+h1 { font-size: 1.15rem; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+h2 { font-size: 1.15rem; margin: 2.75rem 0 .75rem; }
+p { margin: .35rem 0; max-width: 44rem; }
+.soft { color: var(--soft); }
+.verdict { margin: 1.25rem 0 0; padding: 1.1rem 1.25rem; background: var(--panel);
+  border-left: .4rem solid var(--tone); }
+.verdict strong { display: block; font-size: 2.1rem; line-height: 1.2; color: var(--tone); }
+.malicious { --tone: var(--malicious); } .suspicious { --tone: var(--suspicious); }
+.no-threat-found { --tone: var(--no-threat-found); } .unknown { --tone: var(--unknown); }
+ol, ul { padding-left: 1.3rem; } li { margin: .45rem 0; overflow-wrap: anywhere; }
+code, pre { font: .84rem/1.5 ui-monospace, monospace; }
+code { overflow-wrap: anywhere; }
+pre { margin: .5rem 0 1rem; padding: .7rem .9rem; overflow-x: auto; background: var(--panel); }
+.wide { overflow-x: auto; }
+table { width: 100%; min-width: 46rem; border-collapse: collapse; font-size: .92rem; }
+th, td { padding: .45rem .9rem .45rem 0; text-align: left; vertical-align: top;
+  border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--soft); white-space: nowrap; }
+td { overflow-wrap: break-word; } td.short { white-space: nowrap; }
+.high { color: var(--malicious); font-weight: 600; } .medium { color: var(--suspicious); }
+footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+@media print { body { max-width: none; padding: 0; } h2 { break-after: avoid; }
+  tr, li, pre { break-inside: avoid; } }
+"""
+_HASH = base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
+POLICY = f"default-src 'none'; style-src 'sha256-{_HASH}'; base-uri 'none'; form-action 'none'"
+
+
+def text(value: object, longest: int = 300) -> str:
+    """Any value as harmless HTML text."""
+    return escape(printable(str(value), longest))
+
+
+def html(view: dict[str, Any], read: Reader) -> str:
+    """The page for a case, given its overview."""
+    return "\n".join(_page(view, read)) + "\n"
+
+
+def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
+    case, verdict = view["case"], view["verdict"]
+    title = f"Case {case['id']:04}: {text(case['title'])}"
+    result, meaning = RESULTS[verdict["result"]]
+    count = len(view["files"])
+    yield "<!doctype html>"
+    yield '<html lang="en">'
+    yield "<head>"
+    yield '<meta charset="utf-8">'
+    yield f'<meta http-equiv="Content-Security-Policy" content="{POLICY}">'
+    yield '<meta name="referrer" content="no-referrer">'
+    yield '<meta name="viewport" content="width=device-width, initial-scale=1">'
+    yield f"<title>{title}</title>"
+    yield f"<style>{STYLE}</style>"
+    yield "</head>"
+    yield "<body>"
+    yield f"<h1>{title}</h1>"
+    yield (
+        f'<p class="soft">Opened {_date(case["created"])}, '
+        f"{count} {'file' if count == 1 else 'files'}</p>"
+    )
+    yield (
+        f'<div class="verdict {verdict["result"]}"><strong>{result}</strong>'
+        f"{meaning} Confidence: {text(verdict['confidence'])}.</div>"
+    )
+    yield from _reasons(view, read)
+    yield "<h2>What was not checked</h2>"
+    if verdict["not_checked"]:
+        yield from _list("ul", (text(line, 400) for line in verdict["not_checked"]))
+    else:
+        yield "<p>Every check that applies to these files ran to the end.</p>"
+    yield from _files(view)
+    yield from _findings(view)
+    yield from _indicators(view)
+    yield from _checks(view)
+    yield (
+        f'<footer class="soft"><p>DeadDuck {text(view["deadduck"])}, verdict rules '
+        f"{text(verdict['rules_version'])}. Addresses are written so that they cannot be opened "
+        "by accident. Text from samples is shown with unusual characters spelled out.</p></footer>"
+    )
+    yield "</body>"
+    yield "</html>"
+
+
+def _date(moment: str) -> str:
+    return text(f"{moment[:10]} {moment[11:16]} UTC")
+
+
+def _list(kind: str, items: Iterable[str]) -> Iterator[str]:
+    yield f"<{kind}>"
+    yield from (f"<li>{item}</li>" for item in items)
+    yield f"</{kind}>"
+
+
+def _table(heads: Sequence[str], rows: Sequence[Sequence[str]], left_out: int = 0) -> Iterator[str]:
+    """Rows of finished HTML. A cell that begins with a tab is short and stays on one line."""
+    yield '<div class="wide"><table>'
+    yield "<tr>" + "".join(f"<th>{head}</th>" for head in heads) + "</tr>"
+    for row in rows:
+        cells = (
+            f'<td class="short">{cell[1:]}</td>' if cell[:1] == "\t" else f"<td>{cell}</td>"
+            for cell in row
+        )
+        yield "<tr>" + "".join(cells) + "</tr>"
+    yield "</table></div>"
+    if left_out:
+        yield f'<p class="soft">{left_out:,} more are left out here. The JSON report has all.</p>'
+
+
+def _names(view: dict[str, Any]) -> dict[str, str]:
+    return {file["sha256"]: file["found"][0]["name"] for file in view["files"]}
+
+
+def _reasons(view: dict[str, Any], read: Reader) -> Iterator[str]:
+    known = {finding["id"]: finding for finding in view["findings"]}
+    names = _names(view)
+    verdict = view["verdict"]
+    yield "<h2>Why</h2>"
+    if not verdict["reasons_for"]:
+        yield "<p>No finding was strong enough to count as a reason.</p>"
+    for number in verdict["reasons_for"]:
+        finding = known[number]
+        yield (
+            f"<p><strong>{text(finding['claim'], 500)}</strong><br>"
+            f'<span class="soft">F-{number} in {text(names[finding["file"]], 100)}, severity '
+            f"{finding['severity']}, confidence {finding['confidence']}</span></p>"
+        )
+        piece = finding["evidence"][0]
+        if piece["kind"] == "offset":
+            data = read(finding["file"], piece["start"], min(piece["length"], EXCERPT))
+            yield f"<pre>{escape(chr(10).join(hexadecimal(data, piece['start'])))}</pre>"
+        else:
+            yield f"<pre>{text(piece['kind'])} {piece['start']:#x}</pre>"
+    if verdict["reasons_against"]:
+        yield "<h2>What speaks against it</h2>"
+        yield "<p>This never lowers the verdict, because malware can carry stolen signatures.</p>"
+        yield from _list(
+            "ul",
+            (f"{text(known[n]['claim'], 500)} (F-{n})" for n in verdict["reasons_against"]),
+        )
+
+
+def hexadecimal(data: bytes, start: int) -> Iterator[str]:
+    for at in range(0, len(data), 16):
+        row = data[at : at + 16]
+        letters = "".join(chr(byte) if 32 <= byte < 127 else "." for byte in row)
+        yield f"{start + at:08x}  {row.hex(' '):47}  {letters}"
+
+
+def _files(view: dict[str, Any]) -> Iterator[str]:
+    """Each file once, below the first file it was found in."""
+    children: dict[str | None, list[dict[str, Any]]] = {}
+    for file in view["files"]:
+        children.setdefault(file["found"][0]["parent"], []).append(file)
+    rows = []
+    waiting = [(file, 0) for file in reversed(children.get(None, []))]
+    while waiting:
+        file, depth = waiting.pop()
+        place = file["found"][0]
+        how = f' <span class="soft">{place["how"]}</span>' if place["how"] else ""
+        rows.append(
+            (
+                "&emsp;" * min(depth, MAX_DEPTH) + text(place["name"], 120) + how,
+                "\t" + text(file["type"] or "not identified"),
+                f"\t{file['size']:,}",
+                f"<code>{file['sha256']}</code>",
+            )
+        )
+        waiting += [(child, depth + 1) for child in reversed(children.get(file["sha256"], []))]
+    yield "<h2>Files</h2>"
+    heads = ("Name", "Type", "Bytes", "SHA-256")
+    yield from _table(heads, rows[:MAX_ROWS], len(rows[MAX_ROWS:]))
+
+
+def _findings(view: dict[str, Any]) -> Iterator[str]:
+    names = _names(view)
+    ordered = sorted(view["findings"], key=lambda f: (SEVERITIES.index(f["severity"]), f["id"]))
+    yield "<h2>All findings</h2>"
+    if not ordered:
+        yield "<p>None.</p>"
+        return
+    rows = [
+        (
+            f"\tF-{item['id']}",
+            f'\t<span class="{item["severity"]}">{item["severity"]}</span>',
+            f"\t{item['confidence']}",
+            text(item["claim"], 500),
+            text(names[item["file"]], 80),
+            "\t" + text(", ".join(item["attack"])),
+        )
+        for item in ordered[:MAX_ROWS]
+    ]
+    heads = ("Number", "Severity", "Confidence", "Finding", "File", "ATT&amp;CK")
+    yield from _table(heads, rows, len(ordered[MAX_ROWS:]))
+
+
+def _indicators(view: dict[str, Any]) -> Iterator[str]:
+    found = view["indicators"]
+    names = _names(view)
+    yield "<h2>Addresses, paths and other traces</h2>"
+    if not found:
+        yield "<p>None.</p>"
+        return
+    yield "<p>Ordinary software contains such traces too. Check one before you block it.</p>"
+    rows = [
+        (
+            "\t" + text(item["kind"]),
+            f"<code>{text(defanged(item['kind'], item['value']), 500)}</code>",
+            text(names[item["seen"][0]["file"]], 80),
+            text(item["seen"][0]["context"], 200),
+        )
+        for item in found[:MAX_ROWS]
+    ]
+    yield from _table(("Kind", "Value", "File", "Where"), rows, len(found[MAX_ROWS:]))
+
+
+def _checks(view: dict[str, Any]) -> Iterator[str]:
+    names = _names(view)
+    runs = view["runs"]
+    yield "<h2>Checks that ran</h2>"
+    rows = [
+        (
+            "\t" + text(run["plugin"]),
+            "\t" + text(run["version"]),
+            text(names[run["file"]], 80),
+            "\t" + text(run["outcome"]),
+            f"\t{run['seconds']:.1f} s",
+            text(run["message"], 300),
+        )
+        for run in runs[:MAX_ROWS]
+    ]
+    heads = ("Plugin", "Version", "File", "Outcome", "Time", "Note")
+    yield from _table(heads, rows, len(runs[MAX_ROWS:]))
