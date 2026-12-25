@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "deadduck"
+version = "0.0.1"
+description = "Private malware analysis workspace that links every finding to its evidence"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.scripts]
+deadduck = "deadduck.cli.main:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5",
+    "pip-audit>=2.10",
+    "pytest>=9.2",
+    "pytest-cov>=7.1",
+    "ruff>=0.17",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deadduck"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tools", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "PTH", "RET", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tools", "tests"]
+mypy_path = "src:tools"
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers --strict-config -ra"
+testpaths = ["tests"]
+pythonpath = ["tools"]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["deadduck"]

@@ -1,0 +1,8 @@
+# Binary files allowed in this repository. All must be harmless. Never list live malware.
+#
+# [[file]]
+# path = "tests/fixtures/example.bin"
+# sha256 = "..."
+# reason = "What it is, how it was made, and why it is harmless"
+
+file = []

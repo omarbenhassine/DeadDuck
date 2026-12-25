@@ -1,0 +1,11 @@
+# Register of every third-party component DeadDuck ships or runs.
+# A runtime dependency that is missing here fails the checks.
+#
+# [[component]]
+# name = "package-name"       # Python distribution, or tool name
+# kind = "python"             # "python" or "tool"
+# licence = "MIT"             # SPDX identifier
+# use = "integrate"           # "integrate" or "separate-download"
+# source = "https://..."      # where the licence was read
+
+component = []

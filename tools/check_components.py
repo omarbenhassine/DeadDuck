@@ -1,0 +1,89 @@
+"""Fail when a runtime dependency is missing from components.toml or has an unapproved licence.
+
+Copyleft tools may still be used, but only as separate programs the user downloads. They are
+registered with ``use = "separate-download"`` and must never become Python dependencies.
+"""
+
+import re
+import sys
+import tomllib
+from importlib.metadata import PackageNotFoundError, requires
+from pathlib import Path
+from typing import Any
+
+APPROVED_LICENCES = frozenset(
+    {
+        "0BSD",
+        "Apache-2.0",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "ISC",
+        "MIT",
+        "MPL-2.0",
+        "PSF-2.0",
+        "Python-2.0",
+        "Unlicense",
+    }
+)
+USES = frozenset({"integrate", "separate-download"})
+KINDS = frozenset({"python", "tool"})
+FIELDS = ("name", "kind", "licence", "use", "source")
+
+
+def normalise(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def runtime_dependencies(root: str = "deadduck") -> set[str]:
+    """Names of every installed distribution that ``root`` needs, directly or indirectly."""
+    found: set[str] = set()
+    queue = [root]
+    while queue:
+        try:
+            requirements = requires(queue.pop()) or []
+        except PackageNotFoundError:
+            continue  # An optional or other-platform dependency that is not installed.
+        for requirement in requirements:
+            if "extra ==" in requirement:
+                continue
+            match = re.match(r"[A-Za-z0-9._-]+", requirement)
+            if match and (name := normalise(match.group())) not in found:
+                found.add(name)
+                queue.append(name)
+    return found
+
+
+def problems(components: list[dict[str, Any]], dependencies: set[str]) -> list[str]:
+    result: list[str] = []
+    registered: set[str] = set()
+    for entry in components:
+        label = entry.get("name", "<unnamed>")
+        missing = [field for field in FIELDS if not entry.get(field)]
+        if missing:
+            result.append(f"{label}: missing {', '.join(missing)}")
+            continue
+        if entry["kind"] not in KINDS:
+            result.append(f"{label}: unknown kind {entry['kind']!r}")
+        if entry["use"] not in USES:
+            result.append(f"{label}: unknown use {entry['use']!r}")
+        if entry["use"] == "integrate" and entry["licence"] not in APPROVED_LICENCES:
+            result.append(f"{label}: licence {entry['licence']} is not approved for integration")
+        if entry["kind"] == "python" and entry["use"] == "integrate":
+            registered.add(normalise(label))
+    result.extend(
+        f"{name}: runtime dependency is not in components.toml"
+        for name in sorted(dependencies - registered)
+    )
+    return result
+
+
+def main() -> int:
+    register = tomllib.loads(Path("components.toml").read_text(encoding="utf-8"))
+    found = problems(register["component"], runtime_dependencies())
+    for problem in found:
+        print(problem, file=sys.stderr)
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
