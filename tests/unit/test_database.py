@@ -60,6 +60,7 @@ def example_run() -> Run:
             ),
         ),
         indicators=(Indicator("domain", "example.com", "found in a string"),),
+        facts={"sections": [{"name": ".text\x00", "entropy": 7.5}]},
     )
 
 

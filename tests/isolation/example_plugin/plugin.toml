@@ -1,0 +1,13 @@
+name = "example"
+version = "1.0.0"
+contract = 1
+accepts = ["*"]
+level = "L1"
+licence = "MIT"
+produces = ["facts", "finding", "artefact"]
+network = "none"
+command = ["python", "-I", "/plugin/example.py"]
+
+[limits]
+seconds = 30
+memory_mb = 256

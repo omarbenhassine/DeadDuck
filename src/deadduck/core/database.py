@@ -171,7 +171,7 @@ class Database:
         with self._change():
             run_id = self._insert(
                 "INSERT INTO runs (artefact, plugin, plugin_version, settings, outcome, message,"
-                " started, seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                " started, seconds, facts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 run.artefact,
                 run.plugin,
                 run.plugin_version,
@@ -180,6 +180,7 @@ class Database:
                 run.message,
                 run.started.isoformat(),
                 run.seconds,
+                json.dumps(run.facts),
             )
             for finding in run.findings:
                 finding_id = self._insert(
@@ -290,6 +291,7 @@ class Database:
             message=row["message"],
             started=datetime.fromisoformat(row["started"]),
             seconds=row["seconds"],
+            facts=json.loads(row["facts"]),
             findings=tuple(self._finding(finding) for finding in findings),
             indicators=tuple(Indicator(i["kind"], i["value"], i["context"]) for i in indicators),
         )

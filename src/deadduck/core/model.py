@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Any
 
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -163,6 +164,7 @@ class Run:
     message: str = ""
     findings: tuple[Finding, ...] = ()
     indicators: tuple[Indicator, ...] = ()
+    facts: dict[str, Any] = field(default_factory=dict)  # such as sections or hashes
     started: datetime = field(default_factory=now)
     id: int | None = None  # set when saved
 
