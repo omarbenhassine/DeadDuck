@@ -19,7 +19,7 @@ from deadduck.cli import show
 from deadduck.cli.doctor import examine
 from deadduck.core import report
 from deadduck.core.database import DatabaseError
-from deadduck.core.model import Case, EvidenceKind, Result
+from deadduck.core.model import Case, EvidenceKind, JobState, Result
 from deadduck.core.overview import describe_finding
 from deadduck.core.plugin import ManifestError
 from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
@@ -263,7 +263,7 @@ def _work(workspace: Workspace, case: Case, asked: Any, passwords: Sequence[str]
         if not asked.quick:
             result = show.RESULTS[early.verdict.result]
             ticker.say()
-            if not asked.json:
+            if not asked.json and workspace.db.count_jobs(case.id, JobState.WAITING):
                 print(
                     f"Case {number}: {result} so far. The slower checks are running, and Ctrl-C"
                     " keeps what is finished.",

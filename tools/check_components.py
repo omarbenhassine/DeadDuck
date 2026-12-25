@@ -91,10 +91,42 @@ def problems(components: list[dict[str, Any]], dependencies: set[str]) -> list[s
     return result
 
 
+def page(components: list[dict[str, Any]]) -> str:
+    """The register as a page to read."""
+    rows = sorted(components, key=lambda entry: normalise(entry["name"]))
+    how = {"integrate": "yes", "separate-download": "no, downloaded from its own site"}
+    lines = [
+        "# Licences of the components",
+        "",
+        "DeadDuck itself is under the MIT licence. `components.toml` lists everything it builds on,"
+        " and this page is made from it by `tools/check_components.py --write`.",
+        "",
+        "The offline installer that you build also holds a Debian base system, Python and 7-Zip."
+        " Some of these have conditions for passing copies on, such as offering source code. You"
+        " may use the installer inside your own organisation. Check the licences before you give it"
+        " to anyone else. Each image keeps the licences of its Debian packages in"
+        " `/usr/share/doc`.",
+        "",
+        "| Component | Licence | Part of DeadDuck | Source |",
+        "|---|---|---|---|",
+        *(
+            f"| {entry['name']} | {entry['licence']} | {how[entry['use']]} | <{entry['source']}> |"
+            for entry in rows
+        ),
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> int:
     register = tomllib.loads(Path("components.toml").read_text(encoding="utf-8"))
     needed = runtime_dependencies() | image_dependencies(Path("src/deadduck/plugins"))
     found = problems(register["component"], needed)
+    if not found:
+        wanted, target = page(register["component"]), Path("docs/licences.md")
+        if "--write" in sys.argv[1:]:
+            target.write_text(wanted, encoding="utf-8")
+        elif not target.is_file() or target.read_text(encoding="utf-8") != wanted:
+            found = [f"{target} is out of date. Run: python tools/check_components.py --write"]
     for problem in found:
         print(problem, file=sys.stderr)
     return 1 if found else 0

@@ -1,0 +1,61 @@
+# Licences of the components
+
+DeadDuck itself is under the MIT licence. `components.toml` lists everything it builds on, and this page is made from it by `tools/check_components.py --write`.
+
+The offline installer that you build also holds a Debian base system, Python and 7-Zip. Some of these have conditions for passing copies on, such as offering source code. You may use the installer inside your own organisation. Check the licences before you give it to anyone else. Each image keeps the licences of its Debian packages in `/usr/share/doc`.
+
+| Component | Licence | Part of DeadDuck | Source |
+|---|---|---|---|
+| 7-zip | LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause AND LicenseRef-unRAR | no, downloaded from its own site | <https://github.com/ip7z/7zip/blob/26.06/DOC/License.txt> |
+| annotated-types | MIT | yes | <https://github.com/annotated-types/annotated-types> |
+| capa-rules | Apache-2.0 | yes | <https://github.com/mandiant/capa-rules> |
+| cffi | MIT-0 | yes | <https://github.com/python-cffi/cffi> |
+| click | BSD-3-Clause | yes | <https://github.com/pallets/click> |
+| colorama | BSD-3-Clause | yes | <https://github.com/tartley/colorama> |
+| cryptography | Apache-2.0 | yes | <https://github.com/pyca/cryptography> |
+| cxxfilt | BSD-2-Clause | yes | <https://github.com/afq984/python-cxxfilt> |
+| dncil | Apache-2.0 | yes | <https://github.com/mandiant/dncil> |
+| dnfile | MIT | yes | <https://github.com/malwarefrank/dnfile> |
+| flare-capa | Apache-2.0 | yes | <https://github.com/mandiant/capa> |
+| flare-floss | Apache-2.0 | yes | <https://github.com/mandiant/flare-floss> |
+| flatbuffers | Apache-2.0 | yes | <https://github.com/google/flatbuffers> |
+| funcy | BSD-3-Clause | yes | <https://github.com/Suor/funcy> |
+| gvisor | Apache-2.0 | yes | <https://github.com/google/gvisor> |
+| humanize | MIT | yes | <https://github.com/python-humanize/humanize> |
+| intervaltree | Apache-2.0 | yes | <https://github.com/chaimleib/intervaltree> |
+| lief | Apache-2.0 | yes | <https://github.com/lief-project/LIEF> |
+| magika | Apache-2.0 | yes | <https://github.com/google/magika> |
+| markdown-it-py | MIT | yes | <https://github.com/executablebooks/markdown-it-py> |
+| mdurl | MIT | yes | <https://github.com/executablebooks/mdurl> |
+| msgpack | Apache-2.0 | yes | <https://github.com/msgpack/msgpack-python> |
+| msgspec | BSD-3-Clause | yes | <https://github.com/msgspec/msgspec> |
+| networkx | BSD-3-Clause | yes | <https://github.com/networkx/networkx> |
+| numpy | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | yes | <https://github.com/numpy/numpy> |
+| onnxruntime | MIT | yes | <https://github.com/microsoft/onnxruntime> |
+| packaging | Apache-2.0 | yes | <https://github.com/pypa/packaging> |
+| pefile | MIT | yes | <https://github.com/erocarrera/pefile> |
+| protobuf | BSD-3-Clause | yes | <https://github.com/protocolbuffers/protobuf> |
+| pyasn1 | BSD-2-Clause | yes | <https://github.com/pyasn1/pyasn1> |
+| pyasn1-modules | BSD-2-Clause | yes | <https://github.com/pyasn1/pyasn1-modules> |
+| pycparser | BSD-3-Clause | yes | <https://github.com/eliben/pycparser> |
+| pycryptodomex | BSD-2-Clause | yes | <https://github.com/Legrandin/pycryptodome> |
+| pydantic | MIT | yes | <https://github.com/pydantic/pydantic> |
+| pydantic-core | MIT | yes | <https://github.com/pydantic/pydantic-core> |
+| pyelftools | Unlicense | yes | <https://github.com/eliben/pyelftools> |
+| pygments | BSD-2-Clause | yes | <https://github.com/pygments/pygments> |
+| python-flirt | Apache-2.0 | yes | <https://github.com/williballenthin/lancelot> |
+| pyyaml | MIT | yes | <https://github.com/yaml/pyyaml> |
+| pyzipper | MIT | yes | <https://github.com/danifus/pyzipper> |
+| rich | MIT | yes | <https://github.com/Textualize/rich> |
+| ruamel-yaml | MIT | yes | <https://sourceforge.net/projects/ruamel-yaml/> |
+| six | MIT | yes | <https://github.com/benjaminp/six> |
+| sortedcontainers | Apache-2.0 | yes | <https://github.com/grantjenks/python-sortedcontainers> |
+| tabulate | MIT | yes | <https://github.com/astanin/python-tabulate> |
+| tqdm | MPL-2.0 AND MIT | yes | <https://github.com/tqdm/tqdm> |
+| typing-extensions | PSF-2.0 | yes | <https://github.com/python/typing_extensions> |
+| typing-inspection | MIT | yes | <https://github.com/pydantic/typing-inspection> |
+| viv-utils | Apache-2.0 | yes | <https://github.com/williballenthin/viv-utils> |
+| vivisect | Apache-2.0 | yes | <https://github.com/vivisect/vivisect> |
+| xmltodict | MIT | yes | <https://github.com/martinblech/xmltodict> |
+| yara-x | BSD-3-Clause | yes | <https://github.com/VirusTotal/yara-x> |
+| zstandard | BSD-3-Clause | yes | <https://github.com/indygreg/python-zstandard> |
