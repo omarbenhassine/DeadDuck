@@ -16,6 +16,7 @@ from deadduck.core.model import (
     Finding,
     How,
     Indicator,
+    Origin,
     Severity,
 )
 from deadduck.core.plugin import TYPE, Manifest
@@ -23,6 +24,7 @@ from deadduck.core.plugin import TYPE, Manifest
 MAX_ITEMS = 10_000
 MAX_CLAIM = 500
 MAX_VALUE = 4096
+MAX_RULE = 200
 MAX_FACTS = 1024 * 1024
 MAX_DEPTH = 20
 MAX_INTEGER = 2**63 - 1  # the largest number the database can hold
@@ -172,7 +174,7 @@ def _text(row: dict[str, Any], key: str, longest: int) -> str:
 def _finding(item: Any, sha256: str, size: int) -> Finding:
     row = _table(
         item,
-        {"claim", "severity", "confidence", "attack", "evidence"},
+        {"claim", "severity", "confidence", "attack", "evidence", "rule"},
         {"claim", "severity", "confidence", "evidence"},
     )
     evidence, attack = row["evidence"], row.get("attack", [])
@@ -182,8 +184,10 @@ def _finding(item: Any, sha256: str, size: int) -> Finding:
         isinstance(name, str) and TECHNIQUE.fullmatch(name) for name in attack
     ):
         raise _Dropped("an ATT&CK technique is badly formed")
+    rule = _text(row, "rule", MAX_RULE) if "rule" in row else ""
     return Finding(
-        claim=_text(row, "claim", MAX_CLAIM),
+        claim=_text(row, "claim", MAX_CLAIM) + (f" [{rule}]" if rule else ""),
+        origin=Origin.RULE if rule else Origin.TOOL,
         severity=Severity(row["severity"]),
         confidence=Confidence(row["confidence"]),
         attack=tuple(attack),

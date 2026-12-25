@@ -57,9 +57,12 @@ class Result:
         confidence: str,
         evidence: list[dict[str, Any]],
         attack: tuple[str, ...] = (),
+        rule: str = "",
     ) -> None:
+        """``rule`` names the detection rule behind the claim, if there is one."""
         self._findings.append(
             {
+                **({"rule": rule} if rule else {}),
                 "claim": claim,
                 "severity": severity,
                 "confidence": confidence,
