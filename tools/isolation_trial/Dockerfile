@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Trial image: gVisor plus three analysis tools. Every download is pinned.
 FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS downloads
 ADD --checksum=sha256:7a423538180d3a41165843920829b9b6bfa22429d93652d5f8cb54b84242b2f9 https://storage.googleapis.com/gvisor/releases/pool/20261225.0/binary-amd64/runsc.deb /dl/runsc.deb

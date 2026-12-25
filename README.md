@@ -2,7 +2,7 @@
 
 DeadDuck is a private malware analysis workspace for blue teams. The goal is to take any suspicious file, follow every stage hidden inside it, and give a verdict in which each finding links to evidence you can check.
 
-**Status: early development.** DeadDuck can scan files from the command line, but it has no installer yet and its accuracy has not been measured. Do not rely on its verdicts.
+**Status: early development.** DeadDuck can scan files from the command line, but its accuracy has not been measured on real malware. Do not rely on its verdicts.
 
 ```console
 $ deadduck scan invoice.zip
@@ -19,7 +19,7 @@ NOT CHECKED
 NEXT  deadduck show F-1
 ```
 
-[How DeadDuck reaches a verdict](docs/verdicts.md) explains the rules. `deadduck --help` lists all commands, and every command offers `--json`.
+The [quick start](docs/quick-start.md) installs DeadDuck, also on a computer without a network. [How DeadDuck reaches a verdict](docs/verdicts.md) explains the rules. `deadduck --help` lists all commands, and every command offers `--json`.
 
 ## Principles
 
@@ -43,4 +43,4 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before making changes, and [docs/safe-ha
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). [Licences of the components](docs/licences.md) lists what DeadDuck builds on.

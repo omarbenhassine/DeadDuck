@@ -1,0 +1,29 @@
+#!/bin/sh
+# Installs a bundle and scans the EICAR test file, all without a network. For the checks on GitHub:
+# it first removes this computer's DeadDuck images, to prove that the bundle brings its own.
+#
+#     tools/installer/try.sh dist/deadduck-*.tar
+set -eu
+bundle=$(realpath "$1")
+work=$(mktemp -d)
+docker image ls --format '{{.Repository}}:{{.Tag}}' 'deadduck-*' | xargs --no-run-if-empty docker image rm >/dev/null
+tar -xf "${bundle}" -C "${work}"
+printf '%s%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR' '-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > "${work}/eicar.txt"
+
+cat > "${work}/steps.sh" <<'END'
+set -eu
+if [ "$(wc -l < /proc/net/route)" -gt 1 ]; then echo "there is still a network" >&2; exit 1; fi
+"${WORK}"/deadduck-*/install.sh --prefix "${WORK}/local"
+code=0
+"${WORK}/local/bin/deadduck" scan "${WORK}/eicar.txt" || code=$?
+[ "${code}" -eq 20 ] || { echo "expected 20 (malicious), got ${code}" >&2; exit 1; }
+cd "${WORK}"
+"${WORK}/local/bin/deadduck" report 1
+grep -q "EICAR test file" deadduck-case-0001.html
+"${WORK}"/deadduck-*/install.sh --prefix "${WORK}/local" >/dev/null  # an update keeps the cases
+"${WORK}/local/bin/deadduck" case | grep -q "Malicious"
+echo "The bundle works without a network."
+END
+sudo --preserve-env=DEADDUCK_ALLOW_ROOT unshare --net sudo --user "$(id -un)" \
+    --preserve-env=DEADDUCK_ALLOW_ROOT env WORK="${work}" \
+    DEADDUCK_HOME="${work}/home" sh "${work}/steps.sh"

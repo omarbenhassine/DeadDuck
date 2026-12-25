@@ -1,0 +1,68 @@
+# Quick start
+
+From nothing to a first verdict, on a computer that may be disconnected.
+
+## What you need
+
+- A 64-bit Linux computer (x86-64), or Windows with WSL2 and Docker Engine inside it. Docker Desktop, macOS and ARM are untested.
+- [Docker Engine](https://docs.docker.com/engine/install/), and a user who may use it
+- 8 GB of memory and 10 GB of free disk space
+
+Use a dedicated, isolated computer for real malware, and read [Handling samples safely](safe-handling.md) first.
+
+## 1. Build the installer
+
+Do this once, on a computer with a network, Docker, Git and [uv](https://docs.astral.sh/uv/):
+
+```sh
+git clone https://github.com/omarbenhassine/DeadDuck.git
+cd DeadDuck
+uv sync
+uv run python tools/make_bundle.py
+```
+
+This writes `dist/deadduck-VERSION-linux-x86_64.tar` and prints its SHA-256. Write the SHA-256 down.
+
+## 2. Install it
+
+Copy the file to the other computer, for example on a USB drive. Compare its SHA-256 first, so you know that it is the file you built:
+
+```sh
+sha256sum deadduck-*-linux-x86_64.tar
+tar -xf deadduck-*-linux-x86_64.tar
+cd deadduck-*-linux-x86_64
+./install.sh
+```
+
+The installer needs no network. On Ubuntu and Debian it asks for `sudo` once, to allow DeadDuck's isolation layer. It ends with a check of the computer, which you can repeat with `deadduck doctor`.
+
+## 3. Scan a harmless test file
+
+This makes the EICAR test file, which exists to test security tools:
+
+```sh
+printf '%s%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR' '-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > eicar.txt
+deadduck scan eicar.txt
+```
+
+DeadDuck answers "Malicious", with the matching rule as the reason. Look at the bytes behind it with the command after `NEXT`.
+
+## 4. Work with a case
+
+| To do this | Run |
+|---|---|
+| See the verdict again | `deadduck case 1` |
+| See which file came out of which | `deadduck tree 1` |
+| Open a finding with its evidence | `deadduck show F-1` |
+| List addresses and hashes to search for | `deadduck iocs 1` |
+| Open a locked archive | `deadduck add-password 1` |
+| Write a report | `deadduck report 1` |
+| Delete a case and its samples | `deadduck purge 1` |
+
+[How DeadDuck reaches a verdict](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/verdicts.md) explains the result. "No threat found" never means that a file is safe.
+
+## Update or remove DeadDuck
+
+To update, build a new installer and run it. Your cases stay.
+
+To remove the program, delete `~/.local/lib/deadduck` and `~/.local/bin/deadduck`. Your cases and samples are in `~/.local/share/deadduck`. Deleting that folder removes them for good. `docker image ls 'deadduck-*'` lists the analysis tools, which `docker image rm` deletes.

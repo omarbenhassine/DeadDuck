@@ -1,6 +1,6 @@
 # Handling samples safely
 
-**DeadDuck is not ready for real samples yet.** These rules apply to developers and testers now, and to every user later.
+**DeadDuck has not been tested on real malware yet.** If you try it on real samples, follow every rule below.
 
 ## Always
 
