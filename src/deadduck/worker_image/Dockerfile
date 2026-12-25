@@ -7,7 +7,7 @@ RUN dpkg-deb -x /dl/runsc.deb /dl/gvisor
 FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 COPY --from=downloads /dl/gvisor/usr/bin/ /usr/bin/
 COPY entry.py /deadduck/entry.py
-COPY deadduck_plugin.py /usr/local/lib/python3.12/site-packages/
+COPY lib/ /usr/local/lib/python3.12/site-packages/
 # gVisor mounts the sample and the results folder here, and cannot create them itself.
 RUN mkdir /in /out && touch /in/sample
 USER 1000:1000

@@ -9,7 +9,7 @@ from deadduck.core.model import Artefact, Child, How, Outcome, Run, now
 from deadduck.core.plugin import Manifest
 from deadduck.core.results import ChildNote, ResultError, check_result
 from deadduck.core.store import Store
-from deadduck.core.worker import Limits, Runner
+from deadduck.core.worker import CEILING, Limits, Runner
 
 
 @dataclass(frozen=True)
@@ -20,7 +20,7 @@ class Analysis:
 
 
 class Analyser:
-    def __init__(self, runner: Runner, store: Store, ceiling: Limits) -> None:
+    def __init__(self, runner: Runner, store: Store, ceiling: Limits = CEILING) -> None:
         self._runner = runner
         self._store = store
         self._ceiling = ceiling
@@ -52,7 +52,12 @@ class Analyser:
         manifest.check_limits(self._ceiling)
         settings = self.settings(manifest, options)
         request = json.dumps(
-            {"contract": manifest.contract, "type": artefact.type, "options": dict(options or {})}
+            {
+                "contract": manifest.contract,
+                "type": artefact.type,
+                "limits": asdict(manifest.limits),
+                "options": dict(options or {}),
+            }
         )
         started = now()
         answer = self._runner.run(

@@ -39,6 +39,10 @@ class Limits:
     processors: float = 2
 
 
+CEILING = Limits(seconds=900, memory_mb=4096, output_mb=1024, files=5000, processors=4)
+"""The most any plugin may ask for, unless the analyst's settings say otherwise."""
+
+
 @dataclass(frozen=True)
 class ExtractedFile:
     name: str  # hostile text, never a path to use

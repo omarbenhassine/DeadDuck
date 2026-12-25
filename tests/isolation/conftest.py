@@ -13,7 +13,7 @@ import deadduck.worker_image
 from deadduck.core.analyse import Analyser, Analysis
 from deadduck.core.plugin import Manifest, load_manifest
 from deadduck.core.store import Store
-from deadduck.core.worker import Limits, Runner
+from deadduck.core.worker import Runner
 from deadduck.plugin_kit import check_plugin
 
 IMAGE = "deadduck-worker:test"
@@ -39,7 +39,7 @@ class Workshop:
     def __init__(self, base: str, folder: Path) -> None:
         self._base = base
         self.store = Store(folder / "samples", bytes(32))
-        self._analyser = Analyser(Runner(), self.store, Limits(seconds=600, memory_mb=4096))
+        self._analyser = Analyser(Runner(), self.store)
         self._manifests: dict[str, Manifest] = {}
 
     def manifest(self, name: str) -> Manifest:
