@@ -1,0 +1,224 @@
+"""Decides what a file is.
+
+Fixed signatures are trusted first, because a file cannot work without them. Magika, a small
+machine-learning model, decides the rest, which is mostly text. When neither is sure, the answer
+is "unknown".
+"""
+
+import re
+import struct
+
+HEAD = 64 * 1024
+
+# Where each signature sits, the signature, and the type. More specific ones come first.
+SIGNATURES = [
+    (0, b"\x7fELF", "linux/elf"),
+    (0, b"%PDF-", "document/pdf"),
+    (0, b"{\\rtf", "document/rtf"),
+    (0, b"7z\xbc\xaf\x27\x1c", "archive/7z"),
+    (0, b"Rar!\x1a\x07", "archive/rar"),
+    (0, b"\x1f\x8b\x08", "archive/gzip"),
+    (0, b"BZh", "archive/bzip2"),
+    (0, b"\xfd7zXZ\x00", "archive/xz"),
+    (0, b"\x28\xb5\x2f\xfd", "archive/zstd"),
+    (0, b"MSCF\x00\x00\x00\x00", "archive/cab"),
+    (0, b"MSWIM\x00\x00\x00", "archive/wim"),
+    (0, b"vhdxfile", "archive/vhdx"),
+    (0, b"conectix", "archive/vhd"),
+    (7, b"**ACE**", "archive/ace"),
+    (0, b"\x60\xea", "archive/arj"),
+    (257, b"ustar", "archive/tar"),
+    (0x8001, b"CD001", "archive/iso"),
+    (0x8001, b"BEA01", "archive/udf"),
+    (0, b"\xed\xab\xee\xdb", "linux/rpm"),
+    (0, b"!<arch>\ndebian", "linux/deb"),
+    (0, b"!<arch>\n", "archive/ar"),
+    (0, b"L\x00\x00\x00\x01\x14\x02\x00\x00\x00\x00\x00\xc0\x00\x00\x00", "windows/lnk"),
+    (0, b"ElfFile\x00", "windows/event-log"),
+    (0, b"regf", "windows/registry-hive"),
+    (0, b"ITSF", "windows/chm"),
+    (0, b"\xe4\x52\x5c\x7b\x8c\xd8\xa7\x4d\xae\xb1\x53\x78\xd0\x29\x96\xd3", "document/onenote"),
+    (0, b"dex\n", "android/dex"),
+    (0, b"\x00asm", "web/wasm"),
+    (0, b"\xcf\xfa\xed\xfe", "macos/macho"),
+    (0, b"\xce\xfa\xed\xfe", "macos/macho"),
+    (0, b"xar!", "macos/pkg"),
+    (0, b"\xd4\xc3\xb2\xa1", "capture/pcap"),
+    (0, b"\xa1\xb2\xc3\xd4", "capture/pcap"),
+    (0, b"\x0a\x0d\x0d\x0a", "capture/pcapng"),
+    (0, b"SQLite format 3\x00", "data/sqlite"),
+    (0, b"\x89PNG\r\n\x1a\n", "image/png"),
+    (0, b"\xff\xd8\xff", "image/jpeg"),
+    (0, b"GIF8", "image/gif"),
+]
+
+# Magika's names, where DeadDuck's differ or a group is needed.
+MAGIKA = {
+    "txt": "text/plain",
+    "empty": "empty",
+    "unknown": "unknown",
+    "powershell": "script/powershell",
+    "javascript": "script/javascript",
+    "typescript": "script/javascript",
+    "vba": "script/vbscript",
+    "batch": "script/batch",
+    "python": "script/python",
+    "shell": "script/shell",
+    "autoit": "script/autoit",
+    "autohotkey": "script/autohotkey",
+    "php": "script/php",
+    "perl": "script/perl",
+    "ruby": "script/ruby",
+    "lua": "script/lua",
+    "asp": "script/asp",
+    "html": "web/html",
+    "svg": "web/svg",
+    "internetshortcut": "web/url-shortcut",
+    "mht": "web/mht",
+    "crx": "web/browser-extension",
+    "xpi": "web/browser-extension",
+    "eml": "email/eml",
+    "outlook": "email/msg",
+    "winregistry": "windows/registry-script",
+    "msi": "windows/msi",
+    "macho": "macos/macho",
+    "dmg": "macos/dmg",
+    "javabytecode": "java/class",
+    "pythonbytecode": "script/python-bytecode",
+    "lha": "archive/lha",
+    "iso": "archive/iso",
+    "tar": "archive/tar",
+    "squashfs": "archive/squashfs",
+    "xml": "text/xml",
+    "json": "text/json",
+    "jsonl": "text/json",
+    "csv": "text/csv",
+    "ini": "text/ini",
+    "yaml": "text/yaml",
+    "markdown": "text/markdown",
+    "pickle": "data/python-pickle",
+}
+OLE = {
+    "doc": "document/doc",
+    "xls": "document/xls",
+    "ppt": "document/ppt",
+    "msi": "windows/msi",
+    "outlook": "email/msg",
+}
+# A ZIP-based type counts only if the file it cannot do without is really there.
+ZIP = {
+    "docx": ("document/docx", b"word/"),
+    "xlsx": ("document/xlsx", b"xl/"),
+    "xlsb": ("document/xlsb", b"xl/"),
+    "pptx": ("document/pptx", b"ppt/"),
+    "odt": ("document/odt", b"mimetype"),
+    "ods": ("document/ods", b"mimetype"),
+    "odp": ("document/odp", b"mimetype"),
+    "apk": ("android/apk", b"AndroidManifest.xml"),
+    "jar": ("java/jar", b"META-INF/"),
+}
+
+# Short scripts look like plain text to the model, so obvious ones are recognised by their words.
+SCRIPTS = [
+    ("script/hta", rb"<hta:application\b"),
+    ("script/wsf", rb"<(?:job|package|scriptlet)\b[^>]*>.*<script\b"),
+    (
+        "script/powershell",
+        rb"\b(?:invoke-(?:expression|webrequest|command)|start-process|new-object\s|frombase64string"
+        rb"|write-host|set-executionpolicy|add-type|\[system\.|\[convert\]::|param\s*\()|\biex\b"
+        rb"|\$\w+\s*=\s*\[",
+    ),
+    (
+        "script/batch",
+        rb"^\s*@?echo\s+off\b|^\s*(?:set\s+/a|setlocal|goto\s+:?\w+)\b|%~dp0|%comspec%",
+    ),
+    (
+        "script/vbscript",
+        rb"\b(?:wscript\.\w+|createobject\s*\(|on\s+error\s+resume\s+next|end\s+(?:sub|function))"
+        rb"|^\s*dim\s+\w+|\bexecute(?:global)?\s*\(",
+    ),
+    (
+        "script/javascript",
+        rb"\bnew\s+activexobject\b|\b(?:var|let|const)\s+\w+\s*=|\bfunction\s*\w*\s*\(|\beval\s*\("
+        rb"|\bdocument\.write\b|string\.fromcharcode",
+    ),
+    ("script/batch", rb"^\s*(?:powershell|cmd|certutil|mshta|rundll32|regsvr32|curl)(?:\.exe)?\s"),
+]
+UNSURE = {"text/plain", "unknown", "text/ini", "text/csv"}
+
+
+def windows_program(head: bytes) -> str | None:
+    """The kind of Windows program, or None if this is not one."""
+    if len(head) < 64:
+        return None
+    start = struct.unpack_from("<I", head, 60)[0]
+    if head[start : start + 4] != b"PE\x00\x00" or len(head) < start + 94:
+        return "windows/dos-program"
+    characteristics = struct.unpack_from("<H", head, start + 22)[0]
+    subsystem = struct.unpack_from("<H", head, start + 92)[0]
+    if characteristics & 0x2000:
+        return "windows/driver" if subsystem == 1 else "windows/dll"
+    return "windows/driver" if subsystem == 1 else "windows/exe"
+
+
+def as_text(head: bytes) -> bytes:
+    """The text in UTF-8, whatever way Windows stored it."""
+    if head.startswith(b"\xff\xfe") or (len(head) > 3 and head[1:4:2] == b"\x00\x00" and head[0]):
+        return head.decode("utf-16-le", errors="ignore").lstrip("\ufeff").encode()
+    if head.startswith(b"\xfe\xff"):
+        return head.decode("utf-16-be", errors="ignore").lstrip("\ufeff").encode()
+    return head.removeprefix(b"\xef\xbb\xbf")
+
+
+def by_signature(head: bytes, whole: bytes, guess: str) -> str | None:
+    if head.startswith(b"MZ") and (kind := windows_program(head)):
+        return kind
+    if head.startswith(b"PK\x03\x04") or head.startswith(b"PK\x05\x06"):
+        kind, proof = ZIP.get(guess, ("archive/zip", b""))
+        return kind if proof in whole else "archive/zip"
+    if head.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+        return OLE.get(guess, "document/ole")
+    if head.startswith(b"\xca\xfe\xba\xbe"):
+        # Java and universal macOS programs share this signature. Java's version is above 43.
+        return "macos/macho" if len(head) > 7 and head[7] < 43 else "java/class"
+    for start, signature, kind in SIGNATURES:
+        if head[start : start + len(signature)] == signature:
+            return kind
+    return None
+
+
+def by_words(head: bytes) -> str | None:
+    text = as_text(head)
+    for kind, pattern in SCRIPTS:
+        if re.search(pattern, text, re.IGNORECASE | re.MULTILINE | re.DOTALL):
+            return kind
+    return None
+
+
+def decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> str:
+    """The type, from the start of the file, all of it, and what Magika made of it."""
+    if not whole:
+        return "empty"
+    if kind := by_signature(head, whole, guess):
+        return kind
+    if guess in ZIP or guess in OLE or guess in ("pebin", "elf", "zip", "pdf", "rtf", "lnk"):
+        return "unknown"  # The model saw a likeness, but the file lacks what it needs to work.
+    kind = MAGIKA.get(guess)
+    if kind is None:
+        name = re.sub(r"[^a-z0-9.+-]", "", guess.lower())
+        kind = {"code": "code/", "image": "image/", "audio": "audio/", "video": "video/"}.get(
+            group, "data/"
+        ) + (name or "unknown")
+    if kind in ("web/html", "text/xml", "script/vbscript"):
+        found = by_words(head)
+        if found in ("script/hta", "script/wsf"):
+            return found
+    if (kind in UNSURE or score < 0.5) and is_text(head):
+        return by_words(head) or (kind if kind.startswith("text/") else "text/plain")
+    return kind if score >= 0.5 else "unknown"
+
+
+def is_text(head: bytes) -> bool:
+    text = as_text(head)
+    odd = sum(1 for byte in text[:4096] if byte < 32 and byte not in b"\t\n\r\x0c\x1b")
+    return bool(text) and odd == 0

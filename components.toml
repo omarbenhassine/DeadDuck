@@ -49,3 +49,52 @@ kind = "tool"
 licence = "Apache-2.0"
 use = "integrate"
 source = "https://github.com/google/gvisor"
+
+[[component]]
+name = "magika"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/google/magika"
+
+[[component]]
+name = "onnxruntime"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/microsoft/onnxruntime"
+
+[[component]]
+name = "numpy"
+kind = "python"
+licence = "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+use = "integrate"
+source = "https://github.com/numpy/numpy"
+
+[[component]]
+name = "click"
+kind = "python"
+licence = "BSD-3-Clause"
+use = "integrate"
+source = "https://github.com/pallets/click"
+
+[[component]]
+name = "flatbuffers"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/google/flatbuffers"
+
+[[component]]
+name = "packaging"
+kind = "python"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/pypa/packaging"
+
+[[component]]
+name = "protobuf"
+kind = "python"
+licence = "BSD-3-Clause"
+use = "integrate"
+source = "https://github.com/protocolbuffers/protobuf"

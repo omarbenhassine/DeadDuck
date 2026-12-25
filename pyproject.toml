@@ -52,7 +52,7 @@ mypy_path = "src:tools"
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["pyzipper", "deadduck_plugin"]
+module = ["pyzipper", "deadduck_plugin", "magika", "numpy"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -7,8 +7,10 @@ when it could not see everything, and gives the same answer twice.
 import io
 import random
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime
+from functools import partial
 
 from deadduck.core.analyse import Analyser, Analysis
 from deadduck.core.model import Outcome, Run
@@ -42,25 +44,27 @@ def comparable(run: Run) -> Run:
 
 
 def check_plugin(
-    analyser: Analyser, store: Store, manifest: Manifest, sample: bytes, kind: str
+    analyser: Analyser, store: Store, manifest: Manifest, sample: bytes, kind: str | None
 ) -> tuple[Analysis, list[str]]:
     """Returns the analysis of the good sample, and every way the plugin broke the contract."""
-    problems: list[str] = []
-    first: Analysis | None = None
+    names, artefacts = [], []
     for name, content in awkward_files(sample):
-        artefact = replace(store.add(io.BytesIO(content), len(content)), type=kind)
-        analysis = analyser.run(manifest, artefact)
+        names.append(name)
+        artefacts.append(replace(store.add(io.BytesIO(content), len(content)), type=kind))
+    names.append("good, again")
+    artefacts.append(artefacts[0])
+    with ThreadPoolExecutor(3) as pool:
+        analyses = list(pool.map(partial(analyser.run, manifest), artefacts))
+
+    problems: list[str] = []
+    first, last = analyses[0], analyses[-1]
+    if comparable(first.run) != comparable(last.run) or first.children != last.children:
+        problems.append("two runs on the same file gave different results")
+    for name, analysis in zip(names, analyses, strict=True):
         run = analysis.run
-        if first is None:
-            first = analysis
-            if run.outcome is not Outcome.OK:
-                problems.append(f"{name}: {run.outcome}: {run.message}")
-            again = analyser.run(manifest, artefact)
-            if comparable(again.run) != comparable(run) or again.children != analysis.children:
-                problems.append("two runs on the same file gave different results")
-        elif run.outcome not in (Outcome.OK, Outcome.INCOMPLETE):
+        good = run.outcome is Outcome.OK or (
+            run.outcome is Outcome.INCOMPLETE and not name.startswith("good")
+        )
+        if not good or "dropped" in run.message:
             problems.append(f"{name}: {run.outcome}: {run.message}")
-        if "dropped" in run.message:
-            problems.append(f"{name}: {run.message}")
-    assert first is not None  # noqa: S101 - there is always a good sample
     return first, problems
