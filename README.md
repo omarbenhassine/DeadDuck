@@ -2,7 +2,7 @@
 
 DeadDuck is a private malware analysis workspace for blue teams. The goal is to take any suspicious file, follow every stage hidden inside it, and give a verdict in which each finding links to evidence you can check.
 
-**Status: early development.** DeadDuck can scan files from the command line, but its accuracy has not been measured on real malware. Do not rely on its verdicts.
+**Status: early development.** DeadDuck can scan files from the command line, but its accuracy has not been measured on real malware. See the [phase 1 review](docs/reviews/phase-1.md). Do not rely on its verdicts.
 
 ```console
 $ deadduck scan invoice.zip

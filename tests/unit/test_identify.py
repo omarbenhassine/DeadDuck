@@ -1,7 +1,7 @@
 import struct
 
 import pytest
-from deadduck_text import indicators, strings
+from deadduck_text import indicators, not_in, strings
 
 from deadduck.plugins.identify.filetype import decide
 
@@ -86,3 +86,12 @@ def test_strings_have_offsets_in_file_order() -> None:
 )
 def test_indicators(text: str, expected: list[tuple[str, str]]) -> None:
     assert list(indicators(text)) == expected
+
+
+def test_text_that_is_in_the_file_was_not_hidden() -> None:
+    data = b"...Services\\EventLog\\..." + "Application name".encode("utf-16-le")
+    joined = ("SYSTEM\\Services\\EventLog\\x", 1)
+    wide = ("My Application name", 2)
+    short = ("0A2B", 3)
+    hidden = ("http://hidden.example.com", 4)
+    assert not_in(data, [joined, wide, short, hidden]) == [hidden]

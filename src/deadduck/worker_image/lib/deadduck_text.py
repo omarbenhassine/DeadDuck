@@ -46,6 +46,9 @@ COMMON = re.compile(
 )
 
 
+PART = 8  # letters that must match
+
+
 def strings(data: bytes) -> Iterator[tuple[int, str, str]]:
     """Every piece of text with its offset and encoding, in the order of the file."""
     narrow = ((m.start(), "ascii", m.group().decode("ascii")) for m in ASCII.finditer(data))
@@ -80,3 +83,18 @@ def is_address(value: str) -> bool:
         return False
     special = address.is_loopback or address.is_unspecified or address.is_multicast
     return not (special or address.is_reserved or value.endswith(".0"))
+
+
+def not_in(data: bytes, found: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    """The texts of which no part can be read in ``data``, so they really were hidden."""
+
+    def readable(value: str) -> bool:
+        parts = [value[at : at + PART] for at in range(0, min(len(value), 64) - PART + 1, 4)]
+        return any(
+            part.encode(encoding, "replace") in data
+            for part in parts
+            for encoding in ("utf-8", "utf-16-le")
+        )
+
+    # Shorter texts are too often chance.
+    return [item for item in found[:200] if len(item[0]) >= PART and not readable(item[0])]
