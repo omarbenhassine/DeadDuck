@@ -1,0 +1,50 @@
+name: Isolation trial
+
+# Slow, so it runs only when the trial itself changes, or by hand.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/isolation_trial/**
+      - .github/workflows/isolation-trial.yml
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Load the AppArmor profile
+        run: sudo apparmor_parser --replace tools/isolation_trial/apparmor.profile
+      - name: Run the trial
+        run: python3 tools/isolation_trial/trial.py --report "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Ubuntu in WSL2
+        shell: pwsh
+        run: |
+          wsl --set-default-version 2
+          wsl --install --distribution Ubuntu-24.04 --no-launch --web-download
+          wsl --distribution Ubuntu-24.04 --user root -- uname -a
+      - name: Install Docker in Ubuntu
+        shell: pwsh
+        run: |
+          wsl --distribution Ubuntu-24.04 --user root -- bash -c "apt-get update -qq && apt-get install -y -qq docker.io docker-buildx > /dev/null && (systemctl start docker || service docker start) && sleep 5 && docker version"
+      - name: Run the trial
+        shell: pwsh
+        run: |
+          wsl --distribution Ubuntu-24.04 --user root -- python3 tools/isolation_trial/trial.py --report report.md
+          $code = $LASTEXITCODE
+          if (Test-Path report.md) { Get-Content report.md >> $env:GITHUB_STEP_SUMMARY }
+          exit $code

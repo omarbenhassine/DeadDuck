@@ -68,7 +68,7 @@ def problems(paths: list[Path], allowed: dict[str, str]) -> list[str]:
 
 def tracked_files() -> list[Path]:
     output = subprocess.run(
-        ["git", "ls-files", "-z"],  # noqa: S607
+        ["git", "ls-files", "-z"],
         check=True,
         capture_output=True,
     ).stdout
