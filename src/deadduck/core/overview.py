@@ -1,0 +1,111 @@
+"""Everything known about a case as plain data, for ``--json``, the reports and the screen.
+
+Texts in it come from samples. Whoever shows them must make them safe first.
+"""
+
+from collections.abc import Iterable
+from typing import Any
+
+from deadduck import __version__
+from deadduck.core.database import Database
+from deadduck.core.model import Case, Evidence, Finding, Run
+from deadduck.core.plugin import Manifest
+from deadduck.core.verdict import assess, latest_jobs
+
+FORMAT = 1  # goes up when something is renamed or removed, not when something is added
+
+
+def overview(db: Database, case: Case, plugins: Iterable[Manifest]) -> dict[str, Any]:
+    assessment = assess(db, case.id, plugins)
+    verdict = assessment.verdict
+    runs = [db.run(job.run_id) for job in latest_jobs(db, case.id) if job.run_id is not None]
+    return {
+        "format": FORMAT,
+        "deadduck": __version__,
+        "case": {"id": case.id, "title": case.title, "created": case.created.isoformat()},
+        "verdict": {
+            "result": verdict.result.value,
+            "confidence": verdict.confidence.value,
+            "rules_version": verdict.rules_version,
+            "reasons_for": list(verdict.reasons_for),
+            "reasons_against": list(verdict.reasons_against),
+            "not_checked": list(verdict.not_checked),
+            "next": assessment.advice.value,
+        },
+        "files": _files(db, case.id),
+        "findings": [describe_finding(finding, run) for run in runs for finding in run.findings],
+        "indicators": _indicators(runs),
+        "runs": [describe_run(run) for run in runs],
+    }
+
+
+def describe_finding(finding: Finding, run: Run) -> dict[str, Any]:
+    return {
+        "id": finding.id,
+        "file": run.artefact,
+        "plugin": run.plugin,
+        "claim": finding.claim,
+        "severity": finding.severity.value,
+        "confidence": finding.confidence.value,
+        "origin": finding.origin.value,
+        "attack": list(finding.attack),
+        "reassuring": finding.reassuring,
+        "evidence": [_evidence(piece) for piece in finding.evidence],
+    }
+
+
+def describe_run(run: Run) -> dict[str, Any]:
+    return {
+        "file": run.artefact,
+        "plugin": run.plugin,
+        "version": run.plugin_version,
+        "settings": run.settings,
+        "outcome": run.outcome.value,
+        "message": run.message,
+        "started": run.started.isoformat(),
+        "seconds": round(run.seconds, 1),
+        "facts": run.facts,
+    }
+
+
+def _evidence(piece: Evidence) -> dict[str, Any]:
+    place: dict[str, Any] = {"kind": piece.kind.value, "start": piece.start}
+    return place if piece.length is None else {**place, "length": piece.length}
+
+
+def _files(db: Database, case_id: int) -> list[dict[str, Any]]:
+    """Each file once, with every place it turned up."""
+    files: dict[str, dict[str, Any]] = {}
+    for appearance in db.appearances(case_id):
+        if appearance.artefact not in files:
+            artefact = db.artefact(appearance.artefact)
+            assert artefact is not None  # noqa: S101 - the database guarantees it
+            files[artefact.sha256] = {
+                "sha256": artefact.sha256,
+                "size": artefact.size,
+                "type": artefact.type,
+                "found": [],
+            }
+        files[appearance.artefact]["found"].append(
+            {
+                "name": appearance.name,
+                "parent": appearance.parent,
+                "how": appearance.how.value if appearance.how else None,
+            }
+        )
+    return list(files.values())
+
+
+def _indicators(runs: Iterable[Run]) -> list[dict[str, Any]]:
+    """Each address, path and so on once, with every place it was seen."""
+    found: dict[tuple[str, str], list[dict[str, str]]] = {}
+    for run in runs:
+        for item in run.indicators:
+            place = {"file": run.artefact, "context": item.context}
+            seen = found.setdefault((item.kind, item.value), [])
+            if place not in seen:
+                seen.append(place)
+    return [
+        {"kind": kind, "value": value, "seen": seen}
+        for (kind, value), seen in sorted(found.items())
+    ]

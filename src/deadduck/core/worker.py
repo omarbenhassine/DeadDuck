@@ -118,6 +118,10 @@ class Runner:
         options = json.loads(self._ask("info", "--format", "{{json .SecurityOptions}}")) or []
         return any(option.startswith("name=apparmor") for option in options)
 
+    def version(self) -> str:
+        """Docker's own version, which also shows that it answers."""
+        return self._ask("version", "--format", "{{.Server.Version}}")
+
     def image_id(self, image: str) -> str:
         """The exact version of an image, which changes whenever its contents do."""
         return self._ask("image", "inspect", "--format", "{{.Id}}", image)

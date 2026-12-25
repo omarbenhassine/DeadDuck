@@ -67,7 +67,7 @@ Only `contract` is required.
 }
 ```
 
-- **Severity** is `info`, `low`, `medium` or `high`. **Confidence** is `low`, `medium` or `high`.
+- **Severity** is `info`, `low`, `medium` or `high`. **Confidence** is `low`, `medium` or `high`. A finding with both at `high` makes the whole case malicious, so keep that for what no ordinary file contains.
 - **Evidence** is an `offset` with a length, a `line` counted from 1, or a `function` address.
 - **`rule`**, optional in a finding, names the detection rule behind it.
 - **`reassuring`**, optional in a finding of severity `info`, marks something that speaks against the file being malicious, such as a valid signature. It is shown beside the verdict, but never lowers it.

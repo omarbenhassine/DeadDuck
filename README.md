@@ -2,7 +2,24 @@
 
 DeadDuck is a private malware analysis workspace for blue teams. The goal is to take any suspicious file, follow every stage hidden inside it, and give a verdict in which each finding links to evidence you can check.
 
-**Status: early development.** Only the project setup exists. DeadDuck cannot analyse files yet, so do not use it on real samples.
+**Status: early development.** DeadDuck can scan files from the command line, but it has no installer yet and its accuracy has not been measured. Do not rely on its verdicts.
+
+```console
+$ deadduck scan invoice.zip
+Case 0001   invoice.zip   6 files   19 s
+
+VERDICT  Malicious   confidence: medium
+  + File name has a harmless-looking ending before its real one               F-1     high
+  + Downloads code and runs it at once, without saving it                     F-6     high
+  + Starts PowerShell with an encoded command, which hides what it does       F-5     high
+
+NOT CHECKED
+  ! locked.zip: archive saw only a part: 1 of 1 files are password-protected, and no password fits
+
+NEXT  deadduck show F-1
+```
+
+[How DeadDuck reaches a verdict](docs/verdicts.md) explains the rules. `deadduck --help` lists all commands, and every command offers `--json`.
 
 ## Principles
 

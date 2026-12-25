@@ -87,6 +87,8 @@ def test_one_root_cause_counts_once() -> None:
     assert [f.id for f in root_causes(same_method)] == [1]
     chain = [found(1, attack=("T1",)), found(2, attack=("T2",)), found(3, attack=("T1", "T2"))]
     assert [f.id for f in root_causes(chain)] == [1]
+    interpreters = [found(1, attack=("T1059.001", "T1105")), found(2, attack=("T1059.007",))]
+    assert len(root_causes(interpreters)) == 2
     # The same position in two files is not the same place.
     assert len(root_causes([found(1, start=5), found(2, start=5, file=B)])) == 2
     # Nor is a small part of a large one, such as a finding about the whole file.

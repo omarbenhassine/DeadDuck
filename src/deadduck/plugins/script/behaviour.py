@@ -19,6 +19,7 @@ def rule(
     return Behaviour(claim, severity, confidence, attack, re.compile(pattern, re.I))
 
 
+# Administrators do most of these things too, so none is proof by itself.
 BEHAVIOURS = [
     rule(
         "Downloads something from the internet",
@@ -60,7 +61,7 @@ BEHAVIOURS = [
     rule(
         "Turns off or weakens Microsoft Defender",
         "high",
-        "high",
+        "medium",
         ("T1562.001",),
         r"\bSet-MpPreference\b[^\r\n]{0,200}-Disable\w+\s+(?:\$true|1)"
         r"|\bAdd-MpPreference\b[^\r\n]{0,200}-Exclusion(?:Path|Process|Extension)"
@@ -69,7 +70,7 @@ BEHAVIOURS = [
     rule(
         "Turns off the check that lets antivirus software see scripts",
         "high",
-        "high",
+        "medium",
         ("T1562.001",),
         r"amsiInitFailed|AmsiScanBuffer|AmsiUtils",
     ),
@@ -85,7 +86,7 @@ BEHAVIOURS = [
     rule(
         "Deletes the copies Windows keeps for recovery",
         "high",
-        "high",
+        "medium",
         ("T1490",),
         r"\bvssadmin(?:\.exe)?\s+delete\s+shadows|\bshadowcopy\s+delete"
         r"|\bbcdedit\b[^\r\n]{0,60}recoveryenabled\s+no|\bwbadmin\s+delete",

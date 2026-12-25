@@ -10,7 +10,6 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from deadduck.core.analyse import Analyser, Analysis
@@ -107,7 +106,7 @@ class Scheduler:
 
         Returns False if the time limit left work undone. Call it again to carry on.
         """
-        with _only_one(self._db.path.with_name(f"case-{case.id}.lock")):
+        with only_one(self._db, case.id):
             # Nobody else works on this case, so a "running" job is one that never finished.
             for state in (JobState.RUNNING, JobState.HELD, JobState.CANCELLED):
                 self._db.move_jobs(case.id, state, JobState.WAITING)
@@ -232,9 +231,9 @@ class Scheduler:
 
 
 @contextmanager
-def _only_one(path: Path) -> Iterator[None]:
-    """Hold a lock that disappears with this process, however it ends."""
-    with path.open("w") as file:
+def only_one(db: Database, case_id: int) -> Iterator[None]:
+    """Hold a case's lock, which disappears with this process, however it ends."""
+    with db.path.with_name(f"case-{case_id}.lock").open("w") as file:
         try:
             fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
