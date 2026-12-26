@@ -265,6 +265,7 @@ def test_a_dropped_file_gets_a_verdict(desk: Desk) -> None:
     assert [file["found"][0]["name"] for file in view["files"]] == ["top.zip", "a", "b"]
     assert not view["unfinished"]
     assert "facts" not in view["runs"][0]
+    assert "behaviour" not in view
     sha256 = view["files"][0]["sha256"]
     assert [run["plugin"] for run in desk.ask("GET", f"/cases/1/runs/{sha256}")] == [
         "identify",

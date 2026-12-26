@@ -107,6 +107,7 @@ class Analyser:
                 findings=checked.findings,
                 indicators=checked.indicators,
                 facts=checked.facts,
+                events=checked.events,
             ),
             type=checked.type,
             children=tuple(

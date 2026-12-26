@@ -5,7 +5,11 @@ import sys
 from pathlib import Path
 
 import pytest
-from deadduck_plugin import Result, json_from
+from deadduck_plugin import Result, event, json_from
+
+from deadduck.core.model import Event, EventKind
+
+from .test_results import check
 
 
 @pytest.mark.parametrize(
@@ -30,3 +34,20 @@ def test_a_tool_that_fails_is_explained(
     assert json_from(result, "Tool", [sys.executable, "-c", code], tmp_path / "out") == found
     result.save()
     assert json.loads((tmp_path / "result.json").read_text())["incomplete"] == said
+
+
+def test_events_arrive_as_they_were_noted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["plugin", "{}"])
+    monkeypatch.setattr("deadduck_plugin.RESULT", tmp_path / "result.json")
+    result = Result()
+    result.event("process", "start", "a.exe", time=0, process=0, detail={"image": "a.exe"})
+    number = result.event("file", "write", "b" * 5000, process=0)
+    result.finding("Writes a file", "low", "high", [event(number)])
+    result.save()
+    checked = check(**json.loads((tmp_path / "result.json").read_text()))
+    assert checked.dropped == ()
+    assert checked.events[0] == Event(
+        0, EventKind.PROCESS, "start", "a.exe", 0, 0, detail={"image": "a.exe"}
+    )
+    assert checked.events[1].target == "b" * 4000
+    assert checked.findings[0].evidence[0].start == 1

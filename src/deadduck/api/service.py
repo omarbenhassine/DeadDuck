@@ -250,6 +250,7 @@ class Service:
             {name: value for name, value in run.items() if name not in ("facts", "settings")}
             for run in view["runs"]
         ]
+        del view["behaviour"]  # large too
         return {**view, **self._progress(workspace, found)}
 
     def state(self, workspace: Workspace, request: Request, case: str) -> Any:

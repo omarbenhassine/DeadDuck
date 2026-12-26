@@ -11,7 +11,7 @@ import deadduck.plugins
 from deadduck.core.worker import Limits
 
 SUPPORTED_CONTRACTS = (1,)  # the current major version, and the previous one once there is one
-PRODUCTS = frozenset({"type", "facts", "finding", "indicator", "artefact"})
+PRODUCTS = frozenset({"type", "facts", "finding", "indicator", "artefact", "event"})
 LEVELS = frozenset({"L0", "L1", "L2", "L4"})
 NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")

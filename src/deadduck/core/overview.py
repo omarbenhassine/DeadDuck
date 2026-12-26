@@ -9,7 +9,7 @@ from typing import Any
 
 from deadduck import __version__
 from deadduck.core.database import Database
-from deadduck.core.model import Case, Evidence, Finding, Run
+from deadduck.core.model import Case, Event, Evidence, Finding, Run
 from deadduck.core.plugin import Manifest
 from deadduck.core.verdict import assess, latest_jobs
 
@@ -37,6 +37,15 @@ def overview(db: Database, case: Case, plugins: Iterable[Manifest]) -> dict[str,
         "findings": [describe_finding(finding, run) for run in runs for finding in run.findings],
         "indicators": _indicators(runs),
         "runs": [describe_run(run) for run in runs],
+        "behaviour": [
+            {
+                "file": run.artefact,
+                "plugin": run.plugin,
+                "events": [describe_event(event) for event in run.events],
+            }
+            for run in runs
+            if run.events
+        ],
     }
 
 
@@ -52,6 +61,19 @@ def describe_finding(finding: Finding, run: Run) -> dict[str, Any]:
         "attack": list(finding.attack),
         "reassuring": finding.reassuring,
         "evidence": [_evidence(piece) for piece in finding.evidence],
+    }
+
+
+def describe_event(event: Event) -> dict[str, Any]:
+    return {
+        "number": event.number,
+        "time": event.time,
+        "kind": event.kind.value,
+        "action": event.action,
+        "target": event.target,
+        "process": event.process,
+        "parent": event.parent,
+        "detail": event.detail,
     }
 
 

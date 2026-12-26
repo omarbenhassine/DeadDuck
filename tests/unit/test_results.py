@@ -4,7 +4,16 @@ from typing import Any
 
 import pytest
 
-from deadduck.core.model import Evidence, EvidenceKind, Finding, How, Indicator, Origin
+from deadduck.core.model import (
+    Event,
+    EventKind,
+    Evidence,
+    EvidenceKind,
+    Finding,
+    How,
+    Indicator,
+    Origin,
+)
 from deadduck.core.plugin import Manifest
 from deadduck.core.results import CheckedResult, ChildNote, ResultError, check_result
 
@@ -17,7 +26,7 @@ MANIFEST = Manifest(
     accepts=("*",),
     level="L1",
     licence="MIT",
-    produces=frozenset({"type", "facts", "finding", "indicator", "artefact"}),
+    produces=frozenset({"type", "facts", "finding", "indicator", "artefact", "event"}),
     command=("test",),
 )
 EVIDENCE = {"kind": "offset", "start": 90, "length": 10}
@@ -137,6 +146,49 @@ def test_bad_indicators_and_files_are_dropped() -> None:
 def test_bad_shape_refuses_everything(data: bytes | None) -> None:
     with pytest.raises(ResultError):
         check_result(data, MANIFEST, SHA, SIZE)
+
+
+EVENT = {"kind": "process", "action": "start", "target": "a.exe -x", "process": 1}
+
+
+def test_events_keep_their_numbers_when_a_bad_one_is_dropped() -> None:
+    about = [{**FINDING, "evidence": [{"kind": "event", "start": n}]} for n in range(3)]
+    written = {"kind": "file", "action": "write", "target": "b", "time": 5, "process": 1}
+    result = check(events=[EVENT, {**EVENT, "kind": "magic"}, written], findings=about)
+    assert result.events == (
+        Event(0, EventKind.PROCESS, "start", "a.exe -x", process=1),
+        Event(2, EventKind.FILE, "write", "b", 5, 1),
+    )
+    assert [finding.evidence[0].start for finding in result.findings] == [0, 2]
+    assert len(result.dropped) == 2
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"kind": ["process"]},
+        {"action": "Start"},
+        {"action": ""},
+        {"target": ""},
+        {"target": "x" * 5000},
+        {"time": -1},
+        {"time": True},
+        {"time": 2**63},
+        {"process": None},
+        {"process": 1.5},
+        {"parent": 1},
+        {"action": "stop", "parent": 2},
+        {"detail": []},
+        {"detail": {"image": 1}},
+        {"detail": {"Bad name": "x"}},
+        {"detail": {f"a{n}": "x" for n in range(21)}},
+        {"more": 1},
+    ],
+)
+def test_bad_event_is_dropped(change: dict[str, Any]) -> None:
+    result = check(events=[{**EVENT, **change}])
+    assert result.events == ()
+    assert len(result.dropped) == 1
 
 
 def test_rule_is_named_as_the_source() -> None:

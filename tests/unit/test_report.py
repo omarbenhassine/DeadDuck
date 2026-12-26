@@ -70,6 +70,7 @@ def case(count: int = 1, result: str = "suspicious") -> dict[str, Any]:
                 "facts": {"anything": ATTACK},
             }
         ],
+        "behaviour": [],
     }
 
 
@@ -99,6 +100,17 @@ def test_a_hostile_case_stays_plain_text() -> None:
     assert "http://bad" not in page
     assert "hxxp://bad[.]example[.]com" in page
     assert "default-src 'none'" in page
+
+
+def test_an_event_is_told_as_a_reason() -> None:
+    view = case()
+    view["findings"][0]["evidence"] = [{"kind": "event", "start": 4}]
+    event = {"number": 4, "time": 1250, "kind": "process", "action": "start", "target": ATTACK}
+    view["behaviour"] = [{"file": SHA, "plugin": ATTACK, "events": [event]}]
+    page = html(view, sample)
+    assert "event 4 at 1.2 s: process start" in page
+    assert Page(page).tags.isdisjoint({"script", "img"})
+    assert "\x1b" not in page
 
 
 def test_every_part_is_there() -> None:

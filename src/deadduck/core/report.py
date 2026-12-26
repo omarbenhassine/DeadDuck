@@ -181,6 +181,11 @@ def _reasons(view: dict[str, Any], read: Reader) -> Iterator[str]:
     yield "<h2>Why</h2>"
     if not verdict["reasons_for"] and not view.get("left_out"):
         yield "<p>No finding was strong enough to count as a reason.</p>"
+    events = {
+        (run["file"], run["plugin"], event["number"]): event
+        for run in view["behaviour"]
+        for event in run["events"]
+    }
     for number in verdict["reasons_for"]:
         finding = known[number]
         yield (
@@ -192,6 +197,9 @@ def _reasons(view: dict[str, Any], read: Reader) -> Iterator[str]:
         if piece["kind"] == "offset":
             data = read(finding["file"], piece["start"], min(piece["length"], EXCERPT))
             yield f"<pre>{escape(chr(10).join(hexadecimal(data, piece['start'])))}</pre>"
+        elif piece["kind"] == "event":
+            event = events[finding["file"], finding["plugin"], piece["start"]]
+            yield f"<pre>{escape(event_line(event))}</pre>"
         else:
             yield f"<pre>{text(piece['kind'])} {piece['start']:#x}</pre>"
     if verdict["reasons_against"]:
@@ -201,6 +209,13 @@ def _reasons(view: dict[str, Any], read: Reader) -> Iterator[str]:
             "ul",
             (f"{text(known[n]['claim'], 500)} (F-{n})" for n in verdict["reasons_against"]),
         )
+
+
+def event_line(event: dict[str, Any]) -> str:
+    """What a sample did, on one line."""
+    when = "" if event["time"] is None else f" at {event['time'] / 1000:.1f} s"
+    action = f"{event['kind']} {event['action']}"
+    return f"event {event['number']}{when}: {action} {printable(event['target'], 1000)}"
 
 
 def hexadecimal(data: bytes, start: int) -> Iterator[str]:

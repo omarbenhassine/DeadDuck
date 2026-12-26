@@ -21,6 +21,7 @@ from deadduck.core.database import Database
 from deadduck.core.model import (
     Appearance,
     Confidence,
+    EvidenceKind,
     Finding,
     Job,
     JobState,
@@ -105,9 +106,11 @@ def strength(finding: Finding) -> Strength:
 
 
 def same_place(one: Finding, other: Finding) -> bool:
-    """Whether evidence of both is at least half the same bytes."""
+    """Whether evidence of both is the same event, or at least half the same bytes."""
     for a in one.evidence[:MAX_PLACES]:
         for b in other.evidence[:MAX_PLACES]:
+            if a.kind is EvidenceKind.EVENT and a == b:
+                return True
             if a.artefact != b.artefact or not a.length or not b.length:
                 continue
             shared = min(a.start + a.length, b.start + b.length) - max(a.start, b.start)

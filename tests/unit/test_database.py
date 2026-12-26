@@ -11,6 +11,8 @@ from deadduck.core.model import (
     Appearance,
     Artefact,
     Confidence,
+    Event,
+    EventKind,
     Evidence,
     EvidenceKind,
     Finding,
@@ -69,6 +71,10 @@ def example_run() -> Run:
         ),
         indicators=(Indicator("domain", "example.com", "found in a string"),),
         facts={"sections": [{"name": ".text\x00", "entropy": 7.5}]},
+        events=(
+            Event(0, EventKind.PROCESS, "start", "a.exe", 0, 1, detail={"image": "C:\\a.exe"}),
+            Event(3, EventKind.FILE, "write", "C:\\b\u202e.txt", process=1),
+        ),
     )
 
 

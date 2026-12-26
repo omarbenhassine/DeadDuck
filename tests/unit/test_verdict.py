@@ -102,6 +102,14 @@ def test_one_root_cause_counts_once() -> None:
     assert len(root_causes([found(1), found(2), whole])) == 3
 
 
+def test_findings_about_the_same_event_count_once() -> None:
+    def event(number: int, start: int) -> Finding:
+        place = Evidence(A, EvidenceKind.EVENT, start)
+        return Finding(f"claim {number}", Severity.HIGH, Confidence.HIGH, (place,), id=number)
+
+    assert [f.id for f in root_causes([event(1, 7), event(2, 7), event(3, 8)])] == [1, 3]
+
+
 def test_reassurance_is_shown_but_changes_nothing() -> None:
     signed = found(2, "info", "medium", reassuring=True)
     verdict = judge([found(1), signed], [])

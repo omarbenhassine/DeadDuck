@@ -39,6 +39,11 @@ def function(address: int) -> dict[str, Any]:
     return {"kind": "function", "start": address}
 
 
+def event(number: int) -> dict[str, Any]:
+    """Evidence: an event, by the number that ``Result.event`` gave it."""
+    return {"kind": "event", "start": number}
+
+
 class Result:
     def __init__(self) -> None:
         self.type: str | None = None
@@ -47,6 +52,7 @@ class Result:
         self._findings: list[dict[str, Any]] = []
         self._indicators: list[dict[str, str]] = []
         self._files: list[dict[str, str]] = []
+        self._events: list[dict[str, Any]] = []
 
     def incomplete(self, reason: str) -> None:
         """Say what could not be seen. A plugin must never hide this."""
@@ -85,6 +91,29 @@ class Result:
         if entry not in self._indicators:
             self._indicators.append(entry)
 
+    def event(
+        self,
+        kind: str,
+        action: str,
+        target: str,
+        *,
+        time: int | None = None,
+        process: int | None = None,
+        parent: int | None = None,
+        detail: dict[str, str] | None = None,
+    ) -> int:
+        """Note one thing the sample did, and return its number for use as evidence."""
+        found = {"time": time, "process": process, "parent": parent, "detail": detail}
+        self._events.append(
+            {
+                "kind": kind,
+                "action": action,
+                "target": target[:4000],
+                **{key: value for key, value in found.items() if value is not None},
+            }
+        )
+        return len(self._events) - 1
+
     def new_file(self, name: str, how: str = "extracted") -> Path:
         """Where to write an extracted file. ``name`` is only a label, so any text is safe."""
         FILES.mkdir(exist_ok=True)
@@ -101,6 +130,8 @@ class Result:
             "indicators": self._indicators,
             "files": self._files,
         }
+        if self._events:
+            table["events"] = self._events
         if self.type:
             table["type"] = self.type
         RESULT.write_text(json.dumps(table), encoding="utf-8")
