@@ -44,6 +44,7 @@ deadduck scan invoice.exe report.json
 
 - **The report must be about a file in the case.** DeadDuck compares the SHA-256. If it is about another file, its findings are shown, but do not count.
 - **CAPE's signatures count for less than DeadDuck's own findings,** because they also fire on ordinary installers. A malware configuration that CAPE read out of the sample counts fully.
+- **A quiet run does not count as harmless.** If the sample did next to nothing, or slept longer than the sandbox watched, the report says so and the verdict cannot be "no threat found".
 - **Times count from the start of the first process.** CAPE's network list has no process, so that traffic has no time.
 - Files that CAPE collected are listed with their hashes. The report does not contain the files. Scan them on their own if you need them.
 - Reports up to 256 MB are read.

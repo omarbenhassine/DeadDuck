@@ -96,8 +96,10 @@ MEANINGS = {
     "StartServiceA": Meaning("system", "start-service", "ServiceName"),
     "StartServiceW": Meaning("system", "start-service", "ServiceName"),
     "DeleteService": Meaning("system", "delete-service", "ServiceName"),
+    "NtDelayExecution": Meaning("system", "sleep", "Milliseconds", {"sandbox": "Status"}),
     "NtCreateMutant": Meaning("system", "create-mutex", "MutexName"),
 }
+LONG_SLEEP = 30_000  # milliseconds; from here on, CAPE tries to cut a sleep short
 # Reading and drawing go through the same calls as files, and say nothing.
 DEVICES = re.compile(r"^(?:\\Device\\(?!Harddisk|Mup)|\\\\\.\\|\\\?\?\\(?!\w:|UNC)|<)", re.I)
 
@@ -139,6 +141,10 @@ def lighter(row: dict[str, Any]) -> Any:
     target = as_text(arguments.get(meaning.target)) or detail.pop("program", "")
     if not target or (meaning.kind == "file" and DEVICES.match(target)):
         return None
+    if meaning.action == "sleep":
+        if not target.isdecimal() or len(target) > 12 or int(target) < LONG_SLEEP:
+            return None
+        target = f"{int(target) // 1000} seconds"
     if meaning.action == "connect" and (port := detail.pop("port", "")):
         target = with_port(target, port)
     if failed:
