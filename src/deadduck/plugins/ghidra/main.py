@@ -67,7 +67,9 @@ def take_apart(result: Result) -> None:
     if not code.exists() or not code.stat().st_size:
         result.incomplete(f"Ghidra could not read the program: {reason(WORK / 'log')}"[:300])
         return
-    collect(result, listed.read_text(encoding="utf-8") if listed.exists() else "")
+    text = listed.read_text(encoding="utf-8", errors="replace") if listed.exists() else ""
+    if not collect(result, text, code.stat().st_size):
+        result.incomplete(f"Ghidra stopped before the end: {reason(WORK / 'log')}"[:300])
     shutil.move(code, result.new_file("decompiled.c", "decompiled"))
 
 
@@ -80,12 +82,17 @@ def reason(log: Path) -> str:
     return found[0].strip() if found else "no reason given"
 
 
-def collect(result: Result, listed: str) -> None:
-    """Note where the code of each function is. The largest ones, if there are too many."""
+def collect(result: Result, listed: str, written: int) -> bool:
+    """Note where the code of each function is. The largest ones, if there are too many.
+
+    ``written`` is how much code there is. Returns False if the list has no end.
+    """
+    whole = False
     functions: list[tuple[int, list[int | str]]] = []
     failed = 0
     for row in (line.split("\t") for line in listed.split("\n")):
         if row[0] == "end" and len(row) == 6:
+            whole = True
             result.facts["found"] = int(row[1])
             result.facts["base"] = int(row[3]) % 2**63
             result.facts["processor"] = row[4]
@@ -93,6 +100,8 @@ def collect(result: Result, listed: str) -> None:
                 result.incomplete(STOPPED[row[2]])
         elif len(row) == 6:
             address, place, length, size, state, name = row
+            if int(place) + int(length) > written:
+                break  # Ghidra was stopped before this one was saved
             failed += state == "failed"
             functions.append(
                 (int(size), [int(address, 16) % 2**63, int(place), int(length), name[:MAX_NAME]])
@@ -107,6 +116,7 @@ def collect(result: Result, listed: str) -> None:
             break
         kept.append(listing)
     result.facts["functions"] = sorted(kept)
+    return whole
 
 
 def main() -> None:
