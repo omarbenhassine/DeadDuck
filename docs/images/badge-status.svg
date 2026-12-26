@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="188" height="24" viewBox="0 0 188 24" role="img" aria-label="Status: Early development">
+  <title>Status: Early development</title>
+  <rect width="188" height="24" rx="4" fill="#3a3d45"/>
+  <path d="M58 0h126a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H58z" fill="#9a4a00"/>
+  <g fill="#fff" font-family="Verdana,DejaVu Sans,Geneva,sans-serif" font-size="12" text-anchor="middle">
+    <text x="29" y="16" textLength="42">Status</text>
+    <text x="123" y="16" textLength="114">Early development</text>
+  </g>
+</svg>
