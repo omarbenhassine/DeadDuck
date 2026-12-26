@@ -36,6 +36,7 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/deadduck"]
+artifacts = ["src/deadduck/api/site"]  # made by "npm run build" in gui
 
 [tool.ruff]
 line-length = 100

@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ask, Refused } from "./api.ts";
+
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export interface Asked<T> {
+  data: T | undefined;
+  error: string;
+  signedOut: boolean;
+  again: () => void;
+}
+
+/** Asks the server, and again every `every` milliseconds if that is not 0. */
+export function useAsk<T>(path: string, every = 0): Asked<T> {
+  const [answer, setAnswer] = useState<{ path: string; data?: T; error?: unknown }>({ path });
+  const [turn, setTurn] = useState(0);
+  const again = useCallback(() => setTurn((count) => count + 1), []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `turn` asks once more.
+  useEffect(() => {
+    let current = true;
+    let timer = 0;
+    const load = async () => {
+      try {
+        const data = await ask<T>("GET", path);
+        if (current) setAnswer({ path, data });
+      } catch (error) {
+        // What was known stays on the screen, with the error above it.
+        if (current) setAnswer((old) => (old.path === path ? { ...old, error } : { path, error }));
+      }
+      if (current && every) timer = window.setTimeout(load, every);
+    };
+    load();
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [path, every, turn]);
+
+  const fresh = answer.path === path ? answer : { path };
+  const error = "error" in fresh ? fresh.error : undefined;
+  return {
+    data: "data" in fresh ? fresh.data : undefined,
+    error: error === undefined ? "" : messageOf(error),
+    signedOut: error instanceof Refused && error.status === 401,
+    again,
+  };
+}
+
+/** Runs one thing at a time, and remembers why the last one failed. */
+export function useAction(): [
+  (work: () => Promise<unknown>) => Promise<void>,
+  { busy: boolean; error: string },
+] {
+  const [state, setState] = useState({ busy: false, error: "" });
+  const running = useRef(false);
+  const run = useCallback(async (work: () => Promise<unknown>) => {
+    if (running.current) return;
+    running.current = true;
+    setState({ busy: true, error: "" });
+    let error = "";
+    try {
+      await work();
+    } catch (problem) {
+      error = messageOf(problem);
+    }
+    running.current = false;
+    setState({ busy: false, error });
+  }, []);
+  return [run, state];
+}
+
+function onHash(call: () => void): () => void {
+  window.addEventListener("hashchange", call);
+  return () => window.removeEventListener("hashchange", call);
+}
+
+/** The parts of the address after "#/". */
+export function useRoute(): string[] {
+  const hash = useSyncExternalStore(onHash, () => location.hash);
+  return hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(safeDecode);
+}
+
+function safeDecode(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
+export function useTitle(title: string): void {
+  useEffect(() => {
+    document.title = title ? `${title} · DeadDuck` : "DeadDuck";
+  }, [title]);
+}

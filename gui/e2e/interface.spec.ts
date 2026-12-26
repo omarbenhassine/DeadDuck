@@ -1,0 +1,114 @@
+import { expect, type Page, test as plain } from "@playwright/test";
+
+// Any script, dialog or blocked resource from a sample would show up here.
+const test = plain.extend<{ page: Page }>({
+  page: async ({ page }, use) => {
+    const problems: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(message.text());
+    });
+    page.on("pageerror", (error) => problems.push(error.message));
+    page.on("dialog", (dialog) => {
+      problems.push(`dialog: ${dialog.message()}`);
+      dialog.dismiss();
+    });
+    await page.goto("/#token=test");
+    await expect(page.getByText("Drop suspicious files here")).toBeVisible();
+    await use(page);
+    expect(problems).toEqual([]);
+  },
+});
+
+/** Takes a file into a new case and opens it. */
+async function open(page: Page, content: string): Promise<string> {
+  const name = `sample-${Math.random().toString(36).slice(2)}.txt`;
+  const file = { name, mimeType: "text/plain", buffer: Buffer.from(content) };
+  await page.locator("input[type=file]").setInputFiles(file);
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  return name;
+}
+
+test("a dropped file gets a verdict with its reasons", async ({ page }) => {
+  await open(page, "something evil");
+  await expect(page.getByRole("region", { name: "Verdict" })).toContainText("Malicious");
+  // The hostile text of the finding is shown letter by letter.
+  await expect(
+    page.getByRole("link", { name: "Says evil <img src=x onerror=alert(1)>\\u{202e}" }),
+  ).toBeVisible();
+  await expect(page.locator("main img")).toHaveCount(0);
+});
+
+test("files inside files are listed under each other", async ({ page }) => {
+  await open(page, "zip(harmless,zip(evil))");
+  const tree = page.getByRole("navigation", { name: "Files of the case" });
+  await expect(tree.getByRole("link")).toHaveCount(4);
+  await tree.getByRole("link", { name: "harmless" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "harmless" })).toBeVisible();
+});
+
+test("the token does not stay in the address", async ({ page }) => {
+  expect(page.url()).not.toContain("test");
+  await page.reload();
+  await expect(page.getByText("Drop suspicious files here")).toBeVisible();
+});
+
+plain("without the token there is nothing to see", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading")).toHaveText("Open DeadDuck from the terminal");
+});
+
+test("search and related cases lead to earlier cases", async ({ page }) => {
+  const text = "evil and long enough to compare ".repeat(50);
+  const first = await open(page, text);
+  await page.getByRole("link", { name: "Cases", exact: true }).click();
+  await open(page, `${text}.`);
+  await page.getByRole("link", { name: "Related cases" }).click();
+  await expect(page.getByRole("link", { name: new RegExp(`Case \\d+, ${first}`) })).toBeVisible();
+  await page.getByRole("searchbox").fill("hxxp://bad[.]example");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("hxxp://bad[.]example/a").first()).toBeVisible();
+});
+
+test("a report holds the notes and leaves findings out", async ({ page }) => {
+  await open(page, "zip(evil,b)");
+  await page.getByRole("link", { name: "Report" }).click();
+  await page.getByLabel(/^Your notes/).fill("Seen <b>before</b>");
+  await page.getByRole("checkbox", { name: /Is short/ }).uncheck();
+  await page.getByRole("button", { name: "Preview" }).click();
+  const report = page.frameLocator("iframe");
+  await expect(report.getByText("Seen <b>before</b>")).toBeVisible();
+  await expect(report.getByText("left 1 findings out")).toBeVisible();
+  await expect(report.getByText("Is short")).toHaveCount(0);
+  // The report keeps its own style, which the page's policy must allow.
+  await expect(report.locator(".verdict")).toHaveCSS("border-left-style", "solid");
+  for (const [button, ending] of [
+    ["Save HTML", ".html"],
+    ["Save JSON", ".json"],
+    ["Save STIX", "-stix.json"],
+  ] as const) {
+    const saved = page.waitForEvent("download");
+    await page.getByRole("button", { name: button }).click();
+    expect((await saved).suggestedFilename()).toMatch(
+      new RegExp(`^deadduck-case-\\d+\\${ending}$`),
+    );
+  }
+});
+
+test("a sample is saved only in a locked ZIP", async ({ page }) => {
+  await open(page, "evil program");
+  await page.locator(".tree a").first().click();
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Save as a ZIP/ }).click();
+  expect((await saved).suggestedFilename()).toMatch(/^[0-9a-f]{16}\.zip$/);
+});
+
+test("a deleted case is gone", async ({ page }) => {
+  const name = await open(page, "to be deleted");
+  await page.getByRole("button", { name: "Delete case" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Keep it" }).click();
+  await page.getByRole("button", { name: "Delete case" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete case" }).click();
+  await expect(page.getByText("Drop suspicious files here")).toBeVisible();
+  await expect(page.getByRole("link", { name })).toHaveCount(0);
+});

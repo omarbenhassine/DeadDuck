@@ -1,5 +1,6 @@
 """The case database: one SQLite file, upgraded in place when DeadDuck needs a newer layout."""
 
+import fcntl
 import json
 import re
 import sqlite3
@@ -54,9 +55,12 @@ class Database:
         self._db.row_factory = sqlite3.Row
         try:
             self._db.execute("PRAGMA foreign_keys = ON")
-            self._db.execute("PRAGMA journal_mode = WAL")
             self._db.execute("PRAGMA secure_delete = ON")  # a purged case leaves no traces
-            self._upgrade(load_migrations() if migrations is None else migrations)
+            # One at a time, because two that create or upgrade it at once get in each other's way.
+            with path.with_name(f"{path.name}.lock").open("w") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                self._db.execute("PRAGMA journal_mode = WAL")
+                self._upgrade(load_migrations() if migrations is None else migrations)
         except BaseException:
             self._db.close()
             raise
