@@ -95,5 +95,8 @@ def test_drafts_a_rule_that_fits_only_the_file(workshop: Workshop, tmp_path: Pat
     made = drafter.draft(file, [tmp_path])
     assert (len(made.texts), made.dropped) == (5, 1)
     assert "http://bad.test/gate" in made.rule
-    assert (made.trial.same_kind, made.trial.matched, made.trial.skipped) == (1, 0, 0)
-    assert made.trial.files > 1000
+    assert (made.trial.matched, made.trial.skipped) == (0, 0)
+    own = drafter.draft(file).trial  # the image holds a few Windows programs too, from pip
+    assert own.files > 1000
+    assert made.trial.files - own.files == 2
+    assert made.trial.same_kind - own.same_kind == 1
