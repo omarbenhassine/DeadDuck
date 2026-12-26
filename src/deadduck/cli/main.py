@@ -29,6 +29,7 @@ from deadduck.core.compare import describe, related
 from deadduck.core.database import DatabaseError
 from deadduck.core.gate import Action, Gate, RefusedError, State
 from deadduck.core.model import (
+    Access,
     Answer,
     Case,
     Detonation,
@@ -37,16 +38,20 @@ from deadduck.core.model import (
     JobState,
     Request,
     Result,
+    Role,
 )
 from deadduck.core.overview import (
+    describe_entry,
     describe_event,
     describe_finding,
     describe_request,
     describe_suggestion,
+    describe_user,
 )
 from deadduck.core.plugin import ManifestError
 from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
 from deadduck.core.store import StoreError
+from deadduck.core.team import Team, TeamError, given
 from deadduck.core.text import printable, refanged
 from deadduck.core.worker import WorkerError
 from deadduck.core.workspace import UnfitError, Workspace, default_home, with_passwords
@@ -202,9 +207,45 @@ def build_parser() -> argparse.ArgumentParser:
     gui = add("gui", "Open the web interface, which only this computer can reach")
     gui.add_argument("--port", type=_port, default=0, help="(default: any that is free)")
     gui.add_argument("--no-browser", action="store_true", help="only print the address")
+    _add_team(add("team", "Manage the people who share this DeadDuck, see docs/team.md"))
     add("plugins", "List the analysis plugins")
     add("doctor", "Check that this computer can run DeadDuck")
     return parser
+
+
+def _add_team(team: argparse.ArgumentParser) -> None:
+    commands = team.add_subparsers(dest="team", metavar="ACTION", title="actions", required=True)
+
+    def add(name: str, text: str) -> argparse.ArgumentParser:
+        action = commands.add_parser(name, help=text, description=text)
+        # No default, or it would undo a --json that stands before the action.
+        action.add_argument(
+            "--json", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS
+        )
+        return action
+
+    new = add("add", "Make an account, and a code to choose its password with")
+    new.add_argument("name")
+    new.add_argument("--reader", action="store_true", help="may only read cases, and open none")
+    add("list", "List the accounts")
+    for name, text in (
+        ("reset", "Give somebody a new code, and end the old password now"),
+        ("off", "Stop letting somebody in, now"),
+        ("on", "Let somebody in again"),
+    ):
+        add(name, text).add_argument("name")
+    give = add("give", "Let somebody work on a case, or change what they may do with it")
+    give.add_argument("name")
+    give.add_argument("case", nargs="+")
+    give.add_argument(
+        "--as", dest="access", choices=list(Access), default=Access.EDITOR, help="(default: editor)"
+    )
+    take = add("take", "Stop letting somebody see a case")
+    take.add_argument("name")
+    take.add_argument("case", nargs="+")
+    add("journal", "Show who did what").add_argument(
+        "--last", type=_count, default=100, metavar="LINES", help="(default: 100)"
+    )
 
 
 def _port(text: str) -> int:
@@ -252,6 +293,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         RefusedError,
         SandboxError,
         StoreError,
+        TeamError,
         UnfitError,
         UsageError,
         WorkerError,
@@ -870,6 +912,54 @@ def _who() -> str:
         return "somebody at the command line"
 
 
+def _team(workspace: Workspace, asked: Any) -> int:
+    team = Team(workspace.db)
+    action: str = asked.team
+    if action == "journal":
+        entries = [describe_entry(entry) for entry in workspace.db.journal(asked.last)]
+        _print_json(entries) if asked.json else _print(show.journal(entries))
+        return 0
+    if action == "list":
+        people = [
+            {**describe_user(user), "cases": len(team.rights(user))}
+            for user in workspace.db.users()
+        ]
+        _print_json(people) if asked.json else _print(show.people(people))
+        return 0
+    if action in ("give", "take"):
+        cases = [_case(workspace, number) for number in asked.case]
+        user, access = team.user(asked.name), asked.access if action == "give" else None
+        for case in cases:
+            team.give(case.id, user, Access(access) if access else None)
+            workspace.db.note(_who(), given(user, access), case.id)
+            if not asked.json:
+                print(f"Case {show.case_name(case.id)}: {given(user, access)}.")
+        if asked.json:
+            _print_json({"name": user.name, "cases": [case.id for case in cases]})
+        return 0
+    code = ""
+    if action == "add":
+        user, code = team.add(asked.name, Role.READER if asked.reader else Role.ANALYST)
+        done = f"made the account {user.name} ({user.role})"
+    else:
+        user = team.user(asked.name)
+        if action == "reset":
+            code = team.new_code(user)
+            done = f"gave {user.name} a new code"
+        else:
+            team.switch(user, on=action == "on")
+            done = f"switched {user.name} {action}"
+    workspace.db.note(_who(), done)
+    if asked.json:
+        _print_json({"name": user.name, **({"code": code} if code else {})})
+        return 0
+    print(f"{done[0].upper()}{done[1:]}.")
+    if code:
+        print(f"\nCode to choose a password with, for one day and one time:\n\n    {code}\n")
+        print("Give it to them in a way that nobody else can read.")
+    return 0
+
+
 def _gui(workspace: Workspace, asked: Any) -> int:
     home = workspace.home
     with Server(lambda: Workspace(home), asked.port) as server:
@@ -959,6 +1049,7 @@ COMMANDS = {
     "mcp": _mcp,
     "purge": _purge,
     "gui": _gui,
+    "team": _team,
     "plugins": _plugins,
     "doctor": _doctor,
 }

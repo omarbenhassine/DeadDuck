@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Self
 
 from deadduck.core.model import (
+    Access,
     Answer,
     Appearance,
     Artefact,
@@ -20,6 +21,7 @@ from deadduck.core.model import (
     Confidence,
     Detonation,
     DetonationState,
+    Entry,
     Event,
     EventKind,
     Evidence,
@@ -32,12 +34,16 @@ from deadduck.core.model import (
     Notes,
     Origin,
     Outcome,
+    Pass,
+    PassKind,
     Request,
     Result,
+    Role,
     Run,
     Severity,
     Step,
     Suggestion,
+    User,
     Verdict,
     now,
 )
@@ -468,6 +474,128 @@ class Database:
                 "UPDATE suggestions SET state = ?, decided_by = ? WHERE id = ?",
                 (answer, who, number),
             )
+
+    # Teams, see deadduck.core.team
+
+    def add_user(self, name: str, role: Role) -> User:
+        made = now()
+        with self._change():
+            number = self._insert(
+                "INSERT INTO users (name, role, created) VALUES (?, ?, ?)",
+                name,
+                role,
+                made.isoformat(),
+            )
+        return User(number, name, role, True, made, "")
+
+    def user(self, name: str) -> User | None:
+        row = self._db.execute("SELECT * FROM users WHERE name = ?", (name,)).fetchone()
+        return self._user(row) if row else None
+
+    def users(self) -> list[User]:
+        return [self._user(row) for row in self._db.execute("SELECT * FROM users ORDER BY name")]
+
+    @staticmethod
+    def _user(row: sqlite3.Row) -> User:
+        return User(
+            row["id"],
+            row["name"],
+            Role(row["role"]),
+            bool(row["active"]),
+            datetime.fromisoformat(row["created"]),
+            row["password"],
+        )
+
+    def set_password(self, user_id: int, password: str) -> None:
+        """Save the hash of a new password, and end everything that the old one let in."""
+        with self._change():
+            self._db.execute("UPDATE users SET password = ? WHERE id = ?", (password, user_id))
+            self._db.execute("DELETE FROM passes WHERE user_id = ?", (user_id,))
+
+    def set_active(self, user_id: int, active: bool) -> None:
+        with self._change():
+            self._db.execute("UPDATE users SET active = ? WHERE id = ?", (active, user_id))
+            self._db.execute("DELETE FROM passes WHERE user_id = ?", (user_id,))
+
+    def add_pass(self, hashed: str, user_id: int, kind: PassKind, at: datetime) -> None:
+        """Save a session or a code. A new code replaces the earlier one."""
+        with self._change():
+            if kind is PassKind.CODE:
+                self._db.execute(
+                    "DELETE FROM passes WHERE user_id = ? AND kind = ?", (user_id, kind)
+                )
+            self._db.execute(
+                "INSERT INTO passes (hash, user_id, kind, created, used) VALUES (?, ?, ?, ?, ?)",
+                (hashed, user_id, kind, at.isoformat(), at.isoformat()),
+            )
+
+    def find_pass(self, hashed: str, kind: PassKind) -> Pass | None:
+        row = self._db.execute(
+            "SELECT users.*, passes.created AS began, passes.used AS used FROM passes"
+            " JOIN users ON users.id = passes.user_id WHERE hash = ? AND kind = ?",
+            (hashed, kind),
+        ).fetchone()
+        if row is None:
+            return None
+        began, used = (datetime.fromisoformat(row[name]) for name in ("began", "used"))
+        return Pass(self._user(row), began, used)
+
+    def touch_pass(self, hashed: str, at: datetime) -> None:
+        with self._change():
+            self._db.execute("UPDATE passes SET used = ? WHERE hash = ?", (at.isoformat(), hashed))
+
+    def drop_pass(self, hashed: str) -> bool:
+        """Returns whether it was there, so that a code works only once."""
+        with self._change():
+            return self._db.execute("DELETE FROM passes WHERE hash = ?", (hashed,)).rowcount == 1
+
+    def drop_old_passes(self, kind: PassKind, before: datetime) -> None:
+        with self._change():
+            self._db.execute(
+                "DELETE FROM passes WHERE kind = ? AND created < ?", (kind, before.isoformat())
+            )
+
+    def set_access(self, case_id: int, user_id: int, access: Access | None) -> None:
+        """Give somebody rights for a case, or take them away."""
+        with self._change():
+            self._db.execute(
+                "DELETE FROM members WHERE case_id = ? AND user_id = ?", (case_id, user_id)
+            )
+            if access:
+                self._db.execute(
+                    "INSERT INTO members (case_id, user_id, access) VALUES (?, ?, ?)",
+                    (case_id, user_id, access),
+                )
+
+    def members(self, case_id: int) -> list[tuple[User, Access]]:
+        rows = self._db.execute(
+            "SELECT users.*, access FROM members JOIN users ON users.id = user_id"
+            " WHERE case_id = ? ORDER BY name",
+            (case_id,),
+        )
+        return [(self._user(row), Access(row["access"])) for row in rows]
+
+    def cases_of(self, user_id: int) -> dict[int, Access]:
+        rows = self._db.execute(
+            "SELECT case_id, access FROM members WHERE user_id = ? ORDER BY case_id", (user_id,)
+        )
+        return {row["case_id"]: Access(row["access"]) for row in rows}
+
+    def note(self, who: str, what: str, case_id: int | None = None) -> None:
+        """Add a line to the journal."""
+        with self._change():
+            self._db.execute(
+                "INSERT INTO journal (at, who, what, case_id) VALUES (?, ?, ?, ?)",
+                (now().isoformat(), who, what, case_id),
+            )
+
+    def journal(self, limit: int) -> list[Entry]:
+        """The last lines, oldest first."""
+        rows = self._db.execute("SELECT * FROM journal ORDER BY id DESC LIMIT ?", (limit,))
+        return [
+            Entry(datetime.fromisoformat(row["at"]), row["who"], row["what"], row["case_id"])
+            for row in reversed(rows.fetchall())
+        ]
 
     def _request(self, row: sqlite3.Row) -> Request:
         steps = self._db.execute(

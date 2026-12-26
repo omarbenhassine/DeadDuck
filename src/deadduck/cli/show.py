@@ -355,6 +355,23 @@ def _steps(item: dict[str, Any]) -> Iterator[str]:
         yield f"{at} UTC  {step['step']:9} {printable(step['who'], 80)}"
 
 
+def people(items: list[dict[str, Any]]) -> Iterator[str]:
+    if not items:
+        yield "Nobody has an account. To make one: deadduck team add NAME"
+    for item in items:
+        state = "" if item["ready"] else "  has not chosen a password yet"
+        state = state if item["active"] else "  switched off"
+        yield f"{item['name']:32} {item['role']:8} {item['cases']:>5} cases{state}"
+
+
+def journal(items: list[dict[str, Any]]) -> Iterator[str]:
+    if not items:
+        yield "Nothing has happened yet."
+    for item in items:
+        case = f"case {case_name(item['case'])}: " if item["case"] else ""
+        yield f"{item['at'][:19]}  {printable(item['who'], 60)}  {case}{printable(item['what'])}"
+
+
 def approvals(items: list[dict[str, Any]]) -> Iterator[str]:
     if not items:
         yield "Nobody has asked to run a file."

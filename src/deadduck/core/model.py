@@ -298,6 +298,57 @@ class Suggestion:
     decided_by: str = ""
 
 
+class Role(StrEnum):
+    """What somebody may be to a team at most. The rights for each case come on top of this."""
+
+    ANALYST = "analyst"
+    READER = "reader"  # opens no cases, and only ever reads
+
+
+class Access(StrEnum):
+    """What somebody may do with a case."""
+
+    READER = "reader"
+    EDITOR = "editor"  # also starts checks, judges, writes notes and takes samples out
+    OWNER = "owner"  # also shares and deletes the case
+
+    def covers(self, wanted: "Access") -> bool:
+        order = list(Access)
+        return order.index(self) >= order.index(wanted)
+
+
+@dataclass(frozen=True)
+class User:
+    id: int
+    name: str
+    role: Role
+    active: bool
+    created: datetime
+    password: str = field(repr=False)  # a slow hash, or empty until one is chosen
+
+
+class PassKind(StrEnum):
+    SESSION = "session"
+    CODE = "code"  # to choose a password with
+
+
+@dataclass(frozen=True)
+class Pass:
+    user: User
+    created: datetime
+    used: datetime
+
+
+@dataclass(frozen=True)
+class Entry:
+    """A line in the journal of a team."""
+
+    at: datetime
+    who: str
+    what: str
+    case_id: int | None = None
+
+
 class DetonationState(StrEnum):
     RUNNING = "running"
     FINISHED = "finished"
