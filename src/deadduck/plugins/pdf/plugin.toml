@@ -1,0 +1,15 @@
+name = "pdf"
+version = "1.0.0"
+contract = 1
+accepts = ["document/pdf"]
+level = "L2"
+licence = "MIT"
+produces = ["facts", "finding", "indicator", "artefact"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.pdf.main"]
+
+[limits]
+seconds = 90
+memory_mb = 1536
+output_mb = 256
+files = 1000

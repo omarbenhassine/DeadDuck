@@ -1,0 +1,93 @@
+"""Builds harmless PDF files for tests."""
+
+import base64
+import zlib
+
+
+def pdf(*objects: str | tuple[str, bytes], end: bytes = b"") -> bytes:
+    """A file with these objects, numbered from 1. A pair is a dictionary and its data."""
+    made = b"%PDF-1.7\n"
+    for number, item in enumerate(objects, 1):
+        text, data = item if isinstance(item, tuple) else (item, None)
+        body = text.encode("latin-1")
+        if data is not None:
+            body = b"<</Length %d %s>>\nstream\n%s\nendstream" % (len(data), body, data)
+        made += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    return made + b"trailer <</Root 1 0 R/Size %d>>\n%%%%EOF\n" % (len(objects) + 1) + end
+
+
+def packed(first: int, *objects: str) -> tuple[str, bytes]:
+    """Objects as newer files hold them: together, compressed, and numbered from ``first``."""
+    places, body = [], ""
+    for number, item in enumerate(objects, first):
+        places.append(f"{number} {len(body)}")
+        body += item + " "
+    head = " ".join(places) + " "
+    about = f"/Type/ObjStm/Filter/FlateDecode/First {len(head)}/N {len(objects)}"
+    return about, zlib.compress((head + body).encode("latin-1"))
+
+
+# Made with pikepdf. Each runs app.alert('locked'); when opened. By version of the encryption:
+# the first two open without a password, and the last one needs "Blue-7".
+LOCKED = {
+    number: base64.b64decode(text)
+    for number, text in {
+        3: """
+JVBERi0xLjQKJb/3ov4KMSAwIG9iago8PCAvT3BlbkFjdGlvbiA8PCAvSlMgMiAwIFIgL1MgL0phdmFTY3JpcHQgPj4gL1Bh
+Z2VzIDMgMCBSIC9UeXBlIC9DYXRhbG9nID4+CmVuZG9iagoyIDAgb2JqCjw8IC9MZW5ndGggMjggL0ZpbHRlciAvRmxhdGVE
+ZWNvZGUgPj4Kc3RyZWFtCje7CURNSzmJH/+yFiEDULfXSECKj2UZngEhCIQKZW5kc3RyZWFtCmVuZG9iagozIDAgb2JqCjw8
+IC9Db3VudCAxIC9LaWRzIFsgNCAwIFIgXSAvVHlwZSAvUGFnZXMgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0NvbnRlbnRzIDUg
+MCBSIC9NZWRpYUJveCBbIDAgMCAyMDAgMjAwIF0gL1BhcmVudCAzIDAgUiAvUmVzb3VyY2VzIDw8ID4+IC9UeXBlIC9QYWdl
+ID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMCAvRmlsdGVyIC9GbGF0ZURlY29kZSA+PgpzdHJlYW0KCmVuZHN0cmVh
+bQplbmRvYmoKNiAwIG9iago8PCAvRmlsdGVyIC9TdGFuZGFyZCAvTGVuZ3RoIDEyOCAvTyA8YjQzNmQxOGUyYzYwNDQxYTZk
+OGY2ZDQ2OTc5YzE2NDFmMzA1ZjkxYzAzMGZhYWVkZTMxMDBlNjZiNmRhZjNiYj4gL1AgLTEwMjggL1IgMyAvVSA8ZDRjYWEy
+ZWJiNzZjODkwMDRhN2ZlMzU3MzUxZmZkMjIwMDIxNDQ2OTkwYjllNDExNDA3MWE0ZDkxMDQ5ODRjMT4gL1YgMiA+PgplbmRv
+YmoKeHJlZgowIDcKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDE1IDAwMDAwIG4gCjAwMDAwMDAxMDcgMDAwMDAgbiAK
+MDAwMDAwMDIwNiAwMDAwMCBuIAowMDAwMDAwMjY1IDAwMDAwIG4gCjAwMDAwMDAzNzEgMDAwMDAgbiAKMDAwMDAwMDQ0MSAw
+MDAwMCBuIAp0cmFpbGVyIDw8IC9Sb290IDEgMCBSIC9TaXplIDcgL0lEIFs8MzE0MTU5MjY1MzU4OTc5MzIzODQ2MjY0MzM4
+MzI3OTU+PDMxNDE1OTI2NTM1ODk3OTMyMzg0NjI2NDMzODMyNzk1Pl0gL0VuY3J5cHQgNiAwIFIgPj4Kc3RhcnR4cmVmCjY1
+MQolJUVPRgo=
+""",
+        4: """
+JVBERi0xLjYKJb/3ov4KMSAwIG9iago8PCAvT3BlbkFjdGlvbiA8PCAvSlMgMiAwIFIgL1MgL0phdmFTY3JpcHQgPj4gL1Bh
+Z2VzIDMgMCBSIC9UeXBlIC9DYXRhbG9nID4+CmVuZG9iagoyIDAgb2JqCjw8IC9MZW5ndGggNDggL0ZpbHRlciAvRmxhdGVE
+ZWNvZGUgPj4Kc3RyZWFtCusV12Gp0mSwXrt15rUT3DVoLcme4Vavh7zgehAQ6DFgQIUAqV3WCb07wNTArkDLOgplbmRzdHJl
+YW0KZW5kb2JqCjMgMCBvYmoKPDwgL0NvdW50IDEgL0tpZHMgWyA0IDAgUiBdIC9UeXBlIC9QYWdlcyA+PgplbmRvYmoKNCAw
+IG9iago8PCAvQ29udGVudHMgNSAwIFIgL01lZGlhQm94IFsgMCAwIDIwMCAyMDAgXSAvUGFyZW50IDMgMCBSIC9SZXNvdXJj
+ZXMgPDwgPj4gL1R5cGUgL1BhZ2UgPj4KZW5kb2JqCjUgMCBvYmoKPDwgL0xlbmd0aCAzMiAvRmlsdGVyIC9GbGF0ZURlY29k
+ZSA+PgpzdHJlYW0Kga1F2x0bYDclMr5Zb+4KCQa7F0lY7CwxNYAAgMkC8+gKZW5kc3RyZWFtCmVuZG9iago2IDAgb2JqCjw8
+IC9DRiA8PCAvU3RkQ0YgPDwgL0F1dGhFdmVudCAvRG9jT3BlbiAvQ0ZNIC9BRVNWMiAvTGVuZ3RoIDE2ID4+ID4+IC9GaWx0
+ZXIgL1N0YW5kYXJkIC9MZW5ndGggMTI4IC9PIDxiNDM2ZDE4ZTJjNjA0NDFhNmQ4ZjZkNDY5NzljMTY0MWYzMDVmOTFjMDMw
+ZmFhZWRlMzEwMGU2NmI2ZGFmM2JiPiAvT0UgPD4gL1AgLTEwMjggL1IgNCAvU3RtRiAvU3RkQ0YgL1N0ckYgL1N0ZENGIC9V
+IDxkNGNhYTJlYmI3NmM4OTAwNGE3ZmUzNTczNTFmZmQyMjAwMjE0NDY5OTBiOWU0MTE0MDcxYTRkOTEwNDk4NGMxPiAvVUUg
+PD4gL1YgNCA+PgplbmRvYmoKeHJlZgowIDcKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDE1IDAwMDAwIG4gCjAwMDAw
+MDAxMDcgMDAwMDAgbiAKMDAwMDAwMDIyNiAwMDAwMCBuIAowMDAwMDAwMjg1IDAwMDAwIG4gCjAwMDAwMDAzOTEgMDAwMDAg
+biAKMDAwMDAwMDQ5NCAwMDAwMCBuIAp0cmFpbGVyIDw8IC9Sb290IDEgMCBSIC9TaXplIDcgL0lEIFs8MzE0MTU5MjY1MzU4
+OTc5MzIzODQ2MjY0MzM4MzI3OTU+PDMxNDE1OTI2NTM1ODk3OTMyMzg0NjI2NDMzODMyNzk1Pl0gL0VuY3J5cHQgNiAwIFIg
+Pj4Kc3RhcnR4cmVmCjgxMAolJUVPRgo=
+""",
+        6: """
+JVBERi0xLjcKJb/3ov4KMSAwIG9iago8PCAvRXh0ZW5zaW9ucyA8PCAvQURCRSA8PCAvQmFzZVZlcnNpb24gLzEuNyAvRXh0
+ZW5zaW9uTGV2ZWwgOCA+PiA+PiAvT3BlbkFjdGlvbiA8PCAvSlMgMiAwIFIgL1MgL0phdmFTY3JpcHQgPj4gL1BhZ2VzIDQg
+MCBSIC9UeXBlIC9DYXRhbG9nID4+CmVuZG9iagoyIDAgb2JqCjw8IC9MZW5ndGggNDggL0ZpbHRlciAvRmxhdGVEZWNvZGUg
+Pj4Kc3RyZWFtCqPdDf9UdyK7Z5CQQ29mbcJbA/SWaA+9iw8nfgkS2f6UuA9yON2zy4Ib6p8+sgdmlgplbmRzdHJlYW0KZW5k
+b2JqCjMgMCBvYmoKPDwgL1R5cGUgL09ialN0bSAvTGVuZ3RoIDE0NCAvRmlsdGVyIC9GbGF0ZURlY29kZSAvTiAyIC9GaXJz
+dCA5ID4+CnN0cmVhbQpvY8jp+jEVD8zbfmYzt2/RYdqS6Ac2fpJ4ezv/85wrKxVyCr6pwRdbEiu9ef+6KA/LpJsApFdd119+
+RrzvKmuJ0KnREk3S4a5LNnRi+aKQWiR4Vxg3xt/JjsjXuXxiLURTrIhvBwZ7ZWl4oqhGX1u4SZ+Yk+5nNNCds3blRokJQ3Xd
+jYRPu+EfwjXYqxB7b6gKZW5kc3RyZWFtCmVuZG9iago2IDAgb2JqCjw8IC9MZW5ndGggMzIgL0ZpbHRlciAvRmxhdGVEZWNv
+ZGUgPj4Kc3RyZWFtCu+dBrsoJ0tnGss08/hF+BBx5J6EpIXvrGtcxtBSg9ctCmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8
+PCAvQ0YgPDwgL1N0ZENGIDw8IC9BdXRoRXZlbnQgL0RvY09wZW4gL0NGTSAvQUVTVjMgL0xlbmd0aCAzMiA+PiA+PiAvRmls
+dGVyIC9TdGFuZGFyZCAvTGVuZ3RoIDI1NiAvTyA8NjJlOTEwM2FmNDZjOGQxOTNiZWNmNWU0MDY4NmVjNmFlMDBiOTQ2Nzll
+OTYwMDViMzhhZmFlNjJkNmYyNzQxZGU2NTUwM2MxNjlkMjVmNDNhOTFlOTU4MzQ5OGRmNWUyPiAvT0UgPDFmZjA1YzRmNTQx
+ODZlNDkwM2ViMTcwOTEzYWIyNWU4MGVmNzYzZjg1Y2MyMmMwNjlhOTk4YWI1MWUxOTNmNjc+IC9QIC0xMDI4IC9QZXJtcyA8
+NmRjMGFhMzA4NjU5NzcyZTk1YWZkMzc1ZGNiNGU3OGQ+IC9SIDYgL1N0bUYgL1N0ZENGIC9TdHJGIC9TdGRDRiAvVSA8MDRl
+YWYwZTdlYzY2YWZlNWM4NmUwNzhmODA3MWY5NTkzNDY5MWQ5MjE5MjQ5NmMyYTA3OWU0MDk4Y2FlNTJhMDY2MjRlNDVjOWM3
+Y2FiOTA1NGMwOGVjYjgzZTE5ZjY3PiAvVUUgPDY5ZmI4NGM5YWZjNWFjNTVmZmYxYTA4NDhmOWFiZjZjNTc1NDU4ODVhYjNk
+ZDI1NjFiZmEzMDM2Y2FlYTQwNDE+IC9WIDUgPj4KZW5kb2JqCjggMCBvYmoKPDwgL1R5cGUgL1hSZWYgL0xlbmd0aCA0NCAv
+RmlsdGVyIC9GbGF0ZURlY29kZSAvRGVjb2RlUGFybXMgPDwgL0NvbHVtbnMgNCAvUHJlZGljdG9yIDEyID4+IC9XIFsgMSAy
+IDEgXSAvUm9vdCAxIDAgUiAvU2l6ZSA5IC9JRCBbPDMxNDE1OTI2NTM1ODk3OTMyMzg0NjI2NDMzODMyNzk1PjwzMTQxNTky
+NjUzNTg5NzkzMjM4NDYyNjQzMzgzMjc5NT5dIC9FbmNyeXB0IDcgMCBSID4+CnN0cmVhbQp4nGNiAAImRgZ+BiYGhnlAgrEc
+yP1/H8RlYGT6zyT6H8hKB3KZ1BgAbAUFvQplbmRzdHJlYW0KZW5kb2JqCnN0YXJ0eHJlZgoxMTg5CiUlRU9GCg==
+""",
+    }.items()
+}
