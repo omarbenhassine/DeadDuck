@@ -254,6 +254,27 @@ class Notes:
 
 
 @dataclass(frozen=True)
+class Step:
+    """Something that happened to a request."""
+
+    name: str  # "asked", "approved", "refused" or "used"
+    who: str
+    at: datetime
+
+
+@dataclass(frozen=True)
+class Request:
+    """A risky action that somebody asked for."""
+
+    id: int
+    case_id: int
+    artefact: str
+    action: str
+    plan: dict[str, str]  # everything the analyst has to know to decide
+    steps: tuple[Step, ...]
+
+
+@dataclass(frozen=True)
 class Verdict:
     result: Result
     confidence: Confidence

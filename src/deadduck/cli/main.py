@@ -24,8 +24,9 @@ from deadduck.cli.doctor import examine
 from deadduck.core import report
 from deadduck.core.compare import describe, related
 from deadduck.core.database import DatabaseError
-from deadduck.core.model import Case, EvidenceKind, JobState, Result
-from deadduck.core.overview import describe_event, describe_finding
+from deadduck.core.gate import Gate, RefusedError
+from deadduck.core.model import Case, EvidenceKind, JobState, Request, Result
+from deadduck.core.overview import describe_event, describe_finding, describe_request
 from deadduck.core.plugin import ManifestError
 from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
 from deadduck.core.store import StoreError
@@ -121,6 +122,9 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="new file ending in .html or .json (default: deadduck-case-NUMBER.html)",
     )
+    add("approvals", "List every request to run a file, and what became of it")
+    add("approve", "Read a request and answer it").add_argument("request", type=_count)
+    add("refuse", "Turn a request down").add_argument("request", type=_count)
     purge = add("purge", "Delete a case and its samples for good")
     purge.add_argument("case")
     purge.add_argument("--yes", action="store_true", help="do not ask")
@@ -166,6 +170,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         DatabaseError,
         ManifestError,
         OSError,
+        RefusedError,
         StoreError,
         UsageError,
         WorkerError,
@@ -478,6 +483,56 @@ def _purge(workspace: Workspace, asked: Any) -> int:
     return 0
 
 
+def _approvals(workspace: Workspace, asked: Any) -> int:
+    gate = Gate(workspace.db)
+    listed = [
+        {**describe_request(request), "state": gate.state(request).value}
+        for request in workspace.db.requests()
+    ]
+    if asked.json:
+        _print_json(listed)
+    else:
+        _print(show.approvals(listed))
+    return 0
+
+
+def _approve(workspace: Workspace, asked: Any) -> int:
+    gate = Gate(workspace.db)
+    request = gate.request(asked.request)
+    if not _confirmed(workspace, gate, request):
+        print("It stays as it is.")
+        return 1
+    gate.decide(request.id, approve=True, who=_who())
+    print(f"Request {request.id} is approved for one hour, and for one run.")
+    return 0
+
+
+def _confirmed(workspace: Workspace, gate: Gate, request: Request) -> bool:
+    """Show the analyst what will happen, and ask. Only a person at a terminal can answer."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise UsageError("only a person can approve this. Run it in a terminal, without a pipe")
+    names = [
+        a.name for a in workspace.db.appearances(request.case_id) if a.artefact == request.artefact
+    ]
+    state = gate.state(request).value
+    _print(show.request({**describe_request(request), "state": state}, names))
+    word = "live" if request.plan.get("network") == "live" else "yes"
+    return input(f"Type {word} to approve: ").strip() == word
+
+
+def _refuse(workspace: Workspace, asked: Any) -> int:
+    Gate(workspace.db).decide(asked.request, approve=False, who=_who())
+    print(f"Request {asked.request} is refused.")
+    return 0
+
+
+def _who() -> str:
+    try:
+        return f"{getpass.getuser()} (command line)"
+    except (KeyError, OSError):
+        return "somebody at the command line"
+
+
 def _gui(workspace: Workspace, asked: Any) -> int:
     home = workspace.home
     with Server(lambda: Workspace(home), asked.port) as server:
@@ -549,6 +604,9 @@ COMMANDS = {
     "search": _search,
     "export": _export,
     "report": _report,
+    "approvals": _approvals,
+    "approve": _approve,
+    "refuse": _refuse,
     "purge": _purge,
     "gui": _gui,
     "plugins": _plugins,

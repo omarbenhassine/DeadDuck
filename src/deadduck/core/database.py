@@ -29,9 +29,11 @@ from deadduck.core.model import (
     Notes,
     Origin,
     Outcome,
+    Request,
     Result,
     Run,
     Severity,
+    Step,
     Verdict,
     now,
 )
@@ -313,6 +315,71 @@ class Database:
             {"like": pattern, "text": text, "limit": limit},
         )
         return [(row[0], row[1], row[2], row[3]) for row in rows]
+
+    # Requests for risky actions
+
+    def add_request(
+        self,
+        case_id: int,
+        artefact: str,
+        action: str,
+        plan: dict[str, str],
+        who: str,
+        at: datetime,
+    ) -> Request:
+        with self._change():
+            number = self._insert(
+                "INSERT INTO requests (case_id, artefact, action, plan) VALUES (?, ?, ?, ?)",
+                case_id,
+                artefact,
+                action,
+                json.dumps(plan),
+            )
+            self._insert_step(number, Step("asked", who, at))
+        return Request(number, case_id, artefact, action, plan, (Step("asked", who, at),))
+
+    def add_step(self, request_id: int, step: Step) -> bool:
+        """Record a step. Returns False if it, or its opposite, happened already."""
+        opposite = {"approved": "refused", "refused": "approved"}.get(step.name, "")
+        with self._change():
+            taken = self._db.execute(
+                "SELECT 1 FROM steps WHERE request_id = ? AND step IN (?, ?)",
+                (request_id, step.name, opposite),
+            ).fetchone()
+            if not taken:
+                self._insert_step(request_id, step)
+        return not taken
+
+    def _insert_step(self, request_id: int, step: Step) -> None:
+        self._db.execute(
+            "INSERT INTO steps (request_id, step, who, at) VALUES (?, ?, ?, ?)",
+            (request_id, step.name, step.who, step.at.isoformat()),
+        )
+
+    def request(self, number: int) -> Request | None:
+        row = self._db.execute("SELECT * FROM requests WHERE id = ?", (number,)).fetchone()
+        return self._request(row) if row else None
+
+    def requests(self) -> list[Request]:
+        """Every request there ever was, the newest first."""
+        rows = self._db.execute("SELECT * FROM requests ORDER BY id DESC").fetchall()
+        return [self._request(row) for row in rows]
+
+    def _request(self, row: sqlite3.Row) -> Request:
+        steps = self._db.execute(
+            "SELECT * FROM steps WHERE request_id = ? ORDER BY at, rowid", (row["id"],)
+        )
+        return Request(
+            id=row["id"],
+            case_id=row["case_id"],
+            artefact=row["artefact"],
+            action=row["action"],
+            plan=json.loads(row["plan"]),
+            steps=tuple(
+                Step(step["step"], step["who"], datetime.fromisoformat(step["at"]))
+                for step in steps
+            ),
+        )
 
     # Runs, findings and indicators
 

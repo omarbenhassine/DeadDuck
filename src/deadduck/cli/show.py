@@ -230,3 +230,39 @@ def file(entry: dict[str, Any], view: dict[str, Any]) -> Iterator[str]:
             yield from (f"  {printable(line, 200)}" for line in lines[:60])
             if len(lines) > 60:
                 yield f"  and {len(lines) - 60} more lines, see --json"
+
+
+def request(item: dict[str, Any], names: list[str]) -> Iterator[str]:
+    """Everything to know before saying yes."""
+    yield f"REQUEST {item['id']}   {item['action']}   {item['state']}"
+    yield ""
+    yield f"case        {case_name(item['case'])}"
+    yield f"file        {item['file']}"
+    if names:
+        yield f"name        {printable(names[0], 80)}"
+    for name, value in item["plan"].items():
+        yield f"{printable(name, 20):11} {printable(value, 300)}"
+    if item["plan"].get("network") == "live":
+        yield ""
+        yield "The sample will reach the internet. Its owner can notice that somebody runs it,"
+        yield "and it can attack others from your line."
+    yield ""
+    yield from _steps(item)
+
+
+def _steps(item: dict[str, Any]) -> Iterator[str]:
+    for step in item["steps"]:
+        at = step["at"][:16].replace("T", " ")
+        yield f"{at} UTC  {step['step']:9} {printable(step['who'], 80)}"
+
+
+def approvals(items: list[dict[str, Any]]) -> Iterator[str]:
+    if not items:
+        yield "Nobody has asked to run a file."
+    for number, item in enumerate(items):
+        if number:
+            yield ""
+        plan = ", ".join(f"{name} {value}" for name, value in item["plan"].items())
+        yield f"{item['id']:>4}  {item['state']:9} {item['action']} {item['file'][:12]}"
+        yield f"      case {case_name(item['case'])}, {printable(plan, 300)}"
+        yield from (f"      {line}" for line in _steps(item))
