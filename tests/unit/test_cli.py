@@ -4,12 +4,14 @@ import io
 import json
 import os
 import sys
+import webbrowser
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
 from deadduck import __version__
+from deadduck.api.server import Server
 from deadduck.cli import main as cli
 from deadduck.cli import show
 from deadduck.core.analyse import Analyser
@@ -325,3 +327,21 @@ def test_links_in_words() -> None:
     assert said("capability", "9 of 9").endswith("(9 of 9 abilities)")
     assert said("import-hash", "ab\x1b") == "a.exe: same import hash ab\\u{1b}, like bbbbbbbbbbbb"
     assert said("domain", "bad.example") == "domain bad[.]example"
+
+
+def test_gui_prints_its_address_and_stops(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    opened: list[str] = []
+
+    def stop(server: Any) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Server, "serve_forever", stop)
+    monkeypatch.setattr(webbrowser, "open", opened.append)
+    code, printed = desk.run("gui")
+    assert code == 0
+    assert "DeadDuck is open at http://127.0.0.1:" in printed
+    assert "#token=" in printed
+    assert "#code=" in opened[0]
+    code, printed = desk.run("gui", "--no-browser", "--json")
+    assert '{"address": "http://127.0.0.1:' in printed
+    assert len(opened) == 1

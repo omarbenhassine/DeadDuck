@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from html import escape
 from typing import Any
 
+from deadduck.core.model import Notes
 from deadduck.core.text import defanged, printable
 
 type Reader = Callable[[str, int, int], bytes]
@@ -73,6 +74,23 @@ def text(value: object, longest: int = 300) -> str:
     return escape(printable(str(value), longest))
 
 
+def chosen(view: dict[str, Any], notes: Notes) -> dict[str, Any]:
+    """The overview as the analyst wants to report it. It says how much was left out."""
+    out = set(notes.left_out)
+    findings = [item for item in view["findings"] if item["id"] not in out]
+    reasons = {
+        side: [number for number in view["verdict"][side] if number not in out]
+        for side in ("reasons_for", "reasons_against")
+    }
+    return {
+        **view,
+        "notes": notes.text,
+        "left_out": len(view["findings"]) - len(findings),
+        "verdict": {**view["verdict"], **reasons},
+        "findings": findings,
+    }
+
+
 def html(view: dict[str, Any], read: Reader) -> str:
     """The page for a case, given its overview."""
     return "\n".join(_page(view, read)) + "\n"
@@ -103,7 +121,12 @@ def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
         f'<div class="verdict {verdict["result"]}"><strong>{result}</strong>'
         f"{meaning} Confidence: {text(verdict['confidence'])}.</div>"
     )
+    if view.get("notes"):
+        yield "<h2>Notes of the analyst</h2>"
+        yield from (f"<p>{text(line, 5000)}</p>" for line in view["notes"].splitlines() if line)
     yield from _reasons(view, read)
+    if view.get("left_out"):
+        yield f"<p>The analyst left {view['left_out']} findings out of this report.</p>"
     yield "<h2>What was not checked</h2>"
     if verdict["not_checked"]:
         yield from _list("ul", (text(line, 400) for line in verdict["not_checked"]))
@@ -156,7 +179,7 @@ def _reasons(view: dict[str, Any], read: Reader) -> Iterator[str]:
     names = _names(view)
     verdict = view["verdict"]
     yield "<h2>Why</h2>"
-    if not verdict["reasons_for"]:
+    if not verdict["reasons_for"] and not view.get("left_out"):
         yield "<p>No finding was strong enough to count as a reason.</p>"
     for number in verdict["reasons_for"]:
         finding = known[number]

@@ -211,6 +211,14 @@ class Job:
 
 
 @dataclass(frozen=True)
+class Notes:
+    """What the analyst wants in the report of a case."""
+
+    text: str = ""
+    left_out: tuple[int, ...] = ()  # numbers of findings
+
+
+@dataclass(frozen=True)
 class Verdict:
     result: Result
     confidence: Confidence

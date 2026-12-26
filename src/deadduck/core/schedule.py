@@ -19,6 +19,7 @@ from deadduck.core.plugin import Manifest
 
 UNKNOWN = "unknown"
 MAX_ATTEMPTS = 2  # for a failure that might be bad luck, such as a busy computer
+LOOK = 0.3  # seconds between looks at whether the analyst wants to stop
 MAX_STARTS = 4  # for a job that keeps taking DeadDuck itself down
 
 
@@ -40,6 +41,10 @@ class Progress:
 
 class CaseBusyError(Exception):
     pass
+
+
+class StoppedError(Exception):
+    """The analyst stopped the work. What was finished is kept."""
 
 
 class _Census:
@@ -92,6 +97,7 @@ class Scheduler:
         workers: int = 2,
         options: Mapping[str, Mapping[str, Any]] | None = None,
         report: Callable[[Progress], None] | None = None,
+        stopped: Callable[[], bool] | None = None,
     ) -> None:
         self._db = db
         self._analyser = analyser
@@ -100,11 +106,13 @@ class Scheduler:
         self._workers = workers
         self._options = options or {}
         self._report = report
+        self._stopped = stopped or (lambda: False)
 
     def run(self, case: Case, *, slow: bool = False) -> bool:
         """Run the case's quick plugins, or with ``slow`` the others too.
 
         Returns False if the time limit left work undone. Call it again to carry on.
+        Raises StoppedError soon after ``stopped`` says so.
         """
         with only_one(self._db, case.id):
             # Nobody else works on this case, so a "running" job is one that never finished.
@@ -136,6 +144,7 @@ class Scheduler:
         try:
             while True:
                 while job := next_job():
+                    self._check_stopped()
                     if reason := census.over(job.artefact):
                         self._db.hold_job(job, reason)
                     elif (run_id := self._db.reuse_run(job)) is not None:
@@ -148,7 +157,8 @@ class Scheduler:
                         running[pool.submit(self._analyse, job, artefact)] = job
                 if not running:
                     return self._db.next_job(case.id, names) is None
-                for future in wait(running, return_when=FIRST_COMPLETED).done:
+                self._check_stopped()
+                for future in wait(running, LOOK, FIRST_COMPLETED).done:
                     analysis = future.result()
                     self._save(case, census, running.pop(future), analysis)
         finally:
@@ -158,6 +168,10 @@ class Scheduler:
             pool.shutdown(cancel_futures=True)
             for job in running.values():
                 self._db.requeue_job(job, attempts=job.attempts)
+
+    def _check_stopped(self) -> None:
+        if self._stopped():
+            raise StoppedError
 
     def _analyse(self, job: Job, artefact: Artefact) -> Analysis:
         return self._analyser.run(
