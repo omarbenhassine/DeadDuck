@@ -87,7 +87,8 @@ function Pane(props: { view: CaseView; tab: string; sha256: string; place: strin
   if (tab === "related") return <Related view={view} />;
   if (tab === "checks") return <Checks view={view} />;
   if (tab === "report") return <Report view={view} />;
-  if (tab === "file") return <FilePanel key={sha256} view={view} sha256={sha256} />;
+  if (tab === "file")
+    return <FilePanel key={sha256} view={view} sha256={sha256} place={props.place} />;
   return <Reasons view={view} />;
 }
 
