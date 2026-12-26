@@ -35,8 +35,9 @@ MAX_NOTES = 50_000
 class Problem(Exception):
     """An answer that says why something cannot be done."""
 
-    def __init__(self, status: int, message: str) -> None:
+    def __init__(self, status: int, message: str, **more: Any) -> None:
         super().__init__(message)
+        self.more = more
         self.status = status
         self.message = message
 

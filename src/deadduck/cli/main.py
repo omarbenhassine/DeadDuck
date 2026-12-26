@@ -2,6 +2,7 @@
 
 import argparse
 import getpass
+import ipaddress
 import json
 import os
 import re
@@ -22,6 +23,7 @@ from deadduck.ai import models
 from deadduck.ai.explain import explain
 from deadduck.ai.models import ModelError
 from deadduck.api.server import Server
+from deadduck.api.team import TeamServer, encryption
 from deadduck.cli import show
 from deadduck.cli.doctor import examine
 from deadduck.core import report
@@ -80,6 +82,7 @@ EXIT_HELP = """exit codes:
 
 
 MAX_FOUND = 200
+HOST_NAME = re.compile(r"[A-Za-z0-9.-]{1,253}(?::\d{1,5})?")
 
 
 class UsageError(Exception):
@@ -243,6 +246,21 @@ def _add_team(team: argparse.ArgumentParser) -> None:
     take = add("take", "Stop letting somebody see a case")
     take.add_argument("name")
     take.add_argument("case", nargs="+")
+    serve = add("serve", "Serve the cases to the team, over an encrypted connection")
+    serve.add_argument(
+        "--name", required=True, help="what people type after https://, such as deadduck.example"
+    )
+    serve.add_argument(
+        "--listen",
+        type=_place,
+        metavar="ADDRESS:PORT",
+        help="(default: 0.0.0.0:443, or 127.0.0.1:8080 behind a proxy)",
+    )
+    serve.add_argument("--certificate", type=Path, metavar="FILE", help="PEM, with its chain")
+    serve.add_argument("--key", type=Path, metavar="FILE", help="PEM, without a password")
+    serve.add_argument(
+        "--behind-proxy", action="store_true", help="a proxy on this computer does the encryption"
+    )
     add("journal", "Show who did what").add_argument(
         "--last", type=_count, default=100, metavar="LINES", help="(default: 100)"
     )
@@ -252,6 +270,14 @@ def _port(text: str) -> int:
     if not (text.isascii() and text.isdigit() and int(text) < 65536):
         raise argparse.ArgumentTypeError("must be a number up to 65535")
     return int(text)
+
+
+def _place(text: str) -> tuple[str, int]:
+    host, _, port = text.rpartition(":")
+    try:
+        return str(ipaddress.ip_address(host.strip("[]"))), _port(port)
+    except ValueError:
+        raise argparse.ArgumentTypeError("must look like 192.0.2.1:443 or [::]:443") from None
 
 
 def _word(text: str) -> str:
@@ -915,6 +941,8 @@ def _who() -> str:
 def _team(workspace: Workspace, asked: Any) -> int:
     team = Team(workspace.db)
     action: str = asked.team
+    if action == "serve":
+        return _serve(workspace, asked)
     if action == "journal":
         entries = [describe_entry(entry) for entry in workspace.db.journal(asked.last)]
         _print_json(entries) if asked.json else _print(show.journal(entries))
@@ -960,6 +988,43 @@ def _team(workspace: Workspace, asked: Any) -> int:
     return 0
 
 
+def _serve(workspace: Workspace, asked: Any) -> int:
+    if not HOST_NAME.fullmatch(asked.name):
+        raise UsageError("the name must look like deadduck.example or deadduck.example:8443")
+    if asked.behind_proxy == bool(asked.certificate and asked.key):
+        raise UsageError("give --certificate and --key, or else --behind-proxy. See docs/team.md")
+    host, port = asked.listen or (("127.0.0.1", 8080) if asked.behind_proxy else ("0.0.0.0", 443))  # noqa: S104
+    try:
+        context = None if asked.behind_proxy else encryption(asked.certificate, asked.key)
+        home = workspace.home
+        name = asked.name
+        if context and port != 443 and ":" not in name:
+            name = f"{name}:{port}"
+        server = TeamServer(lambda: Workspace(home), name, host, port, context)
+    except ValueError as error:
+        raise UsageError(str(error)) from None
+    lost = [case for case in workspace.db.cases() if not workspace.db.members(case.id)]
+    with server:
+        print(f"DeadDuck is open at {server.address()} for everybody with an account.")
+        if not workspace.db.users():
+            print("Nobody has one yet. To make one: deadduck team add NAME")
+        if lost:
+            print(f"Cases that belong to nobody: {len(lost)}.", end=" ")
+            print("To give one: deadduck team give NAME CASE")
+        print("Press Ctrl-C here to stop.", flush=True)
+        _run(server)
+    return 0
+
+
+def _run(server: Server) -> None:
+    # A plain "kill" stops it as cleanly as Ctrl-C does.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopping.", file=sys.stderr)
+
+
 def _gui(workspace: Workspace, asked: Any) -> int:
     home = workspace.home
     with Server(lambda: Workspace(home), asked.port) as server:
@@ -971,12 +1036,7 @@ def _gui(workspace: Workspace, asked: Any) -> int:
             print("Press Ctrl-C here to stop.", flush=True)
         if not asked.no_browser:
             threading.Thread(target=webbrowser.open, args=[server.first_address()]).start()
-        # A plain "kill" stops it as cleanly as Ctrl-C does.
-        signal.signal(signal.SIGTERM, signal.default_int_handler)
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            print("\nStopping.", file=sys.stderr)
+        _run(server)
     return 0
 
 

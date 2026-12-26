@@ -208,6 +208,14 @@ class Team:
             self._db.touch_pass(_hashed(token), self._clock())
         return found.user
 
+    def change_password(self, name: str, old: str, new: object, address: str) -> tuple[User, str]:
+        """Take a new password, and sign in again. Every other session ends."""
+        user, token = self.sign_in(name, old, address)  # Raises an error if the old one is wrong.
+        self.sign_out(token)
+        hashed = hash_password(check_password(user.name, new))
+        self._db.set_password(user.id, hashed)
+        return user, self._begin(user)
+
     def sign_out(self, token: str) -> None:
         self._db.drop_pass(_hashed(token))
 
