@@ -6,6 +6,8 @@ Some files show what they do only when they run. DeadDuck never runs them on you
 
 ## Set it up
 
+You need a sandbox first. [Setting up the lab](lab.md) says how to build one that cannot reach the rest of your network.
+
 Write the file `sandbox.toml` in your DeadDuck folder (`~/.local/share/deadduck` unless you chose another):
 
 ```toml

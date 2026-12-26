@@ -63,8 +63,11 @@ module = ["pyzipper", "magika", "numpy", "lief", "yara_x", "stix2", "olefile", "
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-addopts = "--strict-markers --strict-config -ra -m 'not isolation'"
-markers = ["isolation: needs Docker and the isolation layer; run with -m isolation"]
+addopts = "--strict-markers --strict-config -ra -m 'not isolation and not lab'"
+markers = [
+    "isolation: needs Docker and the isolation layer; run with -m isolation",
+    "lab: tries the lab's firewall rules; needs root, nft and ip; run with -m lab",
+]
 testpaths = ["tests"]
 pythonpath = ["tools", "src/deadduck/worker_image/lib"]
 filterwarnings = ["error"]
