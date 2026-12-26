@@ -1,4 +1,4 @@
-"""The web server for one analyst on one computer.
+"""The web server for one analyst on one computer. For a team, see deadduck.api.team.
 
 Other websites, other programs and other users must not get in. So it listens only on this
 computer, and every request for data must carry a secret token. A page from elsewhere cannot read
@@ -16,7 +16,7 @@ import sys
 import threading
 import time
 import urllib.parse
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from importlib.resources.abc import Traversable
@@ -26,6 +26,7 @@ from deadduck.api.service import MB, Problem, Request, Saved, Service
 from deadduck.api.work import Line, Opener
 from deadduck.core import report
 from deadduck.core.database import DatabaseError
+from deadduck.core.model import User
 from deadduck.core.schedule import CaseBusyError, CaseLimits
 from deadduck.core.store import StoreError, TooLargeError
 from deadduck.core.worker import WorkerError
@@ -94,7 +95,7 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 64
     allow_reuse_address = True
 
-    def __init__(self, opener: Opener, port: int = 0) -> None:
+    def __init__(self, opener: Opener, port: int = 0, host: str = HOST) -> None:
         self.token = secrets.token_urlsafe(32)
         self._code = secrets.token_urlsafe(32)
         self._code_ends = time.monotonic() + CODE_SECONDS
@@ -102,10 +103,31 @@ class Server(ThreadingHTTPServer):
         self.site = load_site()
         with opener():
             pass  # Creates or upgrades what is needed, before several requests need it at once.
-        self.line = Line(opener)  # first, because a port that is taken leads to server_close
-        super().__init__((HOST, port), Handler)
-        self.hosts = {f"{name}:{self.server_port}" for name in (HOST, "localhost")}
+        self.line = Line(opener)
         self.service = Service(opener, self.line)
+        super().__init__((host, port), Handler)
+        self.hosts = {f"{name}:{self.server_port}" for name in (HOST, "localhost")}
+        self.origins = {f"http://{host}" for host in self.hosts}
+
+    def session(self, method: str, path: str, request: Request, address: str) -> Any:
+        """Answer the requests that need no token, as they hand one out. None for all others."""
+        if (method, path) == ("POST", "/session"):
+            return {"token": self.exchange(request.json().get("code"))}
+        return None
+
+    def user(self, token: str) -> User | None:
+        """Whose token this is: nobody's in particular, as there is only one analyst."""
+        if not secrets.compare_digest(token.encode(errors="replace"), self.token.encode()):
+            raise Problem(401, "Open DeadDuck with the address that the terminal shows.")
+        return None
+
+    def client(self, handler: BaseHTTPRequestHandler) -> str:
+        """The address that a request comes from."""
+        return str(handler.client_address[0])
+
+    @property
+    def headers(self) -> dict[str, str]:
+        return HEADERS
 
     def address(self) -> str:
         """Where the interface is. The part after # stays in the browser and is never sent."""
@@ -167,7 +189,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             handle()
         except Problem as problem:
-            self._refuse(problem.status, problem.message)
+            self._refuse(problem.status, problem.message, problem.more)
         except (ConnectionError, TimeoutError):
             raise
         except Exception as error:
@@ -177,13 +199,13 @@ class Handler(BaseHTTPRequestHandler):
             self._refuse(500, f"DeadDuck failed: {type(error).__name__}")
         return None
 
-    def _refuse(self, status: int, message: str) -> None:
+    def _refuse(self, status: int, message: str, more: Mapping[str, Any] = {}) -> None:
         if self._sent:
             self.close_connection = True
             return
         # What is left of the request was not read, so this connection cannot be used again.
         self.close_connection = True
-        self._send(status, "application/json", json.dumps({"error": message}).encode())
+        self._send(status, "application/json", json.dumps({**more, "error": message}).encode())
 
     def _handle(self) -> None:
         self._check_origin()
@@ -201,11 +223,11 @@ class Handler(BaseHTTPRequestHandler):
         body = _Body(self.rfile, length)
         request = Request(query, cast(BinaryIO, body), length)
         path = parts.path.removeprefix("/api")
-        if (self.command, path) == ("POST", "/session"):
-            answer: Any = {"token": self.desk.exchange(request.json().get("code"))}
-        else:
-            self._check_token()
-            answer = self.desk.service.answer(self.command, path, request)
+        answer = self.desk.session(self.command, path, request, self.desk.client(self))
+        if answer is None:
+            kind, _, token = self.headers.get("Authorization", "").partition(" ")
+            user = self.desk.user(token if kind == "Bearer" else "")
+            answer = self.desk.service.answer(self.command, path, request, user)
         if body.left:
             self.close_connection = True
         if isinstance(answer, Saved):
@@ -221,16 +243,10 @@ class Handler(BaseHTTPRequestHandler):
         ):
             raise Problem(403, "this server answers only to its own address")
         origin = self.headers.get("Origin")
-        if origin is not None and origin.removeprefix("http://") not in self.desk.hosts:
+        if origin is not None and origin not in self.desk.origins:
             raise Problem(403, "requests from other websites are refused")
         if self.headers.get("Sec-Fetch-Site", "none") not in ("same-origin", "none"):
             raise Problem(403, "requests from other websites are refused")
-
-    def _check_token(self) -> None:
-        given = self.headers.get("Authorization", "")
-        wanted = f"Bearer {self.desk.token}"
-        if not secrets.compare_digest(given.encode(errors="replace"), wanted.encode()):
-            raise Problem(401, "Open DeadDuck with the address that the terminal shows.")
 
     def _length(self) -> int:
         lengths = self.headers.get_all("Content-Length", [])
@@ -248,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
     ) -> None:
         self._sent = True
         self.send_response(status)
-        for name, value in {**HEADERS, **(more or {})}.items():
+        for name, value in {**self.desk.headers, **(more or {})}.items():
             self.send_header(name, value)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(content)))

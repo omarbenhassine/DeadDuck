@@ -4,13 +4,31 @@ Several people can share one DeadDuck. Each has an account, and sees only the ca
 
 Accounts are made only in a terminal of the computer that holds the cases. Whoever uses that terminal can read every case there, so choose this computer and its users with care.
 
+## Start the server
+
+The server always encrypts. You need a name that your colleagues' computers can look up, and a certificate for it:
+
+```
+deadduck team serve --name deadduck.example --certificate cert.pem --key key.pem
+```
+
+It listens on port 443 of every network address. `--listen 192.0.2.5:8443` chooses another place.
+
+If a proxy such as nginx or Caddy already does the encryption, run DeadDuck on the same computer with `--behind-proxy`. It then listens only on `127.0.0.1:8080`. The proxy must pass on the `Host` header and add the visitor's address to `X-Forwarded-For`.
+
+**Keep the server inside your own network or VPN.** It has no second factor for signing in, and it holds malware.
+
+- After you renew the certificate, start the server again.
+- `deadduck gui` on this computer still opens every case, without an account. So do all other commands.
+- Running a file in the sandbox is still approved only in a terminal of this computer.
+
 ## Make an account
 
 ```
 deadduck team add alice
 ```
 
-This prints a code. Give it to Alice in a way that nobody else can read. It works once, for one day, and lets Alice choose a password of at least 15 characters.
+This prints a code. Give it to Alice in a way that nobody else can read. It works once, for one day, and lets Alice choose a password of at least 15 characters. A session ends after an hour without use, and after 12 hours in any case.
 
 With `--reader`, the account can only read cases and never open one.
 
@@ -20,7 +38,7 @@ With `--reader`, the account can only read cases and never open one.
 | Give somebody a new code, for example after a lost password | `deadduck team reset alice` |
 | Stop letting somebody in, now | `deadduck team off alice` |
 | Let somebody in again | `deadduck team on alice` |
-| See who did what | `deadduck team journal` |
+| See who did what, and who failed to sign in | `deadduck team journal` |
 
 An account is never deleted, so that a name in the journal always means the same person.
 
