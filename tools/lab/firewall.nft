@@ -1,0 +1,67 @@
+#!/usr/sbin/nft -f
+# Keeps the guests of a sandbox away from your network. Runs on the sandbox host, as root.
+# Change the lines that begin with "define", then see docs/lab.md.
+#
+# It works next to the rules that CAPE and libvirt make. A packet must pass all of them, so
+# nothing that CAPE allows can undo what is dropped here.
+
+# The network card of the guests on this host
+define guests = "virbr1"
+# This host as the guests see it: "ip" of [resultserver] in CAPE's cuckoo.conf
+define sandbox = 192.168.100.1
+define report_port = 2042
+# The fake internet services: "server" of [inetsim] in CAPE's routing.conf
+define simulator = 192.168.100.1
+define simulated = { 7, 9, 13, 17, 19, 21, 25, 37, 53, 69, 79, 80, 110, 113, 123, 143, 443, 465, 514, 587, 990, 993, 995, 6667 }
+# The card of a separate internet line or VPN, such as "tun0". "none" forbids the real internet
+define live = "none"
+# The computer that DeadDuck runs on. This host may answer it, but not connect to it
+define analyst = 192.168.1.10
+
+add table inet deadduck_lab
+delete table inet deadduck_lab
+
+table inet deadduck_lab {
+    # Every range that is not the public internet
+    set local {
+        type ipv4_addr
+        flags interval
+        elements = {
+            0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12,
+            192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3
+        }
+    }
+
+    # From a guest through this host, or the other way
+    chain through {
+        type filter hook forward priority filter - 10; policy accept;
+        iifname != $guests oifname $guests ct state new drop
+        iifname != $guests accept
+        meta nfproto ipv6 drop
+        ip daddr $simulator tcp dport $simulated accept
+        ip daddr $simulator udp dport $simulated accept
+        ip daddr @local drop
+        oifname != $live drop
+        # On the real internet: no mail, and not enough traffic to attack others
+        tcp dport { 25, 465, 587 } drop
+        ct state new limit rate over 20/second burst 100 packets drop
+        limit rate over 2 mbytes/second burst 8 mbytes drop
+    }
+
+    # From a guest to this host
+    chain here {
+        type filter hook input priority filter - 10; policy accept;
+        iifname != $guests accept
+        ct state established accept
+        ip daddr $sandbox tcp dport $report_port accept
+        ip daddr $simulator tcp dport $simulated accept
+        ip daddr $simulator udp dport $simulated accept
+        drop
+    }
+
+    # From this host
+    chain out {
+        type filter hook output priority filter - 10; policy accept;
+        ip daddr $analyst ct state new drop
+    }
+}
