@@ -123,7 +123,7 @@ function Record({ events, marked }: { events: SampleEvent[]; marked: number | un
                 >
                   <span>{printable(item.name, 80)}</span>{" "}
                   <span className="soft">{many(item.count, "event")}</span>
-                  <code>{printable(item.command, 300)}</code>
+                  <code>{printable(targetOf({ kind: "process", target: item.command }), 300)}</code>
                 </button>
               </li>
             ))}

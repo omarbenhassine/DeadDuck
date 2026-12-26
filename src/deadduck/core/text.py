@@ -1,6 +1,9 @@
 """Makes text that came from a sample safe to show."""
 
+import re
 import unicodedata
+
+URL = re.compile(r"(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,30}://[^/\s\"']*", re.I)
 
 
 def printable(text: str, longest: int = 200) -> str:
@@ -30,3 +33,9 @@ def defanged(kind: str, value: str) -> str:
     if kind in ("domain", "ip", "email"):
         return value.replace(".", "[.]").replace("@", "[@]")
     return value
+
+
+def event_target(kind: str, target: str) -> str:
+    """What an event was about. Addresses in it, or in a command, cannot be opened by accident."""
+    safe = URL.sub(lambda found: defanged("url", found[0]), target)
+    return defanged("domain", target) if kind == "network" and safe == target else safe

@@ -14,6 +14,8 @@ from deadduck.core.model import (
     Artefact,
     Case,
     Confidence,
+    Event,
+    EventKind,
     Evidence,
     EvidenceKind,
     Finding,
@@ -40,6 +42,7 @@ def add(
     content: str = "",
     size: int = 5000,
     indicators: tuple[tuple[str, str], ...] = (),
+    acts: tuple[tuple[str, str], ...] = (),
     **facts: dict[str, Any],
 ) -> Case:
     """A file in a case, with one run for each plugin in ``facts``."""
@@ -65,6 +68,10 @@ def add(
                 1.0,
                 findings=(finding,),
                 indicators=tuple(Indicator(kind, value, "") for kind, value in indicators),
+                events=tuple(
+                    Event(number, EventKind.SYSTEM, action, target)
+                    for number, (action, target) in enumerate(acts)
+                ),
                 facts=noted,
             )
         )
@@ -105,6 +112,22 @@ def test_paths_and_settings_are_no_link(db: Database) -> None:
     shared = (("path", "C:\\Windows\\System32\\cmd.exe"), ("registry", "Software\\Run"))
     add(db, "a.exe", indicators=shared)
     assert related(db, add(db, "b.exe", indicators=shared)) == []
+
+
+def test_names_that_samples_made_up_when_they_ran(db: Database) -> None:
+    ordinary = (
+        ("create-mutex", "Local\\SM0:304:120:WilError_03"),
+        ("create-mutex", "\\Sessions\\1\\BaseNamedObjects\\Local\\ZonesCacheCounterMutex"),
+        ("create-mutex", "Global\\a1"),
+        ("start-service", "SomeService"),
+    )
+    add(db, "a.json", acts=ordinary)
+    assert related(db, add(db, "b.json", acts=ordinary)) == []
+    own = (("create-mutex", "Global\\kX9-friday"), ("create-service", "WinUpdHelper"))
+    add(db, "c.json", acts=own)
+    [relation] = related(db, add(db, "d.json", acts=own))
+    assert links(relation) == [("mutex", "moderate"), ("service", "moderate")]
+    assert relation.strength is Strength.MODERATE
 
 
 def test_nearly_the_same_file(db: Database) -> None:

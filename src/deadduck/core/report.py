@@ -12,7 +12,7 @@ from html import escape
 from typing import Any
 
 from deadduck.core.model import Notes
-from deadduck.core.text import defanged, printable
+from deadduck.core.text import defanged, event_target, printable
 
 type Reader = Callable[[str, int, int], bytes]
 """Part of a sample, given its hash, a position and a length."""
@@ -29,6 +29,7 @@ RESULTS = {
 SEVERITIES = ("high", "medium", "low", "info")
 MAX_ROWS = 1000
 MAX_DEPTH = 12  # levels to indent
+MAX_EVENTS = 300  # of one record
 EXCERPT = 96  # bytes of evidence for each reason
 
 STYLE = """
@@ -43,6 +44,7 @@ body { margin: 0 auto; padding: 2.5rem 1.25rem 4rem; max-width: 62rem; backgroun
   color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
 h1 { font-size: 1.15rem; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
 h2 { font-size: 1.15rem; margin: 2.75rem 0 .75rem; }
+h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; overflow-wrap: anywhere; }
 p { margin: .35rem 0; max-width: 44rem; }
 .soft { color: var(--soft); }
 .verdict { margin: 1.25rem 0 0; padding: 1.1rem 1.25rem; background: var(--panel);
@@ -54,7 +56,7 @@ ol, ul { padding-left: 1.3rem; } li { margin: .45rem 0; overflow-wrap: anywhere;
 code, pre { font: .84rem/1.5 ui-monospace, monospace; }
 code { overflow-wrap: anywhere; }
 pre { margin: .5rem 0 1rem; padding: .7rem .9rem; overflow-x: auto; background: var(--panel); }
-.wide { overflow-x: auto; }
+.wide { overflow-x: auto; } .wide + .wide { margin-top: 1.5rem; }
 table { width: 100%; min-width: 46rem; border-collapse: collapse; font-size: .92rem; }
 th, td { padding: .45rem .9rem .45rem 0; text-align: left; vertical-align: top;
   border-bottom: 1px solid var(--line); }
@@ -132,6 +134,7 @@ def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
         yield from _list("ul", (text(line, 400) for line in verdict["not_checked"]))
     else:
         yield "<p>Every check that applies to these files ran to the end.</p>"
+    yield from _behaviour(view)
     yield from _files(view)
     yield from _findings(view)
     yield from _indicators(view)
@@ -215,7 +218,89 @@ def event_line(event: dict[str, Any]) -> str:
     """What a sample did, on one line."""
     when = "" if event["time"] is None else f" at {event['time'] / 1000:.1f} s"
     action = f"{event['kind']} {event['action']}"
-    return f"event {event['number']}{when}: {action} {printable(event['target'], 1000)}"
+    target = printable(event_target(event["kind"], event["target"]), 1000)
+    return f"event {event['number']}{when}: {action} {target}"
+
+
+def _behaviour(view: dict[str, Any]) -> Iterator[str]:
+    if not view["behaviour"] and not view["detonations"]:
+        return
+    names = _names(view)
+    yield "<h2>What it did when it ran</h2>"
+    for run in view["detonations"]:
+        plan, state = run["plan"], run["state"]
+        yield (
+            f"<p>{text(names[run['file']], 100)} ran in a sandbox for {text(plan['seconds'])} "
+            f"seconds, with the network {text(plan['network'])}: {text(state)}.</p>"
+        )
+        if run["other_networks"]:
+            networks = text(", ".join(run["other_networks"]))
+            yield f"<p><strong>The report names a network that nobody approved: {networks}"
+            yield "</strong></p>"
+    yield "<p>A program can notice a sandbox and do less there than on a real computer.</p>"
+    for record in view["behaviour"]:
+        yield from _record(record, names[record["file"]])
+
+
+def _record(record: dict[str, Any], name: str) -> Iterator[str]:
+    """The processes of one record, and what they did apart from writing files."""
+    yield f"<h3>{text(name, 100)}, read by {text(record['plugin'])}</h3>"
+    events = record["events"]
+    starts = {
+        event["process"]: event
+        for event in reversed(events)
+        if event["kind"] == "process" and event["action"] == "start"
+    }
+    depths: dict[int, int] = {}
+    children: dict[int | None, list[int]] = {}
+    for number in sorted(starts):
+        parent = starts[number]["parent"]
+        children.setdefault(parent if parent in starts else None, []).append(number)
+    # A list of what is left instead of recursion, because a hostile report can be deep. Processes
+    # that started each other in a circle hang on nothing, so they come last.
+    waiting = [(n, 0) for n in [*sorted(starts, reverse=True), *reversed(children.get(None, []))]]
+    while waiting:
+        number, depth = waiting.pop()
+        if number not in depths:
+            depths[number] = depth
+            waiting += [(child, depth + 1) for child in reversed(children.get(number, []))]
+    rows = [
+        (
+            "&emsp;" * min(depth, MAX_DEPTH) + text(_process(starts[number]), 100),
+            "\t" + _seconds(starts[number]),
+            f"<code>{text(event_target('process', starts[number]['target']), 500)}</code>",
+        )
+        for number, depth in depths.items()
+    ]
+    if rows:
+        heads = ("Process", "Started", "Command")
+        yield from _table(heads, rows[:MAX_EVENTS], len(rows[MAX_EVENTS:]))
+    # Files come last, because there are often hundreds of them.
+    listed = {event["number"] for event in starts.values()}
+    shown = [event for event in events if event["number"] not in listed]
+    shown.sort(key=lambda event: event["kind"] == "file")
+    kept = shown[:MAX_EVENTS]
+    kept.sort(key=lambda event: (event["time"] is None, event["time"] or 0, event["number"]))
+    acts = [
+        (
+            "\t" + _seconds(event),
+            text(_process(starts[event["process"]]), 60) if event["process"] in starts else "",
+            "\t" + text(f"{event['kind']} {event['action']}"),
+            f"<code>{text(event_target(event['kind'], event['target']), 500)}</code>",
+        )
+        for event in kept
+    ]
+    if acts:
+        titles = ("Time", "Process", "Action", "What")
+        yield from _table(titles, acts, len(shown[MAX_EVENTS:]))
+
+
+def _process(start: dict[str, Any]) -> str:
+    return str(start["detail"].get("name") or start["target"])
+
+
+def _seconds(event: dict[str, Any]) -> str:
+    return "" if event["time"] is None else f"{event['time'] / 1000:.1f} s"
 
 
 def hexadecimal(data: bytes, start: int) -> Iterator[str]:

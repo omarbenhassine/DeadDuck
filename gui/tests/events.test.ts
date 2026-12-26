@@ -51,5 +51,9 @@ test("network targets cannot be opened by accident", () => {
   const network = (target: string) => targetOf({ kind: "network", target });
   expect(network("GET http://a.example/b.exe")).toBe("GET hxxp://a[.]example/b.exe");
   expect(network("a.example:443")).toBe("a[.]example:443");
+  const command = "iwr 'https://a.example' http://b.example:80/x.y -o c.d";
+  expect(targetOf({ kind: "process", target: command })).toBe(
+    "iwr 'hxxps://a[.]example' hxxp://b[.]example:80/x.y -o c.d",
+  );
   expect(targetOf({ kind: "file", target: "C:\\a.exe" })).toBe("C:\\a.exe");
 });
