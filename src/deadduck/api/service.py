@@ -347,6 +347,9 @@ class Service:
 
     def case(self, workspace: Workspace, request: Request, case: str) -> Any:
         found = self._case(workspace, case)
+        # Asked first: if the work ends in between, the interface asks again. The other way round,
+        # it would keep a verdict from before the end.
+        progress = self._progress(workspace, found)
         view = workspace.overview(found)
         # What the plugins noted can be large, so it is asked for one file at a time.
         view["runs"] = [
@@ -358,7 +361,7 @@ class Service:
         for finding in view["findings"] if code else ():
             finding["code"] = _place(code.get(finding["file"]), finding["id"])
         held = Access.OWNER if request.rights is None else request.rights[found.id]
-        return {**view, "access": held, **self._progress(workspace, found)}
+        return {**view, "access": held, **progress}
 
     def state(self, workspace: Workspace, request: Request, case: str) -> Any:
         return self._progress(workspace, self._case(workspace, case))

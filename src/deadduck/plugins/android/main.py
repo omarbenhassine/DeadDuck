@@ -372,6 +372,8 @@ def main() -> None:
     result = Result()
     if SAMPLE.stat().st_size > MAX_READ:
         result.incomplete(f"apps above {MAX_READ // MB} MB are not read")
+    elif not SAMPLE.stat().st_size:
+        result.incomplete("the file is empty")
     else:
         data = SAMPLE.read_bytes()
         if data[:4] == b"dex\n" or request()["type"] == "android/dex":
