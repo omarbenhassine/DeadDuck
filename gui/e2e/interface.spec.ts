@@ -112,3 +112,38 @@ test("a deleted case is gone", async ({ page }) => {
   await expect(page.getByText("Drop suspicious files here")).toBeVisible();
   await expect(page.getByRole("link", { name })).toHaveCount(0);
 });
+
+test("a finding opens the file at its evidence", async ({ page }) => {
+  await open(page, `${"harmless line\n".repeat(5000)}<script>alert(1)</script> evil here`);
+  await page.getByRole("link", { name: /^Says evil/ }).click();
+  const content = page.getByRole("region", { name: "Contents of the file" });
+  await expect(content.locator("mark")).toHaveText("evil");
+  await expect(content.locator("mark")).toBeInViewport();
+  await expect(content).toContainText("<script>alert(1)</script>");
+  await page.getByRole("radio", { name: "Bytes" }).check();
+  await expect(content.locator("mark").first()).toHaveText("65 76 69 6c ");
+  await expect(content.locator("mark").first()).toBeInViewport();
+});
+
+test("a file can be searched and paged through", async ({ page }) => {
+  await open(page, `${"x".repeat(40_000)}Needle${"y".repeat(40_000)}`);
+  await page.locator(".tree a").first().click();
+  const content = page.getByRole("region", { name: "Contents of the file" });
+  const box = page.getByRole("textbox", { name: "Find in this file" });
+  await box.fill("needle");
+  await box.press("Enter");
+  await expect(content.locator("mark")).toHaveText("Needle");
+  await box.press("Enter");
+  await expect(page.getByText("Started again from the top.")).toBeVisible();
+  await box.fill("missing");
+  await box.press("Enter");
+  await expect(page.getByText("Not in this file.")).toBeVisible();
+  await box.fill("@0x9c40");
+  await box.press("Enter");
+  await expect(content.locator("mark")).toHaveText("N");
+  await page.getByRole("button", { name: "Later" }).click();
+  await expect(page.getByText(/to 0x13886 of 0x13886/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Later" })).toBeDisabled();
+  await page.goBack();
+  await expect(content.locator("mark")).toHaveText("N");
+});

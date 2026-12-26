@@ -525,6 +525,65 @@ dialog::backdrop {
   background: rgb(0 0 0 / 0.5);
 }
 
+/* What a file contains */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  margin-bottom: 0.6rem;
+}
+.finder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.finder input {
+  width: 15rem;
+}
+.content {
+  max-height: 32rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow: auto;
+  background: var(--panel);
+}
+.content pre {
+  margin: 0;
+}
+pre {
+  white-space: pre-wrap;
+}
+pre.hex {
+  width: max-content;
+  white-space: pre;
+}
+mark {
+  background: light-dark(#ffd98a, #6b4a00);
+  color: inherit;
+}
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1rem;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+details h3 {
+  margin: 1rem 0 0.4rem;
+}
+
 /* Report */
 .notes {
   display: grid;

@@ -14,6 +14,17 @@ export function evidenceLink(view: CaseView, finding: Finding): string {
   return `#/case/${view.case.id}/file/${finding.file}${end}`;
 }
 
+/** Evidence that is not a position in the file, such as a function of a program. */
+function otherPlaces(finding: Finding): string {
+  return finding.evidence
+    .filter((piece) => piece.kind !== "offset")
+    .slice(0, 3)
+    .map(
+      ({ kind, start }) => `, ${kind} ${kind === "function" ? `0x${start.toString(16)}` : start}`,
+    )
+    .join("");
+}
+
 function FindingLine({ view, finding }: { view: CaseView; finding: Finding }) {
   return (
     <>
@@ -21,6 +32,7 @@ function FindingLine({ view, finding }: { view: CaseView; finding: Finding }) {
       <span className="soft">
         F-{finding.id}, <span className={finding.severity}>{finding.severity}</span> severity,{" "}
         {finding.confidence} confidence, in {printable(nameOf(view.files, finding.file), 60)}
+        {otherPlaces(finding)}
         {finding.attack.length
           ? `, ${finding.attack.map((id) => printable(id, 20)).join(", ")}`
           : ""}
