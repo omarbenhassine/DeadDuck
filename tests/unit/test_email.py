@@ -48,6 +48,24 @@ def test_a_cut_message_says_so() -> None:
     assert eml.read(data[: len(data) // 2]).damage == ["the message is cut off or damaged"]
 
 
+def test_text_without_headers_does_not_come_out_again() -> None:
+    message = eml.read(b"\nHello\n\n> Subject: Test\n")
+    assert message.damage == ["the message has no headers"]
+    assert (message.text, message.html, message.attachments) == ("", [], [])
+
+
+def test_a_saved_web_page_gives_its_parts() -> None:
+    page = (
+        b"From: <Saved by Blink>\nSubject: Login\nMIME-Version: 1.0\n"
+        b'Content-Type: multipart/related; type="text/html"; boundary="B"\n\n'
+        b"--B\nContent-Type: text/html\nContent-Location: https://a.example/\n\n"
+        b"<form action=http://b.example><input type=password></form>\n--B--\n"
+    )
+    message = eml.read(page)
+    assert [b"password" in html for html in message.html] == [True]
+    assert message.damage == []
+
+
 def test_outlook_message_with_another_inside() -> None:
     inner = messages.msg_tree("Inner", "deep text", {"deep.js": b"code"})
     data = messages.msg("Plan für März", "hello", {"a.pdf": b"%PDF" * 2000, "inner": inner})

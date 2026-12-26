@@ -283,7 +283,11 @@ def batch(text: str) -> str:
             if found := re.match(
                 r"\s*@?set\s+\"([^=\"]+)=([^\"\r\n]*)\"", command, re.I
             ) or re.match(r"\s*@?set\s+(?!/)([^=\"\r\n]+)=([^\r\n]*)", command, re.I):
-                variables[found[1].strip().lower()] = found[2]
+                name = found[1].strip().lower()
+                variables[name] = found[2]
+                # A value made of its own unknown old one would grow each time it is put in.
+                if re.search(rf"[%!]{re.escape(name)}[%!:]", found[2], re.I):
+                    del variables[name]
         lines.append(made)
     return "".join(lines)
 

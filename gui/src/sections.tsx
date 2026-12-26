@@ -111,7 +111,7 @@ export function FindingList({ view, findings }: { view: CaseView; findings: Find
   );
 }
 
-function LeftOut({ count }: { count: number }) {
+export function LeftOut({ count }: { count: number }) {
   return count > 0 ? (
     <p className="soft">{many(count, "more is", "more are")} left out here. The report has all.</p>
   ) : null;

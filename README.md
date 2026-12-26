@@ -2,7 +2,7 @@
 
 DeadDuck is a private malware analysis workspace for blue teams. The goal is to take any suspicious file, follow every stage hidden inside it, and give a verdict in which each finding links to evidence you can check.
 
-**Status: early development.** DeadDuck can scan files in the browser and from the command line, but how much real malware it catches has not been measured. See the [phase 1 review](docs/reviews/phase-1.md). Do not rely on its verdicts.
+**Status: early development.** DeadDuck can scan files in the browser and from the command line, but how much real malware it catches has not been measured. See the [phase 2 review](docs/reviews/phase-2.md). Do not rely on its verdicts.
 
 It reads programs for Windows and Linux, .NET, Office and PDF documents, email, shortcuts, scripts, web pages, installers and archives. [What DeadDuck can read](docs/file-types.md) has the details.
 

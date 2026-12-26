@@ -45,6 +45,7 @@ MAX_PLACES = 10  # pieces of evidence to compare for each
 PLAIN_KINDS = (
     *("text/plain", "text/csv", "text/ini", "text/json", "text/yaml", "text/markdown"),
     *("image/*", "audio/*", "video/*"),
+    "data/pem",  # certificates and signatures as text
 )
 
 

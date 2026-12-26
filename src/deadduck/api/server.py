@@ -102,9 +102,9 @@ class Server(ThreadingHTTPServer):
         self.site = load_site()
         with opener():
             pass  # Creates or upgrades what is needed, before several requests need it at once.
+        self.line = Line(opener)  # first, because a port that is taken leads to server_close
         super().__init__((HOST, port), Handler)
         self.hosts = {f"{name}:{self.server_port}" for name in (HOST, "localhost")}
-        self.line = Line(opener)
         self.service = Service(opener, self.line)
 
     def address(self) -> str:
