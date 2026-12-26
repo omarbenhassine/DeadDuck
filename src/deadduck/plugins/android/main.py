@@ -240,14 +240,16 @@ class App:
         limits = request()["limits"]
         room = limits["output_mb"] * MB * 0.9
         self.result.facts["files"] = len(self.files)
-        for count, file in enumerate(self.wanted(), 2):  # the manifest is the first
+        left = limits["files"] - 1  # one is for the manifest
+        for file in self.wanted():
             content = self.package.read(file, MAX_CODE)
             room -= len(content)
-            if room < 0 or count > limits["files"]:
+            if room < 0 or not left:
                 self.result.incomplete("the app is too large, so some of its code was left out")
                 break
             if content:
                 self.result.new_file(file.name).write_bytes(content)
+                left -= 1
             elif file.size:
                 self.result.incomplete(f"{file.name[:100]} is damaged")
 
