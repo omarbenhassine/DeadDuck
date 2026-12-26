@@ -9,7 +9,7 @@ from typing import Any
 
 from deadduck import __version__
 from deadduck.core.database import Database
-from deadduck.core.model import Case, Event, Evidence, Finding, Run
+from deadduck.core.model import Case, Event, Evidence, Finding, Request, Run
 from deadduck.core.plugin import Manifest
 from deadduck.core.verdict import assess, latest_jobs
 
@@ -74,6 +74,20 @@ def describe_event(event: Event) -> dict[str, Any]:
         "process": event.process,
         "parent": event.parent,
         "detail": event.detail,
+    }
+
+
+def describe_request(request: Request) -> dict[str, Any]:
+    return {
+        "id": request.id,
+        "case": request.case_id,
+        "file": request.artefact,
+        "action": request.action,
+        "plan": request.plan,
+        "steps": [
+            {"step": step.name, "who": step.who, "at": step.at.isoformat()}
+            for step in request.steps
+        ],
     }
 
 
