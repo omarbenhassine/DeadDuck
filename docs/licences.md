@@ -8,6 +8,7 @@ The offline installer that you build also holds a Debian base system, Python, Ja
 |---|---|---|---|
 | 7-zip | LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause AND LicenseRef-unRAR | no, downloaded from its own site | <https://github.com/ip7z/7zip/blob/26.06/DOC/License.txt> |
 | annotated-types | MIT | yes | <https://github.com/annotated-types/annotated-types> |
+| anthropic | Apache-2.0 | no, downloaded from its own site | <https://github.com/anthropics/anthropic-sdk-python> |
 | capa-rules | Apache-2.0 | yes | <https://github.com/mandiant/capa-rules> |
 | cffi | MIT-0 | yes | <https://github.com/python-cffi/cffi> |
 | click | BSD-3-Clause | yes | <https://github.com/pallets/click> |
@@ -40,6 +41,7 @@ The offline installer that you build also holds a Debian base system, Python, Ja
 | packaging | Apache-2.0 | yes | <https://github.com/pypa/packaging> |
 | pefile | MIT | yes | <https://github.com/erocarrera/pefile> |
 | protobuf | BSD-3-Clause | yes | <https://github.com/protocolbuffers/protobuf> |
+| psycopg | LGPL-3.0-only | no, downloaded from its own site | <https://github.com/psycopg/psycopg> |
 | pyasn1 | BSD-2-Clause | yes | <https://github.com/pyasn1/pyasn1> |
 | pyasn1-modules | BSD-2-Clause | yes | <https://github.com/pyasn1/pyasn1-modules> |
 | pycparser | BSD-3-Clause | yes | <https://github.com/eliben/pycparser> |

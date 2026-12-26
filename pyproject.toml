@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 claude = ["anthropic>=2.25"]  # only to ask Claude, see docs/ai.md
+postgres = ["psycopg[binary]>=3.3"]  # only for a team, see docs/team.md
 
 [project.scripts]
 deadduck = "deadduck.cli.main:main"
@@ -62,12 +63,14 @@ mypy_path = "src:tools:src/deadduck/worker_image/lib"
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["pyzipper", "magika", "numpy", "lief", "yara_x", "anthropic", "stix2", "olefile", "msoffcrypto", "pefile"]
+module = ["pyzipper", "magika", "numpy", "lief", "yara_x", "anthropic", "stix2", "psycopg", "olefile", "msoffcrypto", "pefile"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers --strict-config -ra -m 'not isolation and not lab'"
 markers = [
+    "sqlite: about the SQLite file itself, so it does not run with --postgres",
+    "postgres: about PostgreSQL itself, so it runs only with --postgres",
     "isolation: needs Docker and the isolation layer; run with -m isolation",
     "lab: tries the lab's firewall rules; needs root, nft and ip; run with -m lab",
 ]

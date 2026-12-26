@@ -1,16 +1,17 @@
-"""The case database: one SQLite file, upgraded in place when DeadDuck needs a newer layout."""
+"""The case database: every statement about cases, files, results and people.
 
-import fcntl
+The statements must work in SQLite and in PostgreSQL. See deadduck.core.connection.
+"""
+
 import json
 import re
-import sqlite3
-from collections.abc import Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime
-from importlib.resources import files
 from pathlib import Path
 from typing import Self
 
+from deadduck.core.connection import Connection, DatabaseError, Row, connect_sqlite
 from deadduck.core.model import (
     Access,
     Answer,
@@ -49,35 +50,23 @@ from deadduck.core.model import (
 )
 from deadduck.core.traits import traits
 
-
-class DatabaseError(Exception):
-    pass
+__all__ = ["Database", "DatabaseError"]
 
 
-def load_migrations() -> list[str]:
-    """SQL scripts in order. Script N upgrades version N-1. Never edit a released one."""
-    folder = files("deadduck.core") / "migrations"
-    scripts = sorted((item for item in folder.iterdir() if item.name.endswith(".sql")), key=str)
-    return [script.read_text(encoding="utf-8") for script in scripts]
+def _marks(values: Collection[object]) -> str:
+    """Question marks for a list, which must not be empty in every database."""
+    return ", ".join("?" * len(values)) or "NULL"
 
 
 class Database:
-    def __init__(self, path: Path, migrations: list[str] | None = None) -> None:
+    def __init__(
+        self,
+        path: Path,
+        migrations: list[str] | None = None,
+        connect: Callable[[Path, list[str] | None], Connection] | None = None,
+    ) -> None:
         self.path = path
-        path.touch(mode=0o600, exist_ok=True)
-        self._db = sqlite3.connect(path, isolation_level=None)
-        self._db.row_factory = sqlite3.Row
-        try:
-            self._db.execute("PRAGMA foreign_keys = ON")
-            self._db.execute("PRAGMA secure_delete = ON")  # a purged case leaves no traces
-            # One at a time, because two that create or upgrade it at once get in each other's way.
-            with path.with_name(f"{path.name}.lock").open("w") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX)
-                self._db.execute("PRAGMA journal_mode = WAL")
-                self._upgrade(load_migrations() if migrations is None else migrations)
-        except BaseException:
-            self._db.close()
-            raise
+        self._db = (connect or connect_sqlite)(path, migrations)
 
     def close(self) -> None:
         self._db.close()
@@ -90,8 +79,8 @@ class Database:
 
     @contextmanager
     def _change(self) -> Iterator[None]:
-        """Save everything inside the block, or nothing."""
-        self._db.execute("BEGIN IMMEDIATE")
+        """Save everything inside the block, or nothing. Only one can do this at a time."""
+        self._db.begin()
         try:
             yield
         except BaseException:
@@ -99,52 +88,26 @@ class Database:
             raise
         self._db.execute("COMMIT")
 
-    # Layout versions
-
     @property
     def version(self) -> int:
-        return int(self._db.execute("PRAGMA user_version").fetchone()[0])
+        return self._db.version
 
-    def _upgrade(self, migrations: list[str]) -> None:
-        current, newest = self.version, len(migrations)
-        if current > newest:
-            raise DatabaseError(
-                f"{self.path} was made by a newer DeadDuck (layout {current}, this one knows "
-                f"{newest}). Update DeadDuck to open it."
-            )
-        if current == newest:
-            return
-        if current > 0:
-            self._back_up(current)
-        for number in range(current + 1, newest + 1):
-            script = f"BEGIN IMMEDIATE;\n{migrations[number - 1]}\nPRAGMA user_version = {number};"
-            try:
-                self._db.executescript(script + "\nCOMMIT;")
-            except sqlite3.Error as error:
-                if self._db.in_transaction:
-                    self._db.execute("ROLLBACK")
-                raise DatabaseError(f"Upgrade to layout {number} failed: {error}") from error
+    def only_one(self, case_id: int) -> AbstractContextManager[bool]:
+        """Hold a case for as long as the block runs. False if somebody else has it.
 
-    def _back_up(self, version: int) -> None:
-        target = self.path.with_name(f"{self.path.name}.v{version}.bak")
-        target.unlink(missing_ok=True)
-        target.touch(mode=0o600)
-        copy = sqlite3.connect(target)
-        try:
-            self._db.backup(copy)
-        finally:
-            copy.close()
+        The hold goes away with this process, however that ends.
+        """
+        return self._db.hold(case_id)
 
     # Cases and artefacts
 
     def create_case(self, title: str) -> Case:
         created = now()
         with self._change():
-            row = self._db.execute(
-                "INSERT INTO cases (title, created) VALUES (?, ?)", (title, created.isoformat())
+            number = self._insert(
+                "INSERT INTO cases (title, created) VALUES (?, ?)", title, created.isoformat()
             )
-        assert row.lastrowid is not None  # noqa: S101 - always set after an insert
-        return Case(row.lastrowid, title, created)
+        return Case(number, title, created)
 
     def case(self, case_id: int) -> Case | None:
         row = self._db.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
@@ -164,10 +127,10 @@ class Database:
         going = self.only_in(case_id)
         with self._change():
             # Runs, findings and children point at each other, so check only at the end.
-            self._db.execute("PRAGMA defer_foreign_keys = ON")
+            self._db.check_links_last()
             self._db.execute("DELETE FROM cases WHERE id = ?", (case_id,))
             self._db.executemany("DELETE FROM artefacts WHERE sha256 = ?", [(s,) for s in going])
-        self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        self._db.clean()
 
     def only_in(self, case_id: int) -> set[str]:
         """The files of a case that no other case has or can still reach."""
@@ -307,30 +270,50 @@ class Database:
 
         ``cases`` are the only ones to look in, or None for all.
         """
-        pattern = "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
-        parts = [
-            "SELECT 'title', title, '', id FROM cases WHERE title LIKE :like ESCAPE '\\'",
-            "SELECT 'name', name, artefact, case_id FROM appearances"
-            " WHERE name LIKE :like ESCAPE '\\'",
-            "SELECT 'sha256', artefact, artefact, case_id FROM appearances"
-            " WHERE length(:text) >= 6 AND substr(artefact, 1, length(:text)) = lower(:text)",
-            "SELECT kind, value, artefact, case_id FROM indicators JOIN runs ON runs.id = run_id"
-            " JOIN appearances USING (artefact) WHERE value LIKE :like ESCAPE '\\'",
-            "SELECT kind, value, artefact, case_id FROM traits JOIN appearances USING (artefact)"
-            " WHERE value LIKE :like ESCAPE '\\'",
-            "SELECT 'finding', claim, artefact, case_id FROM findings"
-            " JOIN runs ON runs.id = run_id JOIN appearances USING (artefact)"
-            " WHERE claim LIKE :like ESCAPE '\\'",
-            "SELECT 'attack', attack, artefact, case_id FROM findings"
-            " JOIN runs ON runs.id = run_id JOIN appearances USING (artefact)"
-            " WHERE :text GLOB 'T[0-9][0-9][0-9][0-9]*' AND attack LIKE :like ESCAPE '\\'",
+        like = "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
+        fits = f"{self._db.like} ? ESCAPE '\\'"  # in capitals or not
+        runs = "JOIN runs ON runs.id = run_id JOIN appearances USING (artefact)"
+        # What to show as kind, text and file, where it is, the condition, and what that compares.
+        places = [
+            ("'title'", "title", "''", "id", "cases", f"title {fits}", like),
+            ("'name'", "name", "artefact", "case_id", "appearances", f"name {fits}", like),
+            ("kind", "value", "artefact", "case_id", f"indicators {runs}", f"value {fits}", like),
+            (
+                *("kind", "value", "artefact", "case_id"),
+                "traits JOIN appearances USING (artefact)",
+                f"value {fits}",
+                like,
+            ),
+            (
+                "'finding'",
+                "claim",
+                "artefact",
+                "case_id",
+                f"findings {runs}",
+                f"claim {fits}",
+                like,
+            ),
         ]
-        chosen = None if cases is None else json.dumps(list(cases))
+        if len(text) >= 6:
+            begins = f"substr(artefact, 1, {len(text)}) = ?"
+            places.append(
+                ("'sha256'", "artefact", "artefact", "case_id", "appearances", begins, text.lower())
+            )
+        if re.match(r"T[0-9]{4}", text):
+            source = f"findings {runs}"
+            places.append(
+                ("'attack'", "attack", "artefact", "case_id", source, f"attack {fits}", like)
+            )
+        # Only the fixed texts above and question marks are put into the statement.
+        parts = " UNION ".join(
+            f"SELECT {kind} AS kind, {shown} AS value, {file} AS file, {case} AS number"  # noqa: S608
+            f" FROM {table} WHERE {condition}"
+            for kind, shown, file, case, table, condition, _ in places
+        )
+        among = "" if cases is None else f" WHERE number IN ({_marks(cases)})"
         rows = self._db.execute(
-            f"SELECT * FROM ({' UNION '.join(parts)})"  # noqa: S608 - fixed texts only
-            " WHERE :cases IS NULL OR id IN (SELECT value FROM json_each(:cases))"
-            " ORDER BY id DESC, 1, 2 LIMIT :limit",
-            {"like": pattern, "text": text, "limit": limit, "cases": chosen},
+            f"SELECT * FROM ({parts}) AS found{among} ORDER BY number DESC, 1, 2 LIMIT ?",  # noqa: S608
+            (*(place[-1] for place in places), *(cases or ()), limit),
         )
         return [(row[0], row[1], row[2], row[3]) for row in rows]
 
@@ -423,7 +406,8 @@ class Database:
         """Let AI programs read a case."""
         with self._change():
             self._db.execute(
-                "INSERT OR REPLACE INTO shares (case_id, who, at) VALUES (?, ?, ?)",
+                "INSERT INTO shares (case_id, who, at) VALUES (?, ?, ?) ON CONFLICT (case_id)"
+                " DO UPDATE SET who = excluded.who, at = excluded.at",
                 (case_id, who, now().isoformat()),
             )
 
@@ -496,7 +480,7 @@ class Database:
         return [self._user(row) for row in self._db.execute("SELECT * FROM users ORDER BY name")]
 
     @staticmethod
-    def _user(row: sqlite3.Row) -> User:
+    def _user(row: Row) -> User:
         return User(
             row["id"],
             row["name"],
@@ -597,9 +581,11 @@ class Database:
             for row in reversed(rows.fetchall())
         ]
 
-    def _request(self, row: sqlite3.Row) -> Request:
+    def _request(self, row: Row) -> Request:
         steps = self._db.execute(
-            "SELECT * FROM steps WHERE request_id = ? ORDER BY at, rowid", (row["id"],)
+            "SELECT * FROM steps WHERE request_id = ? ORDER BY at,"
+            " CASE step WHEN 'asked' THEN 0 WHEN 'used' THEN 2 ELSE 1 END",
+            (row["id"],),
         )
         return Request(
             id=row["id"],
@@ -624,7 +610,7 @@ class Database:
     def _insert_artefact(self, artefact: Artefact) -> None:
         self._db.execute(
             "INSERT INTO artefacts (sha256, size, type) VALUES (?, ?, ?)"
-            " ON CONFLICT (sha256) DO UPDATE SET type = coalesce(excluded.type, type)",
+            " ON CONFLICT (sha256) DO UPDATE SET type = coalesce(excluded.type, artefacts.type)",
             (artefact.sha256, artefact.size, artefact.type),
         )
 
@@ -747,37 +733,40 @@ class Database:
         """The files that came into a case in this way and in no other."""
         rows = self._db.execute(
             "SELECT artefact FROM appearances WHERE case_id = ? GROUP BY artefact"
-            " HAVING min(how IS ?) = 1",
+            " HAVING count(*) = sum(CASE WHEN how = ? THEN 1 ELSE 0 END)",
             (case_id, how),
         )
         return {row["artefact"] for row in rows}
 
     def next_job(self, case_id: int, plugins: Iterable[str]) -> Job | None:
-        names = json.dumps(list(plugins))
+        names = list(plugins)
         row = self._db.execute(
-            "SELECT * FROM jobs WHERE case_id = ? AND state = 'waiting'"
-            " AND plugin IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT 1",
-            (case_id, names),
+            f"SELECT * FROM jobs WHERE case_id = ? AND state = 'waiting'"  # noqa: S608
+            f" AND plugin IN ({_marks(names)}) ORDER BY id LIMIT 1",
+            (case_id, *names),
         ).fetchone()
         return _job(row) if row else None
 
     def count_jobs(self, case_id: int, *states: JobState) -> int:
         row = self._db.execute(
-            "SELECT count(*) FROM jobs WHERE case_id = ?"
-            " AND state IN (SELECT value FROM json_each(?))",
-            (case_id, json.dumps(states)),
+            f"SELECT count(*) FROM jobs WHERE case_id = ? AND state IN ({_marks(states)})",  # noqa: S608
+            (case_id, *states),
         ).fetchone()
         return int(row[0])
 
     def drop_outdated_jobs(self, case_id: int, current: Iterable[tuple[str, str, str]]) -> None:
         """Forget unfinished jobs, except those for these plugins, versions and settings."""
+        wanted = set(current)
         with self._change():
-            self._db.execute(
-                "DELETE FROM jobs WHERE case_id = ? AND state != 'done' AND NOT EXISTS ("
-                " SELECT 1 FROM json_each(?) WHERE plugin = value ->> 0"
-                " AND plugin_version = value ->> 1 AND settings = value ->> 2)",
-                (case_id, json.dumps(list(current))),
-            )
+            rows = self._db.execute(
+                "SELECT * FROM jobs WHERE case_id = ? AND state != 'done'", (case_id,)
+            ).fetchall()
+            going = [
+                (row["id"],)
+                for row in rows
+                if (row["plugin"], row["plugin_version"], row["settings"]) not in wanted
+            ]
+            self._db.executemany("DELETE FROM jobs WHERE id = ?", going)
 
     def requeue_job(self, job: Job, *, attempts: int) -> None:
         with self._change():
@@ -882,11 +871,10 @@ class Database:
     # Rows to records
 
     def _insert(self, sql: str, *values: object) -> int:
-        row_id = self._db.execute(sql, values).lastrowid
-        assert row_id is not None  # noqa: S101 - always set after an insert
-        return row_id
+        """Insert into a table that numbers its rows, and return the number."""
+        return int(self._db.execute(f"{sql} RETURNING id", values).fetchone()[0])
 
-    def _finding(self, row: sqlite3.Row) -> Finding:
+    def _finding(self, row: Row) -> Finding:
         evidence = self._db.execute(
             "SELECT * FROM evidence WHERE finding_id = ? ORDER BY id", (row["id"],)
         )
@@ -904,7 +892,7 @@ class Database:
             ),
         )
 
-    def _run(self, row: sqlite3.Row) -> Run:
+    def _run(self, row: Row) -> Run:
         findings = self._db.execute(
             "SELECT * FROM findings WHERE run_id = ? ORDER BY id", (row["id"],)
         ).fetchall()
@@ -930,7 +918,7 @@ class Database:
             events=tuple(_event(event) for event in events),
         )
 
-    def _verdict(self, row: sqlite3.Row) -> Verdict:
+    def _verdict(self, row: Row) -> Verdict:
         reasons = self._db.execute(
             "SELECT * FROM reasons WHERE verdict_id = ? ORDER BY id", (row["id"],)
         ).fetchall()
@@ -945,12 +933,12 @@ class Database:
         )
 
 
-def _appearance(row: sqlite3.Row) -> Appearance:
+def _appearance(row: Row) -> Appearance:
     how = How(row["how"]) if row["how"] else None
     return Appearance(row["artefact"], row["name"], row["parent"], how)
 
 
-def _event(row: sqlite3.Row) -> Event:
+def _event(row: Row) -> Event:
     return Event(
         number=row["number"],
         kind=EventKind(row["kind"]),
@@ -963,7 +951,7 @@ def _event(row: sqlite3.Row) -> Event:
     )
 
 
-def _job(row: sqlite3.Row) -> Job:
+def _job(row: Row) -> Job:
     return Job(
         id=row["id"],
         case_id=row["case_id"],
@@ -978,5 +966,5 @@ def _job(row: sqlite3.Row) -> Job:
     )
 
 
-def _case(row: sqlite3.Row) -> Case:
+def _case(row: Row) -> Case:
     return Case(row["id"], row["title"], datetime.fromisoformat(row["created"]))

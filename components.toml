@@ -444,3 +444,17 @@ kind = "tool"
 licence = "MIT"
 use = "integrate"
 source = "https://github.com/facebook/react"
+
+[[component]]
+name = "psycopg"
+kind = "python"
+licence = "LGPL-3.0-only"
+use = "separate-download"
+source = "https://github.com/psycopg/psycopg"
+
+[[component]]
+name = "anthropic"
+kind = "python"
+licence = "Apache-2.0"
+use = "separate-download"
+source = "https://github.com/anthropics/anthropic-sdk-python"

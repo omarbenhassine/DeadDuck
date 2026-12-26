@@ -13,6 +13,7 @@ from deadduck.core.database import Database
 from deadduck.core.model import Appearance, Artefact, Case, JobState, Run
 from deadduck.core.overview import overview
 from deadduck.core.plugin import Manifest, built_in
+from deadduck.core.postgres import address_in, connector, owner_of
 from deadduck.core.schedule import UNKNOWN, CaseLimits, Progress, Scheduler, only_one
 from deadduck.core.sigma_draft import SigmaDraft
 from deadduck.core.sigma_draft import draft as draft_rules
@@ -56,8 +57,11 @@ class Workspace:
     def __init__(self, home: Path, plugins: Sequence[Manifest] | None = None) -> None:
         home.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.home = home
-        self.store = Store(home / "samples", load_key(home / "key"))
-        self.db = Database(home / "cases.db")
+        key = load_key(home / "key")
+        self.store = Store(home / "samples", key)
+        address = address_in(home)
+        connect = connector(address, owner_of(key)) if address else None
+        self.db = Database(home / "cases.db", connect=connect)
         self.plugins = [m for m, _ in built_in()] if plugins is None else list(plugins)
         self.analyser = Analyser(Runner(), self.store)
 

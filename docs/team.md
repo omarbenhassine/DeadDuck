@@ -55,6 +55,25 @@ Nobody has a case at first, except those that they open themselves. Owners share
 
 `deadduck team take alice 1` takes it back. A case always keeps one owner who can sign in.
 
+## Use PostgreSQL
+
+DeadDuck keeps its cases in one SQLite file. That is enough for most teams, and needs no care. Use PostgreSQL if your organisation already runs it, and wants the cases in its backups and under its watch.
+
+1. Install the extra package: `pip install "deadduck[postgres]"`.
+2. Make an empty database, with a user that owns it and is not an administrator.
+3. Stop DeadDuck everywhere, and run `deadduck team postgres "postgresql://deadduck@db.example/deadduck"`.
+
+This copies everything, writes the address into `database.toml` in DeadDuck's folder, and keeps the old file as `cases-before-postgres.db`. Delete that file once everything works.
+
+- **Password:** do not put it in the command, because other programs can see it there. Put it in `~/.pgpass`, which PostgreSQL's own tools use too.
+- **Encryption:** if the database is on another computer, DeadDuck insists on an encrypted connection and checks the certificate. For a certificate from a public authority, add `?sslrootcert=system` to the address. For your own authority, add `?sslrootcert=/path/to/ca.pem`.
+- **Samples stay in DeadDuck's folder**, locked with the key in it. A backup needs the database, the folder `samples` and the file `key`.
+- **One database belongs to one folder.** DeadDuck refuses a database that another folder uses.
+- **Deleted cases** can leave traces in PostgreSQL's files and backups until they are overwritten. With SQLite, DeadDuck overwrites them at once.
+- Zero characters in names and texts of a sample are kept as `␀`, because PostgreSQL cannot store them.
+
+There is no command that moves the cases back.
+
 ## What others can still notice
 
 Cases that are not yours look as if they did not exist. Three things can still give a hint:

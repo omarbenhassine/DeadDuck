@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from deadduck.core.database import Database
+from deadduck.core.database import Database, DatabaseError
 from deadduck.core.gate import MAX_WAITING, Action, Gate, Permit, RefusedError, State
 from deadduck.core.model import Appearance, Artefact, Request
 
@@ -136,13 +136,12 @@ def test_the_record_outlives_the_case_and_cannot_change(tmp_path: Path, clock: C
         request = Gate(db, clock).ask(case.id, A, Action.DETONATE, PLAN, "somebody")
         db.delete_case(case.id)
         assert db.requests() == [request]
-    raw = sqlite3.connect(tmp_path / "cases.db")
-    for change in (
-        "DELETE FROM steps",
-        "DELETE FROM requests",
-        "UPDATE steps SET who = 'x'",
-        "UPDATE requests SET plan = '{}'",
-    ):
-        with pytest.raises(sqlite3.IntegrityError, match="cannot be changed"):
-            raw.execute(change)
-    raw.close()
+        for change in (
+            "DELETE FROM steps",
+            "DELETE FROM requests",
+            "UPDATE steps SET who = 'x'",
+            "UPDATE requests SET plan = '{}'",
+        ):
+            with pytest.raises((sqlite3.Error, DatabaseError), match="cannot be changed"):
+                db._db.execute(change)
+        assert db.requests() == [request]
