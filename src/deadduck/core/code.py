@@ -1,4 +1,4 @@
-"""Finds a program's functions in the code that the decompiler made of it."""
+"""Finds the functions of a program, or the classes of an app, in the code made of it."""
 
 from bisect import bisect_right
 from collections.abc import Iterable
@@ -8,13 +8,16 @@ from deadduck.core.database import Database
 from deadduck.core.model import EvidenceKind, How, Run
 from deadduck.core.verdict import latest_jobs
 
-DECOMPILER = "ghidra"
+# The plugins that turn programs back into code, and the name of the file that each one makes.
+DECOMPILERS = {"ghidra": "decompiled.c", "jadx": "decompiled.java"}
 
 
 @dataclass(frozen=True, order=True)
 class Function:
-    address: int
-    size: int  # in the program
+    """A function of a program. For an Android app, a whole class."""
+
+    address: int  # or the number of the class
+    size: int  # in the program, or how many lines the class has
     start: int  # in the file with the code
     length: int
     name: str
@@ -35,6 +38,11 @@ class Code:
         count = self.run.facts.get("found")
         return count if type(count) is int else len(self.functions)
 
+    @property
+    def part(self) -> str:
+        """What the code is divided into."""
+        return "class" if self.run.plugin == "jadx" else "function"
+
     def at(self, address: int, base: int | None) -> Function | None:
         """The function that holds an address. ``base`` is where another tool had the program."""
         own = self.run.facts.get("base")
@@ -48,16 +56,21 @@ class Code:
 def all_code(db: Database, case_id: int) -> dict[str, Code]:
     """The programs of a case that were taken apart, with the findings about their functions."""
     runs = [db.run(job.run_id) for job in latest_jobs(db, case_id) if job.run_id is not None]
-    apart = [run for run in runs if run.plugin == DECOMPILER]
+    apart = [run for run in runs if run.plugin in DECOMPILERS]
     if not apart:
         return {}
+    # An app's manifest is made readable as well, but it is no code.
     made = {
-        place.parent: place.artefact
+        (place.parent, place.name): place.artefact
         for place in db.appearances(case_id)
         if place.how is How.DECOMPILED
     }
     code = {
-        run.artefact: Code(run, made.get(run.artefact, ""), _functions(run.facts.get("functions")))
+        run.artefact: Code(
+            run,
+            made.get((run.artefact, DECOMPILERS[run.plugin]), ""),
+            _functions(run.facts.get("functions")),
+        )
         for run in apart
     }
     for run in runs:

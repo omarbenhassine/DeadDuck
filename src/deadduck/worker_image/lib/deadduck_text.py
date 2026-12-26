@@ -47,7 +47,8 @@ PATTERNS = [
 COMMON = re.compile(
     r"(?:^|\.)(?:w3\.org|openxmlformats\.org|purl\.org|schemas\.microsoft\.com|xmlsoap\.org"
     r"|digicert\.com|verisign\.com|symantec\.com|symcb\.com|symcd\.com|globalsign\.(?:com|net)"
-    r"|thawte\.com|sectigo\.com|usertrust\.com|comodoca\.com|entrust\.net|ns\.adobe\.com)$",
+    r"|thawte\.com|sectigo\.com|usertrust\.com|comodoca\.com|entrust\.net|ns\.adobe\.com"
+    r"|schemas\.android\.com|xmlpull\.org|xml\.org|java\.sun\.com)$",
     re.I,
 )
 

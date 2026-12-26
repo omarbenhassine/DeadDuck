@@ -33,6 +33,19 @@ def db(tmp_path: Path) -> Iterator[Database]:
         yield db
 
 
+def test_the_code_of_an_app_is_not_its_manifest(db: Database) -> None:
+    job = Job(1, PROGRAM, "jadx", "1.0.0", "")
+    db.add_jobs([job])
+    run = Run(PROGRAM, "jadx", "1.0.0", "", Outcome.OK, 1, facts={"functions": [[1, 9, 0, 5, "a"]]})
+    made = [
+        Child(Artefact(CODE, 99, None), "decompiled.java", How.DECOMPILED),
+        Child(Artefact("c" * 64, 99, None), "AndroidManifest.txt", How.DECOMPILED),
+    ]
+    db.finish_job(db.jobs(1)[0], run, None, made)
+    code = all_code(db, 1)[PROGRAM]
+    assert (code.file, code.part, code.functions) == (CODE, "class", [Function(1, 9, 0, 5, "a")])
+
+
 def finish(db: Database, plugin: str, *findings: Finding, **facts: object) -> None:
     job = Job(1, PROGRAM, plugin, "1.0.0", "")
     db.add_jobs([job])

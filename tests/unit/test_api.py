@@ -355,7 +355,7 @@ def test_a_program_is_taken_apart_when_asked(desk: Desk) -> None:
     desk.upload(("top.zip", b"zip(a,b)"))
     files = {file["found"][0]["name"]: file["sha256"] for file in desk.finished(1)["files"]}
     assert not [name for name, _ in desk.calls if name == "ghidra"]
-    assert desk.ask("GET", f"/cases/1/code/{files['a']}") == {"possible": True}
+    assert desk.ask("GET", f"/cases/1/code/{files['a']}") == {"possible": True, "tool": "ghidra"}
     assert desk.ask("GET", f"/cases/1/code/{files['top.zip']}") == {"possible": False}
     desk.hold = threading.Event()
     assert desk.ask("POST", f"/cases/1/decompile/{files['a']}")["work"]["phase"] != "idle"

@@ -27,6 +27,7 @@ The offline installer that you build also holds a Debian base system, Python, Ja
 | humanize | MIT | yes | <https://github.com/python-humanize/humanize> |
 | ilspycmd | MIT | yes | <https://github.com/icsharpcode/ILSpy> |
 | intervaltree | Apache-2.0 | yes | <https://github.com/chaimleib/intervaltree> |
+| jadx | Apache-2.0 | yes | <https://github.com/skylot/jadx> |
 | lief | Apache-2.0 | yes | <https://github.com/lief-project/LIEF> |
 | magika | Apache-2.0 | yes | <https://github.com/google/magika> |
 | markdown-it-py | MIT | yes | <https://github.com/executablebooks/markdown-it-py> |

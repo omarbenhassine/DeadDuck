@@ -40,8 +40,9 @@ from deadduck.core.suggest import SuggestError, suggest
 from deadduck.core.team import Team
 from deadduck.core.verdict import Assessment
 from deadduck.core.workspace import Workspace
-from tests.unit.test_schedule import ALL, FakeAnalyser
+from tests.unit.test_schedule import ALL, FakeAnalyser, plugin
 
+JADX = plugin("jadx", "android/apk", produces="artefact", slow=True, on_request=True)
 START, FILE, NETWORK = EventKind.PROCESS, EventKind.FILE, EventKind.NETWORK
 PEOPLE = {"alice": Role.ANALYST, "bob": Role.ANALYST, "rita": Role.READER}
 PASSWORD = "correct horse battery"  # noqa: S105 - only for the browser tests
@@ -58,6 +59,10 @@ class Pretender(FakeAnalyser):
         at = data.find(b"evil")
         if manifest.name == "inspect" and data.startswith(b"recorded"):
             return self.recorded(manifest, artefact)
+        if manifest.name == "identify" and data.startswith(b"app"):
+            return Analysis(self.finished(manifest, artefact), "android/apk")
+        if manifest.name == "jadx":
+            return self.classes(manifest, artefact)
         if manifest.name == "ghidra":
             return self.taken_apart(manifest, artefact)
         if manifest.name == "inspect" and data.startswith(b"program"):
@@ -98,6 +103,13 @@ class Pretender(FakeAnalyser):
         facts = {"functions": listed, "found": len(listed), "base": 0x400000}
         run = self.finished(manifest, artefact, facts=facts)
         return Analysis(run, children=(Child(code, "decompiled.c", How.DECOMPILED),))
+
+    def classes(self, manifest: Manifest, artefact: Artefact) -> Analysis:
+        parts = [f"// a.C{number}\nclass C{number} {{}}\n\n".encode() for number in range(9)]
+        listed = [[n + 1, 3, n * len(part), len(part), f"a.C{n}"] for n, part in enumerate(parts)]
+        code = self.store.add(io.BytesIO(b"".join(parts)), 10**6)
+        run = self.finished(manifest, artefact, facts={"functions": listed, "found": 9})
+        return Analysis(run, children=(Child(code, "decompiled.java", How.DECOMPILED),))
 
     def finished(self, manifest: Manifest, artefact: Artefact, **more: Any) -> Run:
         settings = self.settings(manifest, None)
@@ -149,7 +161,7 @@ def main() -> None:
     home = Path(sys.argv[1])
 
     def opener() -> Workspace:
-        workspace = Talkative(home, ALL)
+        workspace = Talkative(home, [*ALL, JADX])
         workspace.analyser = cast(Analyser, Pretender(workspace.store))
         return workspace
 

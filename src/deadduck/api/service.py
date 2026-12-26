@@ -400,16 +400,18 @@ class Service:
         if code:
             return {
                 "possible": True,
+                "tool": code.run.plugin,
+                "part": code.part,
                 "file": code.file or None,
                 "message": code.run.message,
                 "found": code.found,
                 "functions": [asdict(function) for function in code.functions],
             }
         try:
-            workspace.readable(found, file)
+            artefact = workspace.readable(found, file)
         except UnfitError:
             return {"possible": False}
-        return {"possible": True}
+        return {"possible": True, "tool": workspace.decompiler(artefact)}
 
     def stop(self, workspace: Workspace, request: Request, case: str) -> Any:
         found = self._case(workspace, case)

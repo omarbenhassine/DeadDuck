@@ -458,3 +458,10 @@ kind = "python"
 licence = "Apache-2.0"
 use = "separate-download"
 source = "https://github.com/anthropics/anthropic-sdk-python"
+
+[[component]]
+name = "jadx"
+kind = "tool"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/skylot/jadx"

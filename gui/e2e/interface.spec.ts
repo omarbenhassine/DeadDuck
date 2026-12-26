@@ -198,6 +198,19 @@ test("a program is taken apart when asked, and findings lead to its code", async
   await expect(page.locator("mark")).toContainText("// inject");
 });
 
+test("an Android app is taken apart into classes", async ({ page }) => {
+  const name = await open(page, `app ${Math.random()}`);
+  const tree = page.getByRole("navigation", { name: "Files of the case" });
+  await tree.getByRole("link", { name }).click();
+  await expect(page.getByText("jadx can turn this program back")).toBeVisible();
+  await page.getByRole("button", { name: "Take it apart" }).click();
+  await expect(page.getByText("9 classes. Those of common libraries come last")).toBeVisible();
+  await page.getByLabel("Find a class").fill("C7");
+  await expect(page.locator(".functions").getByRole("listitem")).toHaveText("a.C73 lines");
+  await page.locator(".functions").getByRole("link").click();
+  await expect(page.locator("mark")).toContainText("class C7");
+});
+
 test("other files have no code to show", async ({ page }) => {
   await open(page, "zip(harmless)");
   await page

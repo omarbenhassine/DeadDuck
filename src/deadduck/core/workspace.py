@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, Self
 
 from deadduck.core.analyse import Analyser
-from deadduck.core.code import DECOMPILER, Code, all_code
+from deadduck.core.code import DECOMPILERS, Code, all_code
 from deadduck.core.database import Database
 from deadduck.core.model import Appearance, Artefact, Case, JobState, Run
 from deadduck.core.overview import overview
@@ -131,14 +131,20 @@ class Workspace:
         return assessment
 
     def readable(self, case: Case, sha256: str) -> Artefact:
-        """The file, if the decompiler can read it. Raises UnfitError if it cannot."""
+        """The file, if a decompiler can read it. Raises UnfitError if none can."""
         artefact = self.db.artefact(sha256)
         if artefact is None or case.id not in self.db.cases_with(sha256):
             raise UnfitError("this file is not in the case")
         kind = artefact.type or UNKNOWN
-        if not any(p.name == DECOMPILER and p.accepts_type(kind) for p in self.plugins):
+        if self.decompiler(artefact) is None:
             raise UnfitError(f"only programs can be taken apart, and this is {kind}")
         return artefact
+
+    def decompiler(self, artefact: Artefact) -> str | None:
+        """The plugin that can turn this file back into code."""
+        kind = artefact.type or UNKNOWN
+        fitting = (p.name for p in self.plugins if p.name in DECOMPILERS and p.accepts_type(kind))
+        return next(fitting, None)
 
     def decompile(
         self,
@@ -153,7 +159,7 @@ class Workspace:
         scheduler = Scheduler(
             self.db, self.analyser, self.plugins, report=report, stopped=stopped, workers=WORKERS
         )
-        scheduler.run_one(case, artefact, DECOMPILER)
+        scheduler.run_one(case, artefact, self.decompiler(artefact) or "")
         return all_code(self.db, case.id).get(sha256)
 
     def draft_yara(

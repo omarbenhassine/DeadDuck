@@ -1,0 +1,17 @@
+# Runs only on request, so it says nothing about what a scan has missed.
+name = "jadx"
+version = "1.0.0"
+contract = 1
+accepts = ["android/apk", "android/dex"]
+level = "L4"
+licence = "MIT"
+produces = ["facts", "artefact"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.jadx.main"]
+slow = true
+on_request = true
+
+[limits]
+seconds = 900
+memory_mb = 4096
+output_mb = 256
