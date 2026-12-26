@@ -325,3 +325,21 @@ def test_links_in_words() -> None:
     assert said("capability", "9 of 9").endswith("(9 of 9 abilities)")
     assert said("import-hash", "ab\x1b") == "a.exe: same import hash ab\\u{1b}, like bbbbbbbbbbbb"
     assert said("domain", "bad.example") == "domain bad[.]example"
+
+
+def test_gui_prints_its_address_and_stops(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    opened: list[str] = []
+
+    def stop(server: Any) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.Server, "serve_forever", stop)
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    code, printed = desk.run("gui")
+    assert code == 0
+    assert "DeadDuck is open at http://127.0.0.1:" in printed
+    assert "#token=" in printed
+    assert "#code=" in opened[0]
+    code, printed = desk.run("gui", "--no-browser", "--json")
+    assert '{"address": "http://127.0.0.1:' in printed
+    assert len(opened) == 1

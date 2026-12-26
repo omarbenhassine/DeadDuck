@@ -174,3 +174,22 @@ def test_exposed_or_damaged_key_is_refused(tmp_path: Path) -> None:
     path.write_bytes(b"short")
     with pytest.raises(StoreError, match="damaged"):
         load_key(path)
+
+
+def test_part_of_a_large_file(store: Store) -> None:
+    data = bytes(range(251)) * (3 * CHUNK // 251 + 1)
+    sha256 = store.add(io.BytesIO(data), len(data)).sha256
+    for start, length in ((0, 5), (CHUNK - 3, 6), (2 * CHUNK, CHUNK + 5), (len(data) - 2, 50)):
+        assert store.read_part(sha256, start, length) == data[start : start + length]
+    assert store.read_part(sha256, len(data) + CHUNK, 5) == b""
+    assert store.read_part(sha256, -1, 5) == b""
+
+
+def test_find_across_chunks(store: Store) -> None:
+    data = b"." * (CHUNK - 2) + b"Needle" + b"." * CHUNK + b"needle"
+    sha256 = store.add(io.BytesIO(data), len(data)).sha256
+    assert store.find(sha256, [b"missing", b"NEEDLE"]) == (CHUNK - 2, 6)
+    assert store.find(sha256, [b"needle"], CHUNK - 1) == (2 * CHUNK + 4, 6)
+    assert store.find(sha256, [b"needle"], exact=True) == (2 * CHUNK + 4, 6)
+    assert store.find(sha256, [b"missing"]) is None
+    assert store.find(sha256, [b""]) is None

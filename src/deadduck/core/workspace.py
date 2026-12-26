@@ -15,7 +15,7 @@ from deadduck.core.plugin import Manifest, built_in
 from deadduck.core.schedule import CaseLimits, Progress, Scheduler, only_one
 from deadduck.core.store import Store, StoreError, load_key
 from deadduck.core.verdict import Assessment, assess
-from deadduck.core.worker import Runner
+from deadduck.core.worker import Runner, WorkerError
 
 MB = 1024 * 1024
 WORKERS = 2
@@ -91,6 +91,7 @@ class Workspace:
         limits: CaseLimits | None = None,
         options: Mapping[str, Mapping[str, Any]] | None = None,
         report: Callable[[Progress], None] | None = None,
+        stopped: Callable[[], bool] | None = None,
     ) -> Assessment:
         """Run what is left to do in a case, then judge it and save the verdict if it changed.
 
@@ -107,6 +108,7 @@ class Workspace:
                 workers=WORKERS,
                 options=with_passwords(options or {}, passwords),
                 report=report,
+                stopped=stopped,
             )
             if not scheduler.run(case, slow=slow):
                 break
@@ -116,6 +118,15 @@ class Workspace:
         if not earlier or replace(earlier[-1], created=new.created) != new:
             self.db.save_verdict(case.id, new)
         return assessment
+
+    def missing_tool(self) -> str:
+        """Why DeadDuck cannot analyse anything yet, or an empty text."""
+        for plugin in self.plugins:
+            try:
+                self.analyser.settings(plugin)
+            except WorkerError as error:
+                return f"the {plugin.name} plugin is not ready ({error}). Run: deadduck doctor"
+        return ""
 
     def _found_passwords(self, case: Case) -> list[str]:
         """Passwords that a message in the case mentions, if the case has a locked file."""

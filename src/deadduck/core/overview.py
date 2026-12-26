@@ -3,6 +3,7 @@
 Texts in it come from samples. Whoever shows them must make them safe first.
 """
 
+import json
 from collections.abc import Iterable
 from typing import Any
 
@@ -71,6 +72,11 @@ def describe_run(run: Run) -> dict[str, Any]:
 def _evidence(piece: Evidence) -> dict[str, Any]:
     place: dict[str, Any] = {"kind": piece.kind.value, "start": piece.start}
     return place if piece.length is None else {**place, "length": piece.length}
+
+
+def as_json(view: dict[str, Any]) -> str:
+    """ASCII only, so that text from a sample cannot disturb whoever reads it."""
+    return json.dumps(view, indent=2) + "\n"
 
 
 def _files(db: Database, case_id: int) -> list[dict[str, Any]]:

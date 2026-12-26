@@ -14,7 +14,7 @@ import os
 import secrets
 import stat
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import suppress
 from pathlib import Path
 from typing import BinaryIO
@@ -151,14 +151,56 @@ class Store:
             raise StoreError(f"{sha256} does not contain the file it is named after")
 
     def read_part(self, sha256: str, start: int, length: int) -> bytes:
-        """Some bytes of a sample, to show as evidence."""
-        kept, at = b"", 0
-        for chunk in self.read(sha256):
-            kept += chunk[max(start - at, 0) : max(start + length - at, 0)]
-            at += len(chunk)
-            if at >= start + length:
+        """Some bytes of a sample, to show as evidence. Only the chunks that hold them are read."""
+        if start < 0 or length <= 0:
+            return b""
+        kept, number = b"", start // CHUNK
+        for chunk in self.read_from(sha256, number):
+            at = number * CHUNK
+            kept += chunk[max(start - at, 0) : start + length - at]
+            number += 1
+            if number * CHUNK >= start + length:
                 break
         return kept
+
+    def read_from(self, sha256: str, first: int) -> Iterator[bytes]:
+        """The chunks from number ``first`` on, each checked by itself. See ``read``."""
+        path = self._path(sha256)
+        if not path.is_file():
+            raise StoreError(f"{sha256} is not in the store")
+        with path.open("rb") as file:
+            if file.read(len(MAGIC)) != MAGIC:
+                raise StoreError(f"{sha256} is damaged or was made by a newer DeadDuck")
+            cipher = self._cipher(file.read(SALT_SIZE))
+            sealed = path.stat().st_size - len(MAGIC) - SALT_SIZE
+            chunks = -(-sealed // (CHUNK + TAG_SIZE))
+            file.seek(first * (CHUNK + TAG_SIZE), os.SEEK_CUR)
+            for number in range(first, chunks):
+                piece = file.read(CHUNK + TAG_SIZE)
+                try:
+                    yield cipher.decrypt(_nonce(number, last=number == chunks - 1), piece, MAGIC)
+                except InvalidTag:
+                    raise StoreError(f"{sha256} is damaged, or the key is wrong") from None
+
+    def find(
+        self, sha256: str, wanted: Sequence[bytes], start: int = 0, *, exact: bool = False
+    ) -> tuple[int, int] | None:
+        """Where any of these comes next, and how long it is. ``exact`` minds capital letters."""
+        wanted = [text if exact else text.lower() for text in wanted if text]
+        if not wanted:
+            return None
+        overlap = max(map(len, wanted)) - 1
+        at = start // CHUNK * CHUNK
+        window = b""
+        for chunk in self.read_from(sha256, start // CHUNK):
+            window += chunk if exact else chunk.lower()
+            places = [(window.find(text, max(start - at, 0)), len(text)) for text in wanted]
+            if found := [place for place in places if place[0] >= 0]:
+                place, length = min(found)
+                return at + place, length
+            cut = max(len(window) - overlap, 0)
+            window, at = window[cut:], at + cut
+        return None
 
     def export(self, sha256: str, target: Path) -> None:
         """Write the sample to a new AES-encrypted ZIP with the password ``infected``."""

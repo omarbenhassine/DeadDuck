@@ -23,6 +23,7 @@ from deadduck.core.model import (
     Indicator,
     Job,
     JobState,
+    Notes,
     Origin,
     Outcome,
     Result,
@@ -134,6 +135,12 @@ class Database:
     def cases(self) -> list[Case]:
         return [_case(row) for row in self._db.execute("SELECT * FROM cases ORDER BY id")]
 
+    def count_files(self, case_id: int) -> int:
+        row = self._db.execute(
+            "SELECT count(DISTINCT artefact) FROM appearances WHERE case_id = ?", (case_id,)
+        )
+        return int(row.fetchone()[0])
+
     def delete_case(self, case_id: int) -> None:
         """Forget a case, and every file and result that no other case needs."""
         going = self.only_in(case_id)
@@ -208,6 +215,20 @@ class Database:
             "SELECT * FROM appearances WHERE case_id = ? AND id > ? ORDER BY id", (case_id, after)
         )
         return [(row["id"], _appearance(row)) for row in rows]
+
+    # What the analyst wants in the report
+
+    def notes(self, case_id: int) -> Notes:
+        row = self._db.execute("SELECT * FROM notes WHERE case_id = ?", (case_id,)).fetchone()
+        return Notes(row["text"], tuple(json.loads(row["left_out"]))) if row else Notes()
+
+    def save_notes(self, case_id: int, notes: Notes) -> None:
+        with self._change():
+            self._db.execute(
+                "INSERT INTO notes (case_id, text, left_out) VALUES (?, ?, ?) ON CONFLICT (case_id)"
+                " DO UPDATE SET text = excluded.text, left_out = excluded.left_out",
+                (case_id, notes.text, json.dumps(notes.left_out)),
+            )
 
     # What cases have in common
 

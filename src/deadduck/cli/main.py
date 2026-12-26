@@ -8,13 +8,16 @@ import re
 import sqlite3
 import stat
 import sys
+import threading
 import time
+import webbrowser
 from collections.abc import Iterable, Sequence
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, BinaryIO
 
 from deadduck import __version__
+from deadduck.api.server import Server
 from deadduck.cli import show
 from deadduck.cli.doctor import examine
 from deadduck.core import report
@@ -120,9 +123,18 @@ def build_parser() -> argparse.ArgumentParser:
     purge = add("purge", "Delete a case and its samples for good")
     purge.add_argument("case")
     purge.add_argument("--yes", action="store_true", help="do not ask")
+    gui = add("gui", "Open the web interface, which only this computer can reach")
+    gui.add_argument("--port", type=_port, default=0, help="(default: any that is free)")
+    gui.add_argument("--no-browser", action="store_true", help="only print the address")
     add("plugins", "List the analysis plugins")
     add("doctor", "Check that this computer can run DeadDuck")
     return parser
+
+
+def _port(text: str) -> int:
+    if not (text.isascii() and text.isdigit() and int(text) < 65536):
+        raise argparse.ArgumentTypeError("must be a number up to 65535")
+    return int(text)
 
 
 def _count(text: str) -> int:
@@ -251,13 +263,8 @@ def _open_file(path: str) -> BinaryIO:
 
 
 def _require_tools(workspace: Workspace) -> None:
-    for plugin in workspace.plugins:
-        try:
-            workspace.analyser.settings(plugin)
-        except WorkerError as error:
-            raise UsageError(
-                f"the {plugin.name} plugin is not ready ({error}). Run: deadduck doctor"
-            ) from None
+    if problem := workspace.missing_tool():
+        raise UsageError(problem)
 
 
 def _work(workspace: Workspace, case: Case, asked: Any, passwords: Sequence[str] = ()) -> int:
@@ -467,6 +474,24 @@ def _purge(workspace: Workspace, asked: Any) -> int:
     return 0
 
 
+def _gui(workspace: Workspace, asked: Any) -> int:
+    home = workspace.home
+    with Server(lambda: Workspace(home), asked.port) as server:
+        if asked.json:
+            print(json.dumps({"address": server.address()}), flush=True)
+        else:
+            print(f"DeadDuck is open at {server.address()}\n")
+            print("That address lets anyone on this computer in, so keep it to yourself.")
+            print("Press Ctrl-C here to stop.", flush=True)
+        if not asked.no_browser:
+            threading.Thread(target=webbrowser.open, args=[server.first_address()]).start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nStopping.", file=sys.stderr)
+    return 0
+
+
 def _plugins(workspace: Workspace, asked: Any) -> int:
     rows = [
         {
@@ -519,6 +544,7 @@ COMMANDS = {
     "export": _export,
     "report": _report,
     "purge": _purge,
+    "gui": _gui,
     "plugins": _plugins,
     "doctor": _doctor,
 }
