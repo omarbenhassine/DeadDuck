@@ -110,6 +110,13 @@ OLE = {
     "msi": "windows/msi",
     "outlook": "email/msg",
 }
+# A part that each kind of OLE file cannot do without.
+OLE_PARTS = {
+    "outlook": "__properties_version1.0",
+    "doc": "WordDocument",
+    "xls": "Workbook",
+    "ppt": "PowerPoint Document",
+}
 # A ZIP-based type counts only if the file it cannot do without is really there.
 ZIP = {
     "docx": ("document/docx", b"word/"),
@@ -127,6 +134,7 @@ ZIP = {
 SCRIPTS = [
     ("script/hta", rb"<hta:application\b"),
     ("script/wsf", rb"<(?:job|package|scriptlet)\b[^>]*>.*<script\b"),
+    ("web/html", rb"\A\s*(?:<!--.*?-->\s*)?<(?:!doctype\s+html|html|head|body)\b"),
     (
         "script/powershell",
         rb"\b(?:invoke-(?:expression|webrequest|command)|start-process|new-object\s|frombase64string"
@@ -149,6 +157,12 @@ SCRIPTS = [
     ),
     ("script/batch", rb"^\s*(?:powershell|cmd|certutil|mshta|rundll32|regsvr32|curl)(?:\.exe)?\s"),
 ]
+# A block of headers that names a sender and a subject.
+MESSAGE = re.compile(
+    rb"(?=(?:[\w-]+:[^\n]*\n(?:[ \t][^\n]*\n)*)*?from:)"
+    rb"(?=(?:[\w-]+:[^\n]*\n(?:[ \t][^\n]*\n)*)*?subject:)",
+    re.IGNORECASE,
+)
 UNSURE = {"text/plain", "unknown", "text/ini", "text/csv"}
 
 
@@ -182,6 +196,10 @@ def by_signature(head: bytes, whole: bytes, guess: str) -> str | None:
         kind, proof = ZIP.get(guess, ("archive/zip", b""))
         return kind if proof in whole else "archive/zip"
     if head.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+        # An Excel table inside a Word file brings its own part along, so the model decides then.
+        found = [name for name, part in OLE_PARTS.items() if part.encode("utf-16-le") in whole]
+        if found and guess not in found:
+            guess = found[0]
         return OLE.get(guess, "document/ole")
     if head.startswith(b"\xca\xfe\xba\xbe"):
         # Java and universal macOS programs share this signature. Java's version is above 43.
@@ -194,6 +212,8 @@ def by_signature(head: bytes, whole: bytes, guess: str) -> str | None:
 
 def by_words(head: bytes) -> str | None:
     text = as_text(head)
+    if MESSAGE.match(text):
+        return "email/eml"
     for kind, pattern in SCRIPTS:
         if re.search(pattern, text, re.IGNORECASE | re.MULTILINE | re.DOTALL):
             return kind

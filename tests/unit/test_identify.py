@@ -6,6 +6,7 @@ from deadduck_text import indicators, not_in, strings
 from deadduck.plugins.identify.filetype import decide
 
 PE_START = 0x80
+OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 
 def windows(characteristics: int = 0x102, subsystem: int = 3) -> bytes:
@@ -32,6 +33,11 @@ def windows(characteristics: int = 0x102, subsystem: int = 3) -> bytes:
         (b"PK\x03\x04", "png", "image", 1, "archive/zip"),
         (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "msi", "archive", 1, "windows/msi"),
         (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "txt", "text", 1, "document/ole"),
+        (OLE + "WordDocument".encode("utf-16-le"), "xls", "document", 1, "document/doc"),
+        (OLE + "WordDocumentWorkbook".encode("utf-16-le"), "xls", "document", 1, "document/xls"),
+        (b"Received: a\n b\nFrom: c\nSubject: d\n\nhi", "txt", "text", 1, "email/eml"),
+        (b"Dear all,\nFrom: c\nSubject: d\n\nhi", "txt", "text", 1, "text/plain"),
+        (b"<!DOCTYPE html><p>let x = 1", "txt", "text", 1, "web/html"),
         (b"\xca\xfe\xba\xbe\x00\x00\x00\x34", "x", "x", 1, "java/class"),
         (b"\xca\xfe\xba\xbe\x00\x00\x00\x02", "x", "x", 1, "macos/macho"),
         (bytes(0x8001) + b"CD001", "iso", "archive", 1, "archive/iso"),

@@ -9,7 +9,7 @@ from typing import Any, BinaryIO, Self
 
 from deadduck.core.analyse import Analyser
 from deadduck.core.database import Database
-from deadduck.core.model import Appearance, Artefact, Case
+from deadduck.core.model import Appearance, Artefact, Case, JobState
 from deadduck.core.overview import overview
 from deadduck.core.plugin import Manifest, built_in
 from deadduck.core.schedule import CaseLimits, Progress, Scheduler, only_one
@@ -19,6 +19,22 @@ from deadduck.core.worker import Runner
 
 MB = 1024 * 1024
 WORKERS = 2
+
+
+LOCKED = "password-protected"  # what the archive plugin says about an archive it cannot open
+MAX_PASSWORDS = 50
+
+
+def with_passwords(
+    options: Mapping[str, Mapping[str, Any]], found: Sequence[str]
+) -> dict[str, Mapping[str, Any]]:
+    """The options, with more passwords for the archive plugin."""
+    archive = options.get("archive", {})
+    given = archive.get("passwords", [])
+    if not found:
+        return dict(options)
+    more = [word for word in found if word not in given]
+    return {**options, "archive": {**archive, "passwords": [*given, *more]}}
 
 
 def default_home() -> Path:
@@ -75,23 +91,43 @@ class Workspace:
         options: Mapping[str, Mapping[str, Any]] | None = None,
         report: Callable[[Progress], None] | None = None,
     ) -> Assessment:
-        """Run what is left to do in a case, then judge it and save the verdict if it changed."""
-        scheduler = Scheduler(
-            self.db,
-            self.analyser,
-            self.plugins,
-            limits,
-            workers=WORKERS,
-            options=options,
-            report=report,
-        )
-        scheduler.run(case, slow=slow)
+        """Run what is left to do in a case, then judge it and save the verdict if it changed.
+
+        An archive that is locked is tried again with the passwords found elsewhere in the case.
+        """
+        tried = None
+        while (passwords := self._found_passwords(case)) != tried:
+            tried = passwords
+            scheduler = Scheduler(
+                self.db,
+                self.analyser,
+                self.plugins,
+                limits,
+                workers=WORKERS,
+                options=with_passwords(options or {}, passwords),
+                report=report,
+            )
+            if not scheduler.run(case, slow=slow):
+                break
         assessment = assess(self.db, case.id, self.plugins)
         earlier = self.db.verdicts(case.id)
         new = assessment.verdict
         if not earlier or replace(earlier[-1], created=new.created) != new:
             self.db.save_verdict(case.id, new)
         return assessment
+
+    def _found_passwords(self, case: Case) -> list[str]:
+        """Passwords that a message in the case mentions, if the case has a locked archive."""
+        jobs = self.db.jobs(case.id, JobState.DONE)
+        runs = [self.db.run(job.run_id) for job in jobs if job.run_id is not None]
+        if not any(run.plugin == "archive" and LOCKED in run.message for run in runs):
+            return []
+        found: set[str] = set()
+        for run in runs:
+            listed = run.facts.get("passwords")
+            if isinstance(listed, list):
+                found |= {word for word in listed if isinstance(word, str) and len(word) <= 100}
+        return sorted(found)[:MAX_PASSWORDS]
 
     def overview(self, case: Case) -> dict[str, Any]:
         return overview(self.db, case, self.plugins)
