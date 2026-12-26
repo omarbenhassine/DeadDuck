@@ -36,3 +36,11 @@ Nobody has a case at first, except those that they open themselves. `deadduck te
 | Share the case, and delete it | | | yes |
 
 `deadduck team take alice 1` takes it back. A case always keeps one owner who can sign in.
+
+## What others can still notice
+
+Cases that are not yours look as if they did not exist. Three things can still give a hint:
+
+- Case numbers count up, so you can tell how many cases there are.
+- If somebody checked the same file before, your results come at once, because DeadDuck uses its earlier work again.
+- When you delete a case, DeadDuck says how many samples it deleted. A sample that is also in somebody else's case stays.
