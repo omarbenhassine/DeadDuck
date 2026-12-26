@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from deadduck.core.plugin import ManifestError, load_manifest, parse_manifest
-from deadduck.core.worker import Limits
+from deadduck.core.plugin import ManifestError, built_in, load_manifest, parse_manifest
+from deadduck.core.worker import CEILING, Limits
 
 GOOD = """
 name = "lnk-inspect"
@@ -68,3 +68,8 @@ def test_settings_cap_the_limits() -> None:
     manifest.check_limits(Limits())
     with pytest.raises(ManifestError, match="asks for seconds = 30, but the settings allow 10"):
         manifest.check_limits(Limits(seconds=10))
+
+
+def test_every_built_in_plugin_stays_within_the_settings() -> None:
+    for plugin, _ in built_in():
+        plugin.check_limits(CEILING)

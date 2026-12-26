@@ -6,6 +6,7 @@ from deadduck_marshal import DamagedError, code_of
 from deadduck_plugin import SAMPLE, Result, offset, request
 from deadduck_text import Source
 
+from deadduck.plugins.script.apple import COMPILED, texts
 from deadduck.plugins.script.behaviour import FETCH_AND_RUN
 from deadduck.plugins.script.blobs import SHORTEST, find, peel, understand
 from deadduck.plugins.script.bytecode import listing
@@ -19,6 +20,7 @@ ENDINGS = {
     "script/batch": "bat",
     "script/shell": "sh",
     "script/python": "py",
+    "script/applescript": "applescript",
 }
 MAX_CHILDREN = 100
 MAX_PLACES = 10
@@ -177,6 +179,16 @@ def compiled(data: bytes, result: Result) -> None:
     script.child("names-and-texts.txt", source.save(source.text))
 
 
+def compiled_apple(data: bytes, result: Result) -> None:
+    """A compiled AppleScript. Its commands are numbers, but the texts are readable."""
+    found = texts(data)
+    # Where a text is in the list says nothing about where it is in the file.
+    script = Script(Source("", 0, 1), "script/applescript", len(data), result)
+    script.behaviours(found)
+    script.child("texts.txt", found.encode())
+    result.incomplete("of a compiled AppleScript only the texts are read")
+
+
 def main() -> None:
     result = Result()
     size = SAMPLE.stat().st_size
@@ -188,6 +200,8 @@ def main() -> None:
         kind = request()["type"] or "script/unknown"
         if kind == "script/python-bytecode":
             compiled(data, result)
+        elif data.startswith(COMPILED):
+            compiled_apple(data, result)
         else:
             Script(Source.read(data), kind, len(data), result).run()
     result.save()

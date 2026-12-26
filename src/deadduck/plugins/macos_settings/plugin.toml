@@ -1,0 +1,15 @@
+name = "macos-settings"
+version = "1.0.0"
+contract = 1
+accepts = ["macos/plist", "macos/installer-steps"]
+level = "L2"
+licence = "MIT"
+produces = ["facts", "finding", "indicator", "artefact"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.macos_settings.main"]
+
+[limits]
+seconds = 60
+memory_mb = 1024
+output_mb = 64
+files = 100

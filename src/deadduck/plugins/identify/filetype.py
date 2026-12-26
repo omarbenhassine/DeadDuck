@@ -8,6 +8,8 @@ is "unknown".
 import re
 import struct
 
+from deadduck_parts import is_firmware
+
 HEAD = 64 * 1024
 
 # Where each signature sits, the signature, and the type. More specific ones come first.
@@ -25,6 +27,9 @@ SIGNATURES = [
     (0, b"MSWIM\x00\x00\x00", "archive/wim"),
     (0, b"vhdxfile", "archive/vhdx"),
     (0, b"conectix", "archive/vhd"),
+    (0, b"KDMV", "archive/vmdk"),
+    (0, b"QFI\xfb", "archive/qcow2"),
+    (0, b"ANDROID!", "firmware/image"),
     (7, b"**ACE**", "archive/ace"),
     (0, b"\x60\xea", "archive/arj"),
     (257, b"ustar", "archive/tar"),
@@ -48,6 +53,12 @@ SIGNATURES = [
     (0, b"\xcf\xfa\xed\xfe", "macos/macho"),
     (0, b"\xce\xfa\xed\xfe", "macos/macho"),
     (0, b"xar!", "macos/pkg"),
+    (0, b"bplist00", "macos/plist"),
+    (0, b"FasdUAS", "script/applescript"),
+    (0, b"pbzx", "archive/pbzx"),
+    (0, b"070701", "archive/cpio"),
+    (0, b"070702", "archive/cpio"),
+    (0, b"070707", "archive/cpio"),
     (0, b"\xd4\xc3\xb2\xa1", "capture/pcap"),
     (0, b"\xa1\xb2\xc3\xd4", "capture/pcap"),
     (0, b"\x4d\x3c\xb2\xa1", "capture/pcap"),
@@ -98,7 +109,6 @@ MAGIKA = {
     "lha": "archive/lha",
     "iso": "archive/iso",
     "tar": "archive/tar",
-    "squashfs": "archive/squashfs",
     "xml": "text/xml",
     "json": "text/json",
     "jsonl": "text/json",
@@ -152,12 +162,21 @@ ZIP_PARTS = [
 # What the report of a CAPE sandbox always has. Its size and order differ between versions.
 CAPE = (b'"info"', b'"target"', b'"signatures"', b'"malscore"')
 
+# What can come before the first element of an XML file.
+XML_START = r"(?:<\?xml[^>]*>\s*)?(?:<!--.*?-->\s*)*"
+
 # Short scripts look like plain text to the model, so obvious ones are recognised by their words.
 SCRIPTS = [
+    ("macos/plist", rf"\A\s*{XML_START}(?:<!doctype\s+plist\b[^>]*>\s*)?<plist\b".encode()),
+    (
+        "macos/installer-steps",
+        rf"\A\s*{XML_START}<(?:installer-(?:gui-)?script|pkg-info)\b".encode(),
+    ),
     ("script/hta", rb"<hta:application\b"),
     ("script/wsf", rb"<(?:job|package|scriptlet)\b[^>]*>.*<script\b"),
     ("script/shell", rb"\A#![^\n]*\b(?:ba|da|z|k|a)?sh\b"),
     ("script/python", rb"\A#![^\n]*\bpython"),
+    ("script/applescript", rb"\A#![^\n]*\bosascript"),
     ("web/html", rb"\A\s*(?:<!--.*?-->\s*)?<(?:!doctype\s+html|html|head|body)\b"),
     (
         "web/svg",
@@ -172,6 +191,10 @@ SCRIPTS = [
     (
         "script/batch",
         rb"^\s*@?echo\s+off\b|^\s*(?:set\s+/a|setlocal|goto\s+:?\w+)\b|%~dp0|%comspec%",
+    ),
+    (
+        "script/applescript",
+        rb"\bdo\s+shell\s+script\b|\btell\s+app(?:lication)?\s+\"|\bdisplay\s+dialog\s+\"",
     ),
     (
         "script/vbscript",
@@ -203,6 +226,7 @@ MESSAGE = re.compile(
     rb"(?=(?:[\w-]+:[^\n]*\n(?:[ \t][^\n]*\n)*)*?subject:)",
     re.IGNORECASE,
 )
+APPLE = ("macos/plist", "macos/installer-steps")
 UNSURE = {"text/plain", "unknown", "text/ini", "text/csv"}
 
 
@@ -268,10 +292,27 @@ def by_signature(head: bytes, whole: bytes, guess: str) -> str | None:
     if head.startswith(b"\xca\xfe\xba\xbe"):
         # Java and universal macOS programs share this signature. Java's version is above 43.
         return "macos/macho" if len(head) > 7 and head[7] < 43 else "java/class"
+    # An Apple disk image is known by its end. Its beginning is packed, and looks like it.
+    image = "macos/dmg" if whole[-512:-508] == b"koly" else None
     for start, signature, kind in SIGNATURES:
         if head[start : start + len(signature)] == signature:
-            return kind
-    return None
+            return image if image and kind.startswith("archive/") else kind
+    if image:
+        return image
+    if whole[-512:-504] == b"conectix":
+        return "archive/vhd"
+    return "archive/disk-image" if has_partitions(head) else None
+
+
+def has_partitions(head: bytes) -> bool:
+    """Whether this is a copy of a whole disk, with its old kind of table at the start."""
+    if len(head) < 512 or head[510:512] != b"\x55\xaa":
+        return False
+    rows = [struct.unpack_from("<B3xB3xII", head, 446 + 16 * number) for number in range(4)]
+    used = [row for row in rows if row != (0, 0, 0, 0)]
+    return bool(used) and all(
+        state in (0, 0x80) and kind and start and size for state, kind, start, size in used
+    )
 
 
 def is_cape(head: bytes, whole: bytes) -> bool:
@@ -300,6 +341,13 @@ def by_words(head: bytes) -> str | None:
 
 def decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> str:
     """The type, from the start of the file, all of it, and what Magika made of it."""
+    kind = _decide(head, whole, guess, group, score)
+    # The makers of devices put headers of their own in front, which nobody else knows.
+    doubtful = kind == "unknown" or (kind.startswith("data/") and kind != "data/sqlite")
+    return "firmware/image" if doubtful and is_firmware(whole) else kind
+
+
+def _decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> str:
     if not whole:
         return "empty"
     if kind := by_signature(head, whole, guess):
@@ -322,7 +370,7 @@ def decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> s
         return "text/plain"  # A quoted message inside a text is no message.
     if kind in ("web/html", "text/xml", "script/vbscript"):
         found = by_words(head)
-        if found in ("script/hta", "script/wsf", "web/svg"):
+        if found in ("script/hta", "script/wsf", "web/svg", *APPLE):
             return found
     if (kind in UNSURE or score < 0.5) and is_text(head):
         return by_words(head) or (kind if kind.startswith("text/") else "text/plain")

@@ -116,6 +116,13 @@ use = "integrate"
 source = "https://github.com/lief-project/LIEF"
 
 [[component]]
+name = "lzallright"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/vlaci/lzallright"
+
+[[component]]
 name = "yara-x"
 kind = "python"
 licence = "BSD-3-Clause"

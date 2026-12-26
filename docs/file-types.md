@@ -10,15 +10,19 @@ DeadDuck decides what a file is by its contents, not by its name. Every file the
 | .NET programs | Names, imported Windows functions, texts, protectors, resources. Slower: source code from ILSpy | Resources, source code |
 | Linux programs | Structure, packing, functions and telling texts. Slower: capa, for ordinary PC processors only | |
 | Android apps (APK) and their code (DEX) | What the app asks for, who signed it, tricks that make tools fail, hidden or missing code. In the code: control of the screen, text messages, names of many banks, addresses | Code, programs, scripts and apps inside, the manifest as text |
+| macOS programs, for every processor in the file | Structure, who signed it, switched-off protections, packing, functions, and texts such as a false password window. Slower: Ghidra on request | |
+| macOS settings (`.plist`), profiles and installer steps | What starts by itself, disguised names, added certificates, forced browser extensions | Commands and scripts |
 | Installers | Actions of MSI packages, NSIS, MSIX, and PyInstaller programs | The installed files, scripts, Python code |
 | Office documents, old and new, OpenDocument | Macros, Excel 4 macros, outside templates, embedded objects, DDE | Macros, embedded files |
 | RTF and OneNote | Objects that exploit old Word versions, hidden attachments | Objects and attachments |
 | PDF | Scripts, actions that run by themselves, forms, attachments | Scripts, attachments |
 | Email (EML and Outlook MSG) and web pages saved as MHT | Sender checks, misleading links and names, passwords in the text | Text, attachments |
 | Shortcuts (LNK and URL) | The real command, blank padding, misleading icons, network paths | The command as a script, attached data |
-| Scripts: PowerShell, JavaScript, VBScript, batch, HTA, WSF, shell, Python and compiled Python | Hiding tricks, downloads, starting programs, turned-off protection | Decoded content |
+| Scripts: PowerShell, JavaScript, VBScript, batch, HTA, WSF, shell, Python and compiled Python, AppleScript | Hiding tricks, downloads, starting programs, turned-off protection | Decoded content |
 | Web pages and SVG | Hidden downloads, login forms that send data elsewhere, redirects | Scripts, files built into the page |
-| Archives and disk images: ZIP, 7z, RAR, tar, ISO, DEB, RPM, DMG and others | Misleading names, oversized contents | All contents |
+| Archives and disk images: ZIP, 7z, RAR, tar, ISO, DEB, RPM, DMG, PKG and others | Misleading names, oversized contents | All contents, with the scripts that a package runs |
+| Copies of whole disks: VHD, VHDX, VMDK, QCOW2 and raw | Misleading names, oversized contents | The partitions, and their contents |
+| Firmware of routers, cameras and other devices, and of PCs (UEFI) | Its parts, the version of its Linux, fixed passwords and keys, start-up scripts, open Telnet. Parts that are encrypted or that nobody understands are named | The files of SquashFS, CramFS, ext, JFFS2, UBI, UBIFS, UEFI and start-up archives, and the unpacked kernel |
 | Network captures (PCAP and PCAPNG) | Names looked up, connections, web requests, JA4 fingerprints, regular calls home, data hidden in names, open command lines, disguised programs | Files sent over HTTP, mail sent without encryption |
 | Reports of a CAPE sandbox (`report.json`) | What the sample did, in order. CAPE's signatures, malware names and configurations. Addresses contacted | |
 | Recordings of a Linux program by Tracee | What the program did, in order, and what stands out: programs run from memory, changed start-up files, command lines tied to the network | |
@@ -38,7 +42,9 @@ For Android, give it the whole app and not only one `classes.dex`. You then get 
 
 ## What is not read yet
 
-- macOS programs and firmware. They get the general checks alone, although Ghidra can show you the code of a macOS program
+- Firmware that its maker encrypted, firmware packed with LZ4 or Zstandard outside SquashFS, and firmware as text (Intel HEX). Images above 256 MB are not taken apart
+- Whether the signature of a macOS program is genuine. DeadDuck shows the names in it, which a false signature can hold too, and does not ask Apple. Check on a Mac with `codesign --verify` and `spctl --assess`
+- macOS programs that the App Store encrypted, and the commands in a compiled AppleScript. Of that script, DeadDuck reads the texts
 - Android code that the app loads or unlocks only when it runs. DeadDuck says so if the main code is missing
 - Programs for ARM processors inside an Android app, which capa cannot read. Of several copies for different processors, only one is looked at. An app with such programs never gets "No threat found"
 - Installers made with Inno Setup, which are recognised but not unpacked. The same goes for NSIS installers packed with bzip2

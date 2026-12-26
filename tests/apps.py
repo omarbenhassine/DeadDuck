@@ -7,6 +7,8 @@ import zipfile
 import zlib
 from collections.abc import Mapping, Sequence
 
+from tests.der import certificate
+
 NUMBERS = {"name": 0x01010003, "permission": 0x01010006, "priority": 0x0101001C}
 NUMBERS |= {"label": 0x01010001, "targetSdkVersion": 0x01010270, "enabled": 0x0101000E}
 
@@ -149,27 +151,6 @@ def code(
     rest = struct.pack("<20I", size, 112, 0x12345678, 0, 0, map_at, *tables, data, at) + body + pool
     signed = hashlib.sha1(rest, usedforsecurity=False).digest() + rest
     return b"dex\n035\x00" + struct.pack("<I", zlib.adler32(signed)) + signed
-
-
-def _der(kind: int, *parts: bytes) -> bytes:
-    content = b"".join(parts)
-    size = len(content)
-    length = bytes([size]) if size < 128 else b"\x82" + size.to_bytes(2, "big")
-    return bytes([kind]) + length + content
-
-
-def certificate(name: str) -> bytes:
-    person = _der(0x30, _der(0x31, _der(0x30, _der(6, b"\x55\x04\x03"), _der(12, name.encode()))))
-    number, empty = _der(2, b"\x01"), _der(0x30)
-    inside = _der(0x30, _der(0xA0, _der(2, b"\x02")), number, empty, person, empty, person, empty)
-    return _der(0x30, inside, empty, _der(3, b"\x00"))
-
-
-def old_signature(name: str) -> bytes:
-    """What META-INF/CERT.RSA holds."""
-    kind = _der(6, b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x02")
-    signed = _der(0x30, _der(2, b"\x01"), _der(0x31), _der(0x30), _der(0xA0, certificate(name)))
-    return _der(0x30, kind, _der(0xA0, signed))
 
 
 def _counted(*parts: bytes) -> bytes:
