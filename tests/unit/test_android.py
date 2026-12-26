@@ -14,13 +14,13 @@ from tests.apps import (
     code,
     hearing,
     manifest,
-    old_signature,
     package,
     resources,
     shown,
     tag,
 )
 from tests.bench import Bench
+from tests.der import signature
 from tests.findings import same
 from tests.linux_programs import program
 
@@ -174,7 +174,7 @@ def test_facts(bench: Bench, *, wide: bool, nameless: bool) -> None:
 def test_signers(bench: Bench) -> None:
     files = {"AndroidManifest.xml": manifest(tag("application")), "classes.dex": code()}
     same(bench.run(package(files, None), APK).findings, {"Is not signed": "low"})
-    old = {**files, "META-INF/CERT.RSA": old_signature("Android Debug")}
+    old = {**files, "META-INF/CERT.RSA": signature("Android Debug")}
     report = bench.run(package(old, "Android Debug"), APK)
     same(report.findings, {"key for tests": "low"})
     new, before = report.facts["signed_by"]

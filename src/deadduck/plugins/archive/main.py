@@ -14,11 +14,16 @@ from typing import Any
 from deadduck_names import tricks
 from deadduck_plugin import SAMPLE, Result, offset, request
 
+from deadduck.plugins.archive import pbzx, rpm
+
 MB = 1024 * 1024
 UNPACKED = Path("/out/unpacked")
 LIST = Path("/tmp/names")  # noqa: S108 - private to this container
 # Passwords that malware is usually shared or sent with.
 COMMON_PASSWORDS = ("infected", "malware", "virus", "password", "123456", "1234", "12345", "123")
+# 7-Zip opens the largest file inside these by itself, and says nothing about the others. Those
+# are the scripts that run with all rights. If it is told the kind, it lists everything.
+KINDS = {"linux/deb": "Ar", "macos/pkg": "Xar"}
 MAX_LISTED = 2000
 MAX_NAME_FINDINGS = 50
 BOMB_RATIO = 200  # ordinary compression rarely goes above 100 to 1
@@ -30,6 +35,7 @@ type Entry = dict[str, str]
 def seven_zip(command: str, *options: str, password: str = "", seconds: float) -> tuple[int, str]:
     """Run 7-Zip on the sample. Names are taken literally, so none can act as a pattern."""
     arguments = ["7zz", command, "-bd", "-y", "-spd", "-sccUTF-8", f"-p{password}", *options]
+    arguments += kind()
     try:
         done = subprocess.run(
             [*arguments, "--", str(SAMPLE)],
@@ -40,6 +46,12 @@ def seven_zip(command: str, *options: str, password: str = "", seconds: float) -
     except subprocess.TimeoutExpired:
         return -1, "time limit reached"
     return done.returncode, (done.stdout + done.stderr).decode("utf-8", errors="replace")
+
+
+def kind() -> list[str]:
+    """What to tell 7-Zip about the kind of archive."""
+    known = KINDS.get(request()["type"])
+    return [f"-t{known}"] if known else []
 
 
 def entries(listing: str) -> list[Entry]:
@@ -83,6 +95,11 @@ class Unpacker:
         return self.deadline - time.monotonic()
 
     def run(self) -> None:
+        if self.head.startswith(pbzx.MAGIC):
+            self.join_pieces()
+            return
+        if request()["type"] == "linux/rpm":
+            self.rpm_scripts()
         password, listed = self.open()
         if listed is None:
             return
@@ -106,6 +123,28 @@ class Unpacker:
             )
         if listed:
             self.unpack(listed, password or "")
+
+    def rpm_scripts(self) -> None:
+        try:
+            for name, script in rpm.scripts(self.head):
+                self.result.new_file(f"{name}.sh").write_bytes(script)
+        except ValueError as error:
+            self.result.incomplete(f"the scripts of the package could not be read: {error}")
+
+    def join_pieces(self) -> None:
+        """Make an ordinary archive of what Apple packed. It comes back here as its own file."""
+        used = 0
+        path = self.result.new_file("contents.cpio", "unpacked")
+        with path.open("wb") as target, SAMPLE.open("rb") as source:
+            try:
+                for piece in pbzx.pieces(source):
+                    used += len(piece)
+                    if used > self.room or self.left <= 0:
+                        self.result.incomplete("the package is too large, so only a part was read")
+                        break
+                    target.write(piece)
+            except ValueError as error:
+                self.result.incomplete(f"the package is damaged: {error}")
 
     def open(self) -> tuple[str | None, list[Entry] | None]:
         """List the contents. Some archives need the password even for that."""
@@ -191,7 +230,18 @@ class Unpacker:
         else:
             chosen = []
         # -aou renames files that share a name, and -snl- leaves links out.
-        arguments = ["7zz", "x", "-bd", "-y", "-spd", "-aou", "-snl-", f"-p{password}", *chosen]
+        arguments = [
+            "7zz",
+            "x",
+            "-bd",
+            "-y",
+            "-spd",
+            "-aou",
+            "-snl-",
+            f"-p{password}",
+            *kind(),
+            *chosen,
+        ]
         process = subprocess.Popen(
             [*arguments, f"-o{UNPACKED}", "--", str(SAMPLE)],
             stdin=subprocess.DEVNULL,

@@ -1,5 +1,6 @@
 """What shell and Python scripts do, judged by the commands and functions they use."""
 
+from deadduck.plugins.script.apple import APPLESCRIPT, MACOS
 from deadduck.plugins.script.behaviour import BEHAVIOURS, Behaviour, rule
 
 FETCH = r"\b(?:curl|wget|wget2|fetch|tftp|ftpget|lwp-download)\b"
@@ -200,4 +201,8 @@ PYTHON = [
 
 
 def rules_for(kind: str) -> list[Behaviour]:
-    return {"script/shell": SHELL, "script/python": PYTHON}.get(kind, BEHAVIOURS)
+    return {
+        "script/shell": [*SHELL, *MACOS],
+        "script/python": [*PYTHON, *MACOS],
+        "script/applescript": [*APPLESCRIPT, *SHELL],
+    }.get(kind, BEHAVIOURS)

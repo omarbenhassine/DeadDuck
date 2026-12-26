@@ -1,5 +1,5 @@
 name = "script"
-version = "1.1.1"
+version = "1.2.0"
 contract = 1
 accepts = [
     "script/powershell",
@@ -11,6 +11,7 @@ accepts = [
     "script/encoded",
     "script/shell",
     "script/python",
+    "script/applescript",
     "script/python-bytecode",
 ]
 level = "L2"

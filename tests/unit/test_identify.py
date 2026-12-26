@@ -6,6 +6,7 @@ from deadduck_text import indicators, not_in, strings
 from deadduck.plugins.identify.filetype import decide
 
 PE_START = 0x80
+PLIST, APPLESCRIPT = "macos/plist", "script/applescript"
 OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 
@@ -53,6 +54,18 @@ def windows(characteristics: int = 0x102, subsystem: int = 3) -> bytes:
         (b"@echo off\r\ncopy a b", "txt", "text", 1, "script/batch"),
         (b"<html><HTA:APPLICATION id=x>", "html", "code", 1, "script/hta"),
         (b"<html><body>eval(1)</body>", "html", "code", 1, "web/html"),
+        (b"BZh9" + bytes(600) + b"koly" + bytes(508), "bzip", "archive", 1, "macos/dmg"),
+        (b"MZ" + bytes(600) + b"koly" + bytes(508), "x", "x", 1, "windows/dos-program"),
+        (b"bplist00\xd0", "x", "x", 1, "macos/plist"),
+        (b'<?xml version="1.0"?>\n<!DOCTYPE plist PUBLIC "a">\n<plist>', "xml", "code", 1, PLIST),
+        (b"<!-- a -->\n<plist version='1.0'>", "txt", "text", 1, PLIST),
+        (b"<a><plist></a>", "txt", "text", 1, "text/plain"),
+        (b"<?xml version='1.0'?><pkg-info>", "xml", "code", 1, "macos/installer-steps"),
+        (b"pbzx\x00\x00", "x", "x", 1, "archive/pbzx"),
+        (b"070707000000", "txt", "text", 1, "archive/cpio"),
+        (b"FasdUAS 1.101.10", "x", "x", 1, APPLESCRIPT),
+        (b"#!/usr/bin/osascript\nbeep", "txt", "text", 1, APPLESCRIPT),
+        (b'tell application "Finder" to quit', "txt", "text", 1, APPLESCRIPT),
         (b"#include <a.h>", "c", "code", 0.9, "code/c"),
         (b"\x00\x01\x02\x03" * 9, "javascript", "code", 0.3, "unknown"),
         (b"\x00\x01\x02\x03" * 9, "../Weird Name", "??", 0.9, "data/..weirdname"),
