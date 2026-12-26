@@ -11,7 +11,7 @@ const KINDS = ["process", "file", "registry", "network", "system"] as const;
 
 /** What the samples did when they ran. `place` can name one event: file, plugin and number. */
 export function Behaviour({ view, place }: { view: CaseView; place: string[] }) {
-  const { data, error } = useAsk<Recorded[]>(`/cases/${view.case.id}/behaviour`);
+  const { data, error } = useAsk<Recorded[]>(`/cases/${view.case.id}/behaviour`, 0, view);
   const [file, plugin, number] = place;
   const named = data?.findIndex((item) => item.file === file && item.plugin === plugin) ?? -1;
   const [chosen, setChosen] = useState<number>();
@@ -143,7 +143,7 @@ function Record({ events, marked }: { events: SampleEvent[]; marked: number | un
                   checked={kind === name}
                   onChange={() => setKind(name)}
                 />
-                {name}
+                {name === "all" ? "All" : name}
               </label>
             ))}
           </fieldset>

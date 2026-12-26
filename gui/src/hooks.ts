@@ -21,13 +21,16 @@ export interface Asked<T> {
   again: () => void;
 }
 
-/** Asks the server, and again every `every` milliseconds if that is not 0. */
-export function useAsk<T>(path: string, every = 0): Asked<T> {
+/**
+ * Asks the server, and again every `every` milliseconds if that is not 0. It also asks again when
+ * `since` changes, for an answer that depends on something else on the page.
+ */
+export function useAsk<T>(path: string, every = 0, since?: unknown): Asked<T> {
   const [answer, setAnswer] = useState<{ path: string; data?: T; error?: unknown }>({ path });
   const [turn, setTurn] = useState(0);
   const again = useCallback(() => setTurn((count) => count + 1), []);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `turn` asks once more.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `turn` and `since` ask once more.
   useEffect(() => {
     let current = true;
     let timer = 0;
@@ -46,7 +49,7 @@ export function useAsk<T>(path: string, every = 0): Asked<T> {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [path, every, turn]);
+  }, [path, every, turn, since]);
 
   const fresh = answer.path === path ? answer : { path };
   const error = "error" in fresh ? fresh.error : undefined;

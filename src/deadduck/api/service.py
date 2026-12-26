@@ -357,6 +357,16 @@ class Service:
             for run in view["runs"]
         ]
         view["events"] = sum(len(group["events"]) for group in view.pop("behaviour"))  # large too
+        slow = {plugin.name for plugin in workspace.plugins if plugin.slow}
+        view["to_do"] = [
+            {
+                "file": job.artefact,
+                "plugin": job.plugin,
+                "running": job.state is JobState.RUNNING,
+                "slow": job.plugin in slow,
+            }
+            for job in workspace.db.jobs(found.id, JobState.RUNNING, JobState.WAITING)
+        ]
         code = all_code(workspace.db, found.id)
         for finding in view["findings"] if code else ():
             finding["code"] = _place(code.get(finding["file"]), finding["id"])

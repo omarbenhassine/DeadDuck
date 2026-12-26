@@ -337,6 +337,23 @@ def test_quick_checks_of_every_case_come_first(desk: Desk) -> None:
     assert desk.calls.index(("deep", "one")) > desk.calls.index(("inspect", "two"))
 
 
+def test_the_checks_still_to_do_are_listed(desk: Desk) -> None:
+    desk.hold = threading.Event()
+    desk.upload(("a", b"one"))
+    end = time.monotonic() + 10
+    while not any(job["running"] for job in desk.ask("GET", "/cases/1")["to_do"]):
+        assert time.monotonic() < end
+        time.sleep(0.01)
+    desk.hold.set()
+    desk.finished(1)
+    desk.upload(("b", b"two"), quick=True)
+    view = desk.finished(2)
+    [left] = view["to_do"]
+    file = view["files"][0]["sha256"]
+    assert left == {"file": file, "plugin": "deep", "running": False, "slow": True}
+    assert not desk.finished(1)["to_do"]
+
+
 def test_quick_scan_can_be_continued_with_a_password(desk: Desk) -> None:
     desk.upload(("a", b"one"), quick=True)
     assert desk.finished(1)["unfinished"]

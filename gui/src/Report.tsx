@@ -46,65 +46,67 @@ function Editor({ view, saved }: { view: CaseView; saved: Notes }) {
     (a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) || a.id - b.id,
   );
   return (
-    <section className="report">
-      <h2>Report</h2>
-      <label className="notes">
-        Notes, which come first in the report
-        <textarea
-          rows={6}
-          readOnly={reads}
-          maxLength={50_000}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-      </label>
-      <fieldset className="choose" disabled={reads}>
-        <legend>Findings to include</legend>
-        {ordered.length ? null : <p>There are none.</p>}
-        {ordered.slice(0, 1000).map((finding) => (
-          <label key={finding.id}>
-            <input
-              type="checkbox"
-              checked={!out.has(finding.id)}
-              onChange={(event) => {
-                const next = new Set(out);
-                if (event.target.checked) next.delete(finding.id);
-                else next.add(finding.id);
-                setOut(next);
-              }}
-            />
-            <span>
-              {claim(finding)}{" "}
-              <span className="soft">
-                {finding.severity}, in {printable(nameOf(view.files, finding.file), 60)}
+    <section className={preview ? "report beside" : "report"}>
+      <div>
+        <h2>Report</h2>
+        <label className="notes">
+          Notes, which come first in the report
+          <textarea
+            rows={6}
+            readOnly={reads}
+            maxLength={50_000}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </label>
+        <fieldset className="choose" disabled={reads}>
+          <legend>Findings to include</legend>
+          {ordered.length ? null : <p>There are none.</p>}
+          {ordered.slice(0, 1000).map((finding) => (
+            <label key={finding.id}>
+              <input
+                type="checkbox"
+                checked={!out.has(finding.id)}
+                onChange={(event) => {
+                  const next = new Set(out);
+                  if (event.target.checked) next.delete(finding.id);
+                  else next.add(finding.id);
+                  setOut(next);
+                }}
+              />
+              <span>
+                {claim(finding)}{" "}
+                <span className="soft">
+                  {finding.severity}, in {printable(nameOf(view.files, finding.file), 60)}
+                </span>
               </span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      <p className="soft">The report says how many findings were left out.</p>
-      <div className="buttons">
-        <button type="button" className="main" disabled={busy} onClick={show}>
-          Preview
-        </button>
-        <button type="button" disabled={busy} onClick={() => make("html")}>
-          Save HTML
-        </button>
-        <button type="button" disabled={busy} onClick={() => make("json")}>
-          Save JSON
-        </button>
-        <button type="button" disabled={busy} onClick={() => make("stix")}>
-          Save STIX
-        </button>
-        {reads ? null : (
-          <button type="button" disabled={busy || !unsaved} onClick={() => run(keep)}>
-            {unsaved ? "Save notes" : "Notes are saved"}
+            </label>
+          ))}
+        </fieldset>
+        <p className="soft">The report says how many findings were left out.</p>
+        <div className="buttons">
+          <button type="button" className="main" disabled={busy} onClick={show}>
+            Preview
           </button>
-        )}
+          <button type="button" disabled={busy} onClick={() => make("html")}>
+            Save HTML
+          </button>
+          <button type="button" disabled={busy} onClick={() => make("json")}>
+            Save JSON
+          </button>
+          <button type="button" disabled={busy} onClick={() => make("stix")}>
+            Save STIX
+          </button>
+          {reads ? null : (
+            <button type="button" disabled={busy || !unsaved} onClick={() => run(keep)}>
+              {unsaved ? "Save notes" : "Notes are saved"}
+            </button>
+          )}
+        </div>
+        <Trouble>{error}</Trouble>
       </div>
-      <Trouble>{error}</Trouble>
       {preview ? (
-        <>
+        <div>
           <p className="print">
             <button type="button" onClick={() => frame.current?.contentWindow?.print()}>
               Print, or save as PDF
@@ -117,7 +119,7 @@ function Editor({ view, saved }: { view: CaseView; saved: Notes }) {
             sandbox="allow-same-origin allow-modals"
             src={preview}
           />
-        </>
+        </div>
       ) : null}
     </section>
   );

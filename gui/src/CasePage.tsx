@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Behaviour } from "./Behaviour.tsx";
+import { Checks, Live } from "./Checks.tsx";
 import { FilePanel } from "./FilePanel.tsx";
 import { useAsk, useMe, useTitle } from "./hooks.ts";
 import { People } from "./People.tsx";
@@ -7,8 +8,8 @@ import { SeverityMark, Trouble } from "./parts.tsx";
 import { Reasons } from "./Reasons.tsx";
 import { Report } from "./Report.tsx";
 import { Suggestions } from "./Suggestions.tsx";
-import { Summary } from "./Summary.tsx";
-import { Addresses, Checks, Findings, LeftOut, Related } from "./sections.tsx";
+import { early, Summary } from "./Summary.tsx";
+import { Addresses, Findings, LeftOut, Related } from "./sections.tsx";
 import { caseName, printable, size } from "./text.ts";
 import { rows } from "./tree.ts";
 import type { CaseView, Progress, Severity } from "./types.ts";
@@ -87,6 +88,7 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
         <div className="pane">
           <Pane
             view={view}
+            now={now}
             tab={tab}
             sha256={sha256}
             place={rest.slice(2)}
@@ -101,6 +103,7 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
 
 function Pane(props: {
   view: CaseView;
+  now: Progress;
   tab: string;
   sha256: string;
   place: string[];
@@ -116,7 +119,7 @@ function Pane(props: {
   if (tab === "addresses") return <Addresses view={view} />;
   if (tab === "suggestions") return <Suggestions view={view} again={props.again} />;
   if (tab === "related") return <Related view={view} />;
-  if (tab === "checks") return <Checks view={view} />;
+  if (tab === "checks") return <Checks view={view} now={props.now} />;
   if (tab === "people") return <People view={view} again={props.again} />;
   if (tab === "report") return <Report view={view} />;
   if (tab === "file")
@@ -129,7 +132,7 @@ function Pane(props: {
         onChange={props.onChange}
       />
     );
-  return <Reasons view={view} />;
+  return early(view, props.now) ? <Live view={view} now={props.now} /> : <Reasons view={view} />;
 }
 
 function Tree({ view, chosen }: { view: CaseView; chosen: string }) {

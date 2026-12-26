@@ -30,45 +30,49 @@ export function FilePanel(props: {
       save(`${sha256.slice(0, 16)}.zip`, await bytes(`/files/${sha256}/export`, "POST"));
     });
   return (
-    <>
-      <section>
-        <h2>{printable(nameOf(view.files, sha256), 200)}</h2>
-        <dl className="facts">
-          <dt>Type</dt>
-          <dd>{file.type ?? "not identified"}</dd>
-          <dt>Size</dt>
-          <dd>{size(file.size)}</dd>
-          <dt>SHA-256</dt>
-          <dd>
-            <code>{sha256}</code>
-          </dd>
-          <Family view={view} file={file} />
-        </dl>
-        {view.access === "reader" ? null : (
-          <button type="button" disabled={busy} onClick={download}>
-            Save as a ZIP with the password “infected”
-          </button>
-        )}
-        <Trouble>{error}</Trouble>
-      </section>
-      <section>
-        <h2>Contents</h2>
-        <Viewer
-          sha256={sha256}
-          size={file.size}
-          mark={{ start: Math.min(start, file.size), length }}
-          onMove={(to) => {
-            location.hash = `${address}/${to.start}/${to.length}`;
-          }}
-        />
-      </section>
-      <section>
-        <h2>Findings in this file</h2>
-        {findings.length ? <FindingList view={view} findings={findings} /> : <p>None.</p>}
-      </section>
-      <Code view={view} sha256={sha256} onChange={props.onChange} />
-      <Noted view={view} sha256={sha256} />
-    </>
+    <div className="file">
+      <div>
+        <section>
+          <h2>{printable(nameOf(view.files, sha256), 200)}</h2>
+          <dl className="facts">
+            <dt>Type</dt>
+            <dd>{file.type ?? "not identified"}</dd>
+            <dt>Size</dt>
+            <dd>{size(file.size)}</dd>
+            <dt>SHA-256</dt>
+            <dd>
+              <code>{sha256}</code>
+            </dd>
+            <Family view={view} file={file} />
+          </dl>
+          {view.access === "reader" ? null : (
+            <button type="button" disabled={busy} onClick={download}>
+              Save as a ZIP with the password “infected”
+            </button>
+          )}
+          <Trouble>{error}</Trouble>
+        </section>
+        <section>
+          <h2>Findings in this file</h2>
+          {findings.length ? <FindingList view={view} findings={findings} /> : <p>None.</p>}
+        </section>
+        <Noted view={view} sha256={sha256} />
+      </div>
+      <div>
+        <section>
+          <h2>Contents</h2>
+          <Viewer
+            sha256={sha256}
+            size={file.size}
+            mark={{ start: Math.min(start, file.size), length }}
+            onMove={(to) => {
+              location.hash = `${address}/${to.start}/${to.length}`;
+            }}
+          />
+        </section>
+        <Code view={view} sha256={sha256} onChange={props.onChange} />
+      </div>
+    </div>
   );
 }
 
