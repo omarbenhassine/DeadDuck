@@ -15,6 +15,9 @@ dependencies = [
     "pyzipper>=0.4.0",
 ]
 
+[project.optional-dependencies]
+claude = ["anthropic>=2.25"]  # only to ask Claude, see docs/ai.md
+
 [project.scripts]
 deadduck = "deadduck.cli.main:main"
 
@@ -59,7 +62,7 @@ mypy_path = "src:tools:src/deadduck/worker_image/lib"
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["pyzipper", "magika", "numpy", "lief", "yara_x", "stix2", "olefile", "msoffcrypto", "pefile"]
+module = ["pyzipper", "magika", "numpy", "lief", "yara_x", "anthropic", "stix2", "olefile", "msoffcrypto", "pefile"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

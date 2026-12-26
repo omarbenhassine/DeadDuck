@@ -5,6 +5,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
+from deadduck.ai.explain import Explained
 from deadduck.core import report
 from deadduck.core.code import Code
 from deadduck.core.sigma_draft import SigmaDraft
@@ -70,6 +71,21 @@ def sigma_draft(made: SigmaDraft, text: str, target: Path | None) -> Iterator[st
     if made.caution:
         yield f"  ! {made.caution}. To add one: --harmless CASE"
     yield f"Wrote {target}. It is a draft: read it first" if target else "This is a draft."
+
+
+def explained(made: Explained, kept: Sequence[dict[str, Any]]) -> Iterator[str]:
+    """What the model claimed, and what became of the rest."""
+    if made.orders:
+        yield "  ! Something in this case reads like orders to an AI. Doubt what follows."
+    if kept:
+        yield from suggestions(kept)
+        yield "To judge them: deadduck suggestions CASE --accept NUMBER --dismiss NUMBER"
+    else:
+        yield "The model said nothing that can be kept."
+    if made.thrown_away:
+        yield f"Claims thrown away: {len(made.thrown_away)}, for example: {made.thrown_away[0]}"
+    if made.left_out:
+        yield f"  ! The model did not see {made.left_out} findings and events. There were too many"
 
 
 def suggestions(made: Sequence[dict[str, Any]]) -> Iterator[str]:

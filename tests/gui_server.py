@@ -6,6 +6,7 @@ Usage: python -m tests.gui_server FOLDER PORT. The token is always "test".
 import io
 import sys
 from collections.abc import Mapping
+from contextlib import suppress
 from pathlib import Path
 from typing import Any, cast
 
@@ -13,6 +14,7 @@ from deadduck.api.server import Server
 from deadduck.core.analyse import Analyser, Analysis
 from deadduck.core.model import (
     Artefact,
+    Case,
     Child,
     Confidence,
     Event,
@@ -27,6 +29,8 @@ from deadduck.core.model import (
     Severity,
 )
 from deadduck.core.plugin import Manifest
+from deadduck.core.suggest import SuggestError, suggest
+from deadduck.core.verdict import Assessment
 from deadduck.core.workspace import Workspace
 from tests.unit.test_schedule import ALL, FakeAnalyser
 
@@ -104,11 +108,23 @@ class Pretender(FakeAnalyser):
         return Analysis(run)
 
 
+class Talkative(Workspace):
+    """Pretends that an AI has an opinion on every file with the word "suggested"."""
+
+    def scan(self, case: Case, **more: Any) -> Assessment:
+        assessment = super().scan(case, **more)
+        for item in self.overview(case)["findings"][:1]:
+            if b"suggested" in b"".join(self.store.read(item["file"])):
+                with suppress(SuggestError):  # it was said before
+                    suggest(self.db, case.id, f"Evil {HOSTILE}", [f"F-{item['id']}"], "a model")
+        return assessment
+
+
 def main() -> None:
     home = Path(sys.argv[1])
 
     def opener() -> Workspace:
-        workspace = Workspace(home, ALL)
+        workspace = Talkative(home, ALL)
         workspace.analyser = cast(Analyser, Pretender(workspace.store))
         return workspace
 

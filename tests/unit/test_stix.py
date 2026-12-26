@@ -40,6 +40,7 @@ def view(result: str) -> dict[str, Any]:
             {"kind": "domain", "value": "bad.example"},
             {"kind": "path", "value": "C:\\a"},
         ],
+        "suggestions": [],
         "behaviour": [],
     }
 

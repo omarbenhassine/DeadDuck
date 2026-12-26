@@ -80,6 +80,7 @@ If DeadDuck runs on another computer, for example an isolated one, reach it thro
 | Draft rules from what a sandbox saw | `deadduck draft-sigma 1` |
 | Write a report | `deadduck report 1` |
 | Run a file in [your own sandbox](sandbox.md) | `deadduck detonate 3fa85f` |
+| Ask [your AI model](ai.md) what a case means | `deadduck explain 1` |
 | Let [an AI program](ai.md) read a case | `deadduck share 1` |
 | Delete a case and its samples | `deadduck purge 1` |
 
