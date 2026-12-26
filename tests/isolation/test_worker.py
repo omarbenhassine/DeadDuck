@@ -197,7 +197,7 @@ def test_a_worker_keeps_its_own_time(lab: Lab) -> None:
         assert worker.wait(30) == 1
     finally:
         worker.kill()
-        worker.wait()
+        worker.communicate()
 
 
 def wait_until(done: Callable[[], bool]) -> None:
