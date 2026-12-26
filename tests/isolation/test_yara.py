@@ -4,11 +4,16 @@ Each example holds only the words a rule looks for. None of them does anything w
 """
 
 import base64
+from dataclasses import replace
+from io import BytesIO
+from pathlib import Path
 
 import pytest
 
 from deadduck.core.analyse import Analysis
 from deadduck.core.model import Origin
+from deadduck.core.worker import Runner
+from deadduck.core.yara_draft import Drafter
 
 from .conftest import Workshop
 
@@ -73,3 +78,25 @@ def test_every_rule_finds_its_example(workshop: Workshop) -> None:
 
 def test_ordinary_text_matches_nothing(workshop: Workshop) -> None:
     assert rules(workshop.run("yara", b"\n".join(HARMLESS), "text/plain")) == set()
+
+
+def test_drafts_a_rule_that_fits_only_the_file(workshop: Workshop, tmp_path: Path) -> None:
+    texts = [f"C:\\build\\part{letter * 3}\\loader.pdb".encode() for letter in "abcde"]
+    sample = b"MZ\0" + b"\0".join(
+        [*texts, "http://bad.test/gate".encode("utf-16-le"), b"import json"]
+    )
+    (tmp_path / "harmless.exe").write_bytes(b"MZ\0" + texts[2])
+    (tmp_path / "large").write_bytes(bytes(30_000_000))
+    file = replace(workshop.store.add(BytesIO(sample), len(sample)), type="windows/exe")
+    runner = Runner()
+    drafter = Drafter(
+        runner, workshop.store, runner.image_id(workshop.manifest("yara").image), print
+    )
+    made = drafter.draft(file, [tmp_path])
+    assert (len(made.texts), made.dropped) == (5, 1)
+    assert "http://bad.test/gate" in made.rule
+    assert (made.trial.matched, made.trial.skipped) == (0, 0)
+    own = drafter.draft(file).trial  # the image holds a few Windows programs too, from pip
+    assert own.files > 1000
+    assert made.trial.files - own.files == 2
+    assert made.trial.same_kind - own.same_kind == 1

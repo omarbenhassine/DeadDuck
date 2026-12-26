@@ -7,7 +7,9 @@ from typing import Any
 
 from deadduck.core import report
 from deadduck.core.code import Code
+from deadduck.core.sigma_draft import SigmaDraft
 from deadduck.core.text import defanged, printable
+from deadduck.core.yara_draft import YaraDraft
 
 RESULTS = {name: words[0] for name, words in report.RESULTS.items()}
 COLOURS = {"malicious": "31;1", "suspicious": "33;1", "no-threat-found": "36", "unknown": "35"}
@@ -39,6 +41,35 @@ def decompiled(code: Code, target: Path | None) -> Iterator[str]:
         yield "There is no code to read."
     if code.run.message:
         yield f"  ! {printable(code.run.message, 300)}"
+
+
+def yara_draft(made: YaraDraft, target: Path | None) -> Iterator[str]:
+    """The rule, and what the trial says about it."""
+    yield from () if target else [*made.rule.splitlines(), ""]
+    trial = made.trial
+    yield f"Harmless files tried: {trial.files}. Matched: {trial.matched}"
+    if made.dropped:
+        yield f"Left out {made.dropped} texts that harmless files have too"
+    if trial.skipped:
+        yield f"  ! {files(trial.skipped)} could not be tried"
+    if made.caution:
+        yield f"  ! {made.caution}. To add some: --harmless FOLDER"
+    yield f"Wrote {target}. It is a draft: read it first" if target else "This is a draft."
+
+
+def sigma_draft(made: SigmaDraft, text: str, target: Path | None) -> Iterator[str]:
+    if not made.rules:
+        yield "Nothing to draft from: no finding points to something that a sandbox recorded"
+        if made.dropped:
+            yield f"Left out {made.dropped} because harmless programs do the same"
+        return
+    yield from () if target else [*text.splitlines(), ""]
+    yield f"Rules: {len(made.rules)}. Tried on {made.events} events of harmless programs"
+    if made.dropped:
+        yield f"Left out {made.dropped} parts that harmless programs match too"
+    if made.caution:
+        yield f"  ! {made.caution}. To add one: --harmless CASE"
+    yield f"Wrote {target}. It is a draft: read it first" if target else "This is a draft."
 
 
 def files(count: int) -> str:

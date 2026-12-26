@@ -41,6 +41,7 @@ from deadduck.core.store import StoreError
 from deadduck.core.text import printable, refanged
 from deadduck.core.worker import WorkerError
 from deadduck.core.workspace import UnfitError, Workspace, default_home, with_passwords
+from deadduck.core.yara_draft import DraftError
 from deadduck.sandbox.cape import Cape
 from deadduck.sandbox.detonate import Detonator, plan
 from deadduck.sandbox.settings import MODES, WORD, SandboxError, load
@@ -128,6 +129,27 @@ def build_parser() -> argparse.ArgumentParser:
     apart = add("decompile", "Turn a program back into readable code, which can take many minutes")
     apart.add_argument("file", help="the start of the file's SHA-256")
     apart.add_argument("target", nargs="?", type=Path, help="also write the code to this new file")
+    yara = add("draft-yara", "Draft a YARA rule for a file, and try it on harmless files")
+    yara.add_argument("file", help="the start of the file's SHA-256")
+    yara.add_argument("target", nargs="?", type=Path, help="write the rule to this new file")
+    yara.add_argument(
+        "--harmless",
+        action="append",
+        default=[],
+        type=Path,
+        metavar="FOLDER",
+        help="also try it on every file in here, which only you can say are harmless",
+    )
+    sigma = add("draft-sigma", "Draft Sigma rules from what a sandbox recorded")
+    sigma.add_argument("case")
+    sigma.add_argument("target", nargs="?", type=Path, help="write the rules to this new file")
+    sigma.add_argument(
+        "--harmless",
+        action="append",
+        default=[],
+        metavar="CASE",
+        help="leave out what the harmless programs in this case do too",
+    )
     written = add("report", "Write a report that opens without a network")
     written.add_argument("case")
     written.add_argument(
@@ -196,6 +218,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (
         CaseBusyError,
         DatabaseError,
+        DraftError,
         ManifestError,
         OSError,
         RefusedError,
@@ -510,6 +533,75 @@ def _decompile(workspace: Workspace, asked: Any) -> int:
     return 0 if code.file else 1
 
 
+def _new_file(target: Path | None) -> None:
+    if target and target.exists():
+        raise UsageError(f"{target} exists already")
+
+
+def _write_new(target: Path, text: str) -> None:
+    with target.open("x", encoding="utf-8") as file:
+        file.write(text)
+
+
+def _draft_yara(workspace: Workspace, asked: Any) -> int:
+    file = workspace.db.artefact(_file(workspace, asked.file))
+    assert file is not None  # noqa: S101 - it was just found
+    _new_file(asked.target)
+    for folder in asked.harmless:
+        if not folder.exists():
+            raise UsageError(f"there is no folder {folder}")
+    _require_tools(workspace)
+    ticker = _Ticker()
+    try:
+        made = workspace.draft_yara(file, asked.harmless, ticker.say)
+    finally:
+        ticker.say()
+    if asked.target:
+        _write_new(asked.target, made.rule)
+    if asked.json:
+        _print_json(
+            {
+                "file": file.sha256,
+                "rule": made.rule,
+                "texts": [vars(text) for text in made.texts],
+                "harmless_files": made.trial.files,
+                "same_kind": made.trial.same_kind,
+                "matched": made.trial.matched,
+                "skipped": made.trial.skipped,
+                "dropped_texts": made.dropped,
+                "caution": made.caution,
+            }
+        )
+    else:
+        _print(show.yara_draft(made, asked.target))
+    return 0
+
+
+def _draft_sigma(workspace: Workspace, asked: Any) -> int:
+    case = _case(workspace, asked.case)
+    harmless = [_case(workspace, number) for number in asked.harmless]
+    if case.id in [other.id for other in harmless]:
+        raise UsageError("a case cannot be its own harmless example")
+    _new_file(asked.target)
+    made = workspace.draft_sigma(case, harmless)
+    text = "---\n".join(made.rules)
+    if asked.target and made.rules:
+        _write_new(asked.target, text)
+    if asked.json:
+        _print_json(
+            {
+                "case": case.id,
+                "rules": list(made.rules),
+                "harmless_events": made.events,
+                "dropped_selections": made.dropped,
+                "caution": made.caution if made.rules else "",
+            }
+        )
+    else:
+        _print(show.sigma_draft(made, text, asked.target))
+    return 0 if made.rules else 1
+
+
 def _report(workspace: Workspace, asked: Any) -> int:
     case = _case(workspace, asked.case)
     target = asked.target or Path(f"deadduck-case-{show.case_name(case.id)}.html")
@@ -740,6 +832,8 @@ COMMANDS = {
     "search": _search,
     "export": _export,
     "decompile": _decompile,
+    "draft-yara": _draft_yara,
+    "draft-sigma": _draft_sigma,
     "report": _report,
     "detonate": _detonate,
     "collect": _collect,

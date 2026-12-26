@@ -34,6 +34,7 @@ from deadduck.core.text import defanged
 from deadduck.core.workspace import Workspace
 
 from .test_schedule import ALL, INSPECT, FakeAnalyser
+from .test_yara_draft import FakeRunner
 
 
 class Desk:
@@ -84,7 +85,10 @@ class Desk:
                 Outcome.OK,
                 1.0,
                 findings=(finding,),
-                events=(Event(3, EventKind.NETWORK, "connect", "192.0.2.7\x1b:443", 900),),
+                events=(
+                    Event(3, EventKind.NETWORK, "connect", "192.0.2.7\x1b:443", 900),
+                    Event(4, EventKind.NETWORK, "look-up", "bad.example.com", 901),
+                ),
                 indicators=(place,),
             )
             workspace.db.finish_job(old, run, None, [])
@@ -95,6 +99,49 @@ def desk(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> Desk:
     return Desk(tmp_path, monkeypatch, capsys)
+
+
+def test_drafting_a_yara_rule(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    text = "http://bad.test/one powershell\0C:\\work\\two.pdb\0cmd /c three.exe four"
+    desk.run("scan", desk.file("a", text))
+    analyser = FakeAnalyser
+    monkeypatch.setattr(analyser, "runner", FakeRunner(), raising=False)
+    monkeypatch.setattr(analyser, "image_id", lambda *_: "yara-image", raising=False)
+    sha256 = desk.json("case", "1")["files"][0]["sha256"][:12]
+    code, shown = desk.run("draft-yara", sha256)
+    assert code == 0
+    assert '$s1 = "http://bad.test/one powershell" ascii' in shown
+    assert "Harmless files tried: 1. Matched: 0" in shown
+    assert "not tried on harmless files of the same kind" in shown
+    target = desk.folder / "new.yar"
+    code, shown = desk.run("draft-yara", sha256, str(target))
+    assert (code, target.read_text().startswith("rule draft_")) == (0, True)
+    assert "$s1" not in shown
+    assert desk.run("draft-yara", sha256, str(target))[0] == 1
+    made = desk.json("draft-yara", sha256, "--harmless", desk.file("fine", "nothing"))
+    assert (made["harmless_files"], made["matched"]) == (2, 0)
+    code, shown = desk.run("draft-yara", sha256, "--harmless", "/no/such/folder")
+    assert (code, "there is no folder" in shown) == (1, True)
+
+
+def test_drafting_sigma_rules(desk: Desk) -> None:
+    desk.run("scan", desk.file("a", "a"))
+    code, text = desk.run("draft-sigma", "1")
+    assert (code, "Nothing to draft from" in text) == (1, True)
+    assert desk.json("draft-sigma", "1")["rules"] == []
+    code, text = desk.run("draft-sigma", "1", "--harmless", "1")
+    assert (code, "its own harmless example" in text) == (1, True)
+
+
+def test_sigma_rules_are_written_to_a_file(desk: Desk) -> None:
+    desk.run("scan", "--quick", desk.file("note", "a"))
+    sha = desk.json("case", "1")["files"][0]["sha256"]
+    desk.add_finding(Evidence(sha, EvidenceKind.EVENT, 4), Severity.HIGH, "Calls home")
+    target = desk.folder / "rules.yml"
+    code, text = desk.run("draft-sigma", "1", str(target))
+    assert (code, "not tried on the activity of a harmless program" in text) == (0, True)
+    assert "QueryName|endswith:\n            - 'bad.example.com'" in target.read_text()
+    assert "title: 'Names looked up in DeadDuck case 1'" in desk.run("draft-sigma", "1")[1]
 
 
 def test_version_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
