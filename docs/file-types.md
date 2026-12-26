@@ -20,6 +20,7 @@ DeadDuck decides what a file is by its contents, not by its name. Every file the
 | Archives and disk images: ZIP, 7z, RAR, tar, ISO, DEB, RPM, DMG and others | Misleading names, oversized contents | All contents |
 | Network captures (PCAP and PCAPNG) | Names looked up, connections, web requests, JA4 fingerprints, regular calls home, data hidden in names, open command lines, disguised programs | Files sent over HTTP, mail sent without encryption |
 | Reports of a CAPE sandbox (`report.json`) | What the sample did, in order. CAPE's signatures, malware names and configurations. Addresses contacted | |
+| Recordings of a Linux program by Tracee | What the program did, in order, and what stands out: programs run from memory, changed start-up files, command lines tied to the network | |
 
 A password found in an email is tried on locked archives, Office documents and PDFs in the same case. You can also give one.
 
@@ -56,3 +57,5 @@ deadduck scan invoice.exe report.json
 - **Times count from the start of the first process.** CAPE's network list has no process, so that traffic has no time.
 - Files that CAPE collected are listed with their hashes. The report does not contain the files. Scan them on their own if you need them.
 - Reports up to 256 MB are read.
+
+For Linux programs, [a recorder for a Linux guest](lab.md#6-linux-programs) makes a recording that you give to DeadDuck in the same way: `deadduck scan dropper recording.jsonl`.

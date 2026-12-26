@@ -257,6 +257,14 @@ def is_cape(head: bytes, whole: bytes) -> bool:
     return begins is not None and all(part in whole for part in CAPE)
 
 
+def is_recording(head: bytes) -> bool:
+    """Whether this is what Tracee recorded in a Linux guest, one event on each line."""
+    first = head.partition(b"\n")[0]
+    if first.startswith(b'{"deadduck_recording":'):
+        return True
+    return first.startswith(b'{"timestamp":') and b'"threadEntityId":' in first
+
+
 def by_words(head: bytes) -> str | None:
     text = as_text(head)
     if MESSAGE.match(text):
@@ -275,6 +283,8 @@ def decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> s
         return kind
     if is_cape(head, whole):
         return "sandbox/cape"
+    if is_recording(head):
+        return "sandbox/tracee"
     if guess in ZIP or guess in OLE or guess in ("pebin", "elf", "zip", "pdf", "rtf", "lnk"):
         return "unknown"  # The model saw a likeness, but the file lacks what it needs to work.
     kind = MAGIKA.get(guess)
