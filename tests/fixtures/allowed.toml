@@ -5,4 +5,7 @@
 # sha256 = "..."
 # reason = "What it is, how it was made, and why it is harmless"
 
-file = []
+[[file]]
+path = "gui/public/duck-full.webp"
+sha256 = "ccbd467a7d7f9bb25a3f78a9993798b242e0d5c71080da91c6667a15f854d2c7"
+reason = "The duck of DeadDuck's logo, shown while there are no cases. A picture, made from the project's own logo."

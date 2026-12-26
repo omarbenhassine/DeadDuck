@@ -1,8 +1,9 @@
 import { type DragEvent, useRef, useState } from "react";
 import { upload } from "./api.ts";
-import { messageOf, useAsk, useMe, useTitle } from "./hooks.ts";
-import { ProgressBar, Trouble, Verdict, working } from "./parts.tsx";
-import { caseName, many, moment, printable } from "./text.ts";
+import { FILTERS, fits, ORDERS, type Order, sorted } from "./cases.ts";
+import { messageOf, useAsk, useChoice, useMe, useTitle } from "./hooks.ts";
+import { ProgressBar, Sign, Trouble, Verdict, working } from "./parts.tsx";
+import { caseName, many, moment, printable, RESULTS } from "./text.ts";
 import type { CaseRow, Status } from "./types.ts";
 
 export function Inbox({ status }: { status: Status | undefined }) {
@@ -14,44 +15,131 @@ export function Inbox({ status }: { status: Status | undefined }) {
   if (busy !== active) setActive(busy);
   return (
     <>
-      <h1 className="unseen">Cases</h1>
       {me.role === "analyst" ? <Drop status={status} onChange={again} /> : null}
       <Trouble>{error}</Trouble>
-      {cases?.length === 0 ? (
-        <p className="empty">
-          {me.role === "analyst"
-            ? "Your cases will be listed here. Drop a file above to start one."
-            : "Cases will be listed here when somebody shares them with you."}
-        </p>
-      ) : null}
-      <ul className="cases">
-        {cases?.map((row) => (
-          <Row key={row.id} row={row} />
-        ))}
-      </ul>
+      {cases?.length === 0 ? <Nothing /> : null}
+      {cases?.length ? <List cases={cases} /> : null}
     </>
   );
 }
 
-function Row({ row }: { row: CaseRow }) {
-  const doing = working(row);
+function Nothing() {
   return (
-    <li className={row.verdict ?? "none"}>
+    <section className="nothing">
+      <img src="/duck-full.webp" alt="" width="440" height="226" />
+      <h1>No cases yet</h1>
+      <p>
+        {useMe().role === "analyst"
+          ? "Drop a file above to open your first one. DeadDuck takes it apart, says what it found, and shows the bytes behind each finding."
+          : "Cases will be listed here when somebody shares them with you."}
+      </p>
+    </section>
+  );
+}
+
+function List({ cases }: { cases: CaseRow[] }) {
+  const [filter, setFilter] = useChoice("cases-shown", FILTERS, "all");
+  const [order, setOrder] = useChoice("cases-order", Object.keys(ORDERS) as Order[], "newest");
+  const [open, setOpen] = useState(false); // only matters on a small screen
+  const shown = sorted(
+    cases.filter((row) => fits(row, filter)),
+    order,
+  );
+  return (
+    <section className="case-list" aria-label="Cases">
+      <div className="heading">
+        <h1>Cases</h1>
+        <button
+          type="button"
+          className="small-only"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          Filter and sort
+        </button>
+        <label className={open ? "choice" : "choice closed"}>
+          Sort by
+          <select value={order} onChange={(event) => setOrder(event.target.value as Order)}>
+            {Object.entries(ORDERS).map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for a form. */}
+      <div
+        className={open ? "filters choice" : "filters choice closed"}
+        role="group"
+        aria-label="Cases to show"
+      >
+        {FILTERS.map((one) => (
+          <button
+            key={one}
+            type="button"
+            aria-pressed={one === filter}
+            onClick={() => setFilter(one)}
+          >
+            {one === "all" ? null : <Sign result={one === "unfinished" ? null : one} height={16} />}
+            {one === "all" ? "All" : one === "unfinished" ? "Not finished" : RESULTS[one][0]}
+            <span className="soft">{cases.filter((row) => fits(row, one)).length}</span>
+          </button>
+        ))}
+      </div>
+      {shown.length ? (
+        <ul className="cases">
+          {shown.map((row) => (
+            <Row key={row.id} row={row} />
+          ))}
+        </ul>
+      ) : (
+        <p className="empty">
+          No case fits this filter now.{" "}
+          <button type="button" onClick={() => setFilter("all")}>
+            Show all cases
+          </button>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Row({ row }: { row: CaseRow }) {
+  return (
+    <li>
       <a href={`#/case/${row.id}`}>
         <span className="number">{caseName(row.id)}</span>
         <span className="name">{printable(row.title, 120)}</span>
-        <Verdict result={row.verdict} />
-        <span className="detail">
-          {many(row.files, "file")}
-          {row.not_checked ? `, ${many(row.not_checked, "gap")} in the checks` : ""}
+        <span className="result">
+          <Verdict result={row.verdict} />
+          {row.confidence ? <span className="soft">{row.confidence} confidence</span> : null}
         </span>
-        <span className={row.work.error ? "doing failed" : "doing"}>
-          {printable(doing, 300)}
-          <ProgressBar {...row} />
-        </span>
+        <Covered row={row} />
+        <span className="soft">{many(row.files, "file")}</span>
         <time dateTime={row.created}>{moment(row.created)}</time>
       </a>
     </li>
+  );
+}
+
+/** How far the checks came. */
+function Covered({ row }: { row: CaseRow }) {
+  const doing = working(row);
+  if (doing) {
+    return (
+      <span className={row.work.error ? "covered failed" : "covered"}>
+        {printable(doing, 300)}
+        <ProgressBar {...row} />
+      </span>
+    );
+  }
+  if (!row.not_checked) return <span className="covered soft">Everything was checked</span>;
+  return (
+    <span className="covered gaps">
+      <Sign result="suspicious" height={16} />
+      {many(row.not_checked, "gap")} in the checks
+    </span>
   );
 }
 
@@ -110,6 +198,9 @@ function Drop({ status, onChange }: { status: Status | undefined; onChange: () =
         onDragLeave={() => setOver(false)}
         onDrop={drop}
       >
+        <svg className="sign" aria-hidden="true" viewBox="0 0 20 20" width="26" height="26">
+          <path d="M10 14V3M5.500 7.500 10 3l4.500 4.500M3 13v4h14v-4" />
+        </svg>
         <p>
           <strong>Drop suspicious files here</strong>
           <span>
