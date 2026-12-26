@@ -65,7 +65,8 @@ def read(data: bytes) -> Message:
     ]
     if not message.headers:
         message.damage.append("the message has no headers")
-    _parts(source, message)
+    else:  # Without headers there are no parts, and the text would be the same file again.
+        _parts(source, message)
     return message
 
 

@@ -13,7 +13,7 @@ DeadDuck decides what a file is by its contents, not by its name. Every file the
 | Office documents, old and new, OpenDocument | Macros, Excel 4 macros, outside templates, embedded objects, DDE | Macros, embedded files |
 | RTF and OneNote | Objects that exploit old Word versions, hidden attachments | Objects and attachments |
 | PDF | Scripts, actions that run by themselves, forms, attachments | Scripts, attachments |
-| Email (EML and Outlook MSG) | Sender checks, misleading links and names, passwords in the text | Text, attachments |
+| Email (EML and Outlook MSG) and web pages saved as MHT | Sender checks, misleading links and names, passwords in the text | Text, attachments |
 | Shortcuts (LNK and URL) | The real command, blank padding, misleading icons, network paths | The command as a script, attached data |
 | Scripts: PowerShell, JavaScript, VBScript, batch, HTA, WSF, shell, Python and compiled Python | Hiding tricks, downloads, starting programs, turned-off protection | Decoded content |
 | Web pages and SVG | Hidden downloads, login forms that send data elsewhere, redirects | Scripts, files built into the page |

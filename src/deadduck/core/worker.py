@@ -133,6 +133,7 @@ class Runner:
         options = [
             *("--rm", "--interactive", "--name", name, "--label", "deadduck=worker"),
             *("--pull", "never", "--log-driver", "none"),
+            *("--env", f"DEADDUCK_SAMPLE_SIZE={sample_size}"),
             *("--network", "none", "--read-only"),
             *("--user", "1000:1000", "--cap-drop", "ALL", "--cap-add", "SYS_CHROOT"),
             *("--security-opt", "no-new-privileges", "--security-opt", f"seccomp={seccomp}"),

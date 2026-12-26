@@ -4,10 +4,12 @@ import { FilePanel } from "./FilePanel.tsx";
 import { useAction, useAsk, useTitle } from "./hooks.ts";
 import { ProgressBar, Trouble, working } from "./parts.tsx";
 import { Report } from "./Report.tsx";
-import { Addresses, Checks, Findings, Reasons, Related } from "./sections.tsx";
+import { Addresses, Checks, Findings, LeftOut, Reasons, Related } from "./sections.tsx";
 import { caseName, many, moment, printable, RESULTS, size } from "./text.ts";
 import { rows } from "./tree.ts";
 import type { CaseView, Progress } from "./types.ts";
+
+const MAX_TREE = 2000;
 
 const TABS = [
   ["", "Why"],
@@ -93,6 +95,7 @@ function Pane(props: { view: CaseView; tab: string; sha256: string; place: strin
 }
 
 function Tree({ view, chosen }: { view: CaseView; chosen: string }) {
+  const all = rows(view.files);
   const strongest = new Map<string, string>();
   for (const level of ["low", "medium", "high"]) {
     for (const item of view.findings) if (item.severity === level) strongest.set(item.file, level);
@@ -100,29 +103,28 @@ function Tree({ view, chosen }: { view: CaseView; chosen: string }) {
   return (
     <nav className="tree" aria-label="Files of the case">
       <ul>
-        {rows(view.files)
-          .slice(0, 2000)
-          .map(({ key, file, place, depth, again }) => (
-            <li key={key} style={{ paddingInlineStart: `${Math.min(depth, 10) * 1.1}rem` }}>
-              <a
-                href={`#/case/${view.case.id}/file/${file.sha256}`}
-                aria-current={file.sha256 === chosen ? "true" : undefined}
-              >
-                <span className={`mark ${strongest.get(file.sha256) ?? ""}`}>
-                  {strongest.has(file.sha256) ? (
-                    <span className="unseen">{strongest.get(file.sha256)} severity: </span>
-                  ) : null}
-                </span>
-                <span className="name">{printable(place.name, 80) || "no name"}</span>
-                <span className="soft">
-                  {file.type ?? "not identified"}, {size(file.size)}
-                  {place.how === "decoded" ? ", decoded" : ""}
-                  {again ? ", shown above" : ""}
-                </span>
-              </a>
-            </li>
-          ))}
+        {all.slice(0, MAX_TREE).map(({ key, file, place, depth, again }) => (
+          <li key={key} style={{ paddingInlineStart: `${Math.min(depth, 10) * 1.1}rem` }}>
+            <a
+              href={`#/case/${view.case.id}/file/${file.sha256}`}
+              aria-current={file.sha256 === chosen ? "true" : undefined}
+            >
+              <span className={`mark ${strongest.get(file.sha256) ?? ""}`}>
+                {strongest.has(file.sha256) ? (
+                  <span className="unseen">{strongest.get(file.sha256)} severity: </span>
+                ) : null}
+              </span>
+              <span className="name">{printable(place.name, 80) || "no name"}</span>
+              <span className="soft">
+                {file.type ?? "not identified"}, {size(file.size)}
+                {place.how === "decoded" ? ", decoded" : ""}
+                {again ? ", shown above" : ""}
+              </span>
+            </a>
+          </li>
+        ))}
       </ul>
+      <LeftOut count={all.length - MAX_TREE} />
     </nav>
   );
 }

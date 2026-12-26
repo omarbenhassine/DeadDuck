@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import socket
 import sys
 import webbrowser
 from pathlib import Path
@@ -327,6 +328,14 @@ def test_links_in_words() -> None:
     assert said("capability", "9 of 9").endswith("(9 of 9 abilities)")
     assert said("import-hash", "ab\x1b") == "a.exe: same import hash ab\\u{1b}, like bbbbbbbbbbbb"
     assert said("domain", "bad.example") == "domain bad[.]example"
+
+
+def test_gui_on_a_port_that_is_taken(desk: Desk) -> None:
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        code, printed = desk.run("gui", "--no-browser", "--port", str(other.getsockname()[1]))
+    assert code == 1
+    assert "in use" in printed
+    assert "Traceback" not in printed
 
 
 def test_gui_prints_its_address_and_stops(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:

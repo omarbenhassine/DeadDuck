@@ -188,6 +188,8 @@ SCRIPTS = [
     ("script/batch", rb"^\s*(?:powershell|cmd|certutil|mshta|rundll32|regsvr32|curl)(?:\.exe)?\s"),
 ]
 # A block of headers that names a sender and a subject.
+# How every message begins: with the name of a header, or the "From " of a mailbox file.
+HEADER = re.compile(rb"\s*(?:From |[!-9;-~]+[ \t]*:)")
 MESSAGE = re.compile(
     rb"(?=(?:[\w-]+:[^\n]*\n(?:[ \t][^\n]*\n)*)*?from:)"
     rb"(?=(?:[\w-]+:[^\n]*\n(?:[ \t][^\n]*\n)*)*?subject:)",
@@ -268,6 +270,8 @@ def decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> s
         kind = {"code": "code/", "image": "image/", "audio": "audio/", "video": "video/"}.get(
             group, "data/"
         ) + (name or "unknown")
+    if kind == "email/eml" and not HEADER.match(as_text(head)):
+        return "text/plain"  # A quoted message inside a text is no message.
     if kind in ("web/html", "text/xml", "script/vbscript"):
         found = by_words(head)
         if found in ("script/hta", "script/wsf", "web/svg"):

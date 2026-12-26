@@ -1,7 +1,7 @@
 name = "email"
-version = "1.0.0"
+version = "1.0.1"
 contract = 1
-accepts = ["email/*"]
+accepts = ["email/*", "web/mht"]
 level = "L2"
 licence = "MIT"
 produces = ["facts", "finding", "indicator", "artefact"]

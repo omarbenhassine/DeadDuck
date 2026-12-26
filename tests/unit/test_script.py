@@ -49,6 +49,9 @@ PS, JS, VBS, BAT = (f"script/{name}" for name in ("powershell", "javascript", "v
         (BAT, 'set "a=XpowerY"\n%a:~1,5%%a:~-1%', 'set "a=XpowerY"\npowerY'),
         (BAT, "set a=pZZower\n%a:zz=%shell", "set a=pZZower\npowershell"),
         (BAT, "echo %PATH%", "echo %PATH%"),
+        # A value that contains its own old one must not grow with every pass.
+        (BAT, "set P=C:\\a;%P%\necho %P%", "set P=C:\\a;%P%\necho %P%"),
+        (BAT, "set a=%TEMP%\\x\nstart %a%", "set a=%TEMP%\\x\nstart %TEMP%\\x"),
     ],
 )
 def test_tricks_are_undone(kind: str, script: str, expected: str) -> None:
