@@ -17,8 +17,8 @@ from deadduck.cli.doctor import examine
 from deadduck.core import report, stix
 from deadduck.core.code import Code, all_code
 from deadduck.core.compare import describe, related
-from deadduck.core.model import Case, JobState, Notes
-from deadduck.core.overview import as_json
+from deadduck.core.model import Answer, Case, JobState, Notes
+from deadduck.core.overview import as_json, describe_suggestion
 from deadduck.core.schedule import CaseLimits
 from deadduck.core.text import printable, refanged
 from deadduck.core.workspace import UnfitError, Workspace
@@ -29,6 +29,7 @@ MAX_PART = MB
 MAX_FILES = 200  # in one upload
 MAX_FOUND = 200
 MAX_NOTES = 50_000
+JUDGE = "the analyst (web interface)"
 
 
 class Problem(Exception):
@@ -138,6 +139,11 @@ class Service:
                     self.decompile,
                 ),
                 ("GET", r"/cases/(?P<case>\d{1,9})/code/(?P<file>[0-9a-f]{64})", self.code),
+                (
+                    "PUT",
+                    r"/cases/(?P<case>\d{1,9})/suggestions/(?P<number>\d{1,9})",
+                    self.judge,
+                ),
                 ("GET", r"/cases/(?P<case>\d{1,9})/notes", self.notes),
                 ("PUT", r"/cases/(?P<case>\d{1,9})/notes", self.save_notes),
                 ("GET", r"/cases/(?P<case>\d{1,9})/report\.(?P<kind>html|json|stix)", self.report),
@@ -333,6 +339,17 @@ class Service:
         removed = workspace.purge(found)
         self._line.forget(found.id)
         return {"case": found.id, "samples_deleted": removed}
+
+    def judge(self, workspace: Workspace, request: Request, case: str, number: str) -> Any:
+        """What the analyst says to something that an AI suggested."""
+        found = self._case(workspace, case)
+        state = request.json().get("state")
+        if state not in [answer.value for answer in Answer]:
+            raise Problem(400, "state must be waiting, accepted or dismissed")
+        if int(number) not in {made.id for made in workspace.db.suggestions(found.id)}:
+            raise Problem(404, f"this case has no suggestion {int(number)}")
+        workspace.db.decide_suggestion(int(number), Answer(state), JUDGE)
+        return [describe_suggestion(made) for made in workspace.db.suggestions(found.id)]
 
     # Reports
 

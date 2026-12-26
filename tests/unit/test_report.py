@@ -71,6 +71,7 @@ def case(count: int = 1, result: str = "suspicious") -> dict[str, Any]:
             }
         ],
         "behaviour": [],
+        "suggestions": [],
         "detonations": [],
     }
 

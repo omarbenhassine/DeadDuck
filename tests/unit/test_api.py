@@ -465,6 +465,29 @@ def test_reports_with_notes(desk: Desk) -> None:
         assert desk.refused("PUT", "/cases/1/notes", odd)[0] == 400
 
 
+def test_suggestions_are_judged_and_only_accepted_ones_reported(desk: Desk) -> None:
+    desk.upload(("a", b"one"))
+    desk.finished(1)
+    with desk.open() as workspace:
+        for claim in ("It <b>steals</b>", "It is safe"):
+            workspace.db.add_suggestion(1, claim, ["F-1"], "a model")
+    assert b"steals" not in desk.raw("GET", "/api/cases/1/report.html")[2]
+    before = desk.ask("GET", "/cases/1")["verdict"]
+    path = "/cases/1/suggestions"
+    first, second = desk.ask("PUT", f"{path}/1", {"state": "accepted"})
+    assert (first["state"], second["state"]) == ("accepted", "waiting")
+    assert first["decided_by"] == "the analyst (web interface)"
+    content = desk.raw("GET", "/api/cases/1/report.html")[2]
+    assert b"It &lt;b&gt;steals&lt;/b&gt;" in content
+    assert b"accepted by the analyst" in content
+    assert b"It is safe" not in content
+    view = json.loads(desk.raw("GET", "/api/cases/1/report.json")[2])
+    assert [item["id"] for item in view["suggestions"]] == [1]
+    assert desk.ask("GET", "/cases/1")["verdict"] == before
+    assert desk.refused("PUT", f"{path}/1", {"state": "true"})[0] == 400
+    assert desk.refused("PUT", f"{path}/3", {"state": "accepted"})[0] == 404
+
+
 def test_plugins_are_listed(desk: Desk) -> None:
     assert {plugin["name"] for plugin in desk.ask("GET", "/plugins")} == {p.name for p in ALL}
 

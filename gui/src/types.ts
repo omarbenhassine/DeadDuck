@@ -107,6 +107,16 @@ export interface CaseView extends Progress {
   runs: Run[];
   detonations: Detonation[];
   events: number;
+  suggestions: Suggestion[];
+}
+
+/** What an AI claims. It is no finding. */
+export interface Suggestion {
+  id: number;
+  claim: string;
+  cites: string[];
+  source: string;
+  state: "waiting" | "accepted" | "dismissed";
 }
 
 /** A file that was sent to a sandbox. */

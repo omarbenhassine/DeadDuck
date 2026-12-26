@@ -18,6 +18,9 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from deadduck import __version__
+from deadduck.ai import models
+from deadduck.ai.explain import explain
+from deadduck.ai.models import ModelError
 from deadduck.api.server import Server
 from deadduck.cli import show
 from deadduck.cli.doctor import examine
@@ -183,6 +186,7 @@ def build_parser() -> argparse.ArgumentParser:
     claims.add_argument("case")
     claims.add_argument("--accept", type=_count, action="append", default=[], metavar="NUMBER")
     claims.add_argument("--dismiss", type=_count, action="append", default=[], metavar="NUMBER")
+    add("explain", "Ask your AI model what a case means, see docs/ai.md").add_argument("case")
     mcp = add("mcp", "Serve the shared cases to an AI program that starts this command")
     mcp.add_argument(
         "--harmless",
@@ -243,6 +247,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         DatabaseError,
         DraftError,
         ManifestError,
+        ModelError,
         OSError,
         RefusedError,
         SandboxError,
@@ -814,6 +819,30 @@ def _suggestions(workspace: Workspace, asked: Any) -> int:
     return 0
 
 
+def _explain(workspace: Workspace, asked: Any) -> int:
+    case = _case(workspace, asked.case)
+    settings = models.load(workspace.home)
+    ticker = _Ticker()
+    ticker.say(f"Case {show.case_name(case.id)}: waiting for {printable(settings.name, 60)}")
+    try:
+        made = explain(workspace, case, settings)
+    finally:
+        ticker.say()
+    kept = [describe_suggestion(item) for item in made.kept]
+    if asked.json:
+        _print_json(
+            {
+                "suggestions": kept,
+                "thrown_away": list(made.thrown_away),
+                "not_shown_to_the_model": made.left_out,
+                "orders_to_an_ai": made.orders,
+            }
+        )
+    else:
+        _print(show.explained(made, kept))
+    return 0 if kept else 1
+
+
 def _mcp(workspace: Workspace, asked: Any) -> int:
     for folder in asked.harmless:
         if not folder.exists():
@@ -926,6 +955,7 @@ COMMANDS = {
     "share": _share,
     "unshare": _unshare,
     "suggestions": _suggestions,
+    "explain": _explain,
     "mcp": _mcp,
     "purge": _purge,
     "gui": _gui,

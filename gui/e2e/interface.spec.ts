@@ -208,3 +208,26 @@ test("other files have no code to show", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 2, name: "Contents" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Take it apart" })).toHaveCount(0);
 });
+
+test("what an AI suggests is marked, and judged by the analyst", async ({ page }) => {
+  await open(page, `suggested evil ${Math.random()}`);
+  const verdict = page.getByRole("region", { name: "Verdict" });
+  await expect(verdict).toContainText("Malicious");
+  await page.getByRole("link", { name: "AI suggestions" }).click();
+  const item = page.locator(".suggestions li");
+  await expect(item).toContainText("AI suggestion, unconfirmed");
+  await expect(item).toContainText("Evil <img src=x onerror=alert(1)>\\u{202e}");
+  await item.getByRole("button", { name: "Accept" }).click();
+  await expect(item).toContainText("AI suggestion, accepted");
+  await item.getByRole("button", { name: "Undo" }).click();
+  await item.getByRole("button", { name: "Dismiss" }).click();
+  await expect(item).toContainText("AI suggestion, dismissed");
+  await expect(verdict).toContainText("Malicious");
+  await item.getByRole("link", { name: /^F-/ }).click();
+  await expect(page.locator("mark")).toHaveText("evil");
+});
+
+test("a case without suggestions does not mention them", async ({ page }) => {
+  await open(page, "nobody said anything");
+  await expect(page.getByRole("link", { name: "AI suggestions" })).toHaveCount(0);
+});

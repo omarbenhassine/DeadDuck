@@ -25,10 +25,11 @@ from deadduck.core.model import (
     Run,
     Severity,
 )
+from deadduck.core.untrusted import NOTICE, WARNING
 from deadduck.core.workspace import Workspace
 from deadduck.mcp import tools as desk_tools
 from deadduck.mcp.protocol import LONGEST_LINE, META, MODERN, Server
-from deadduck.mcp.tools import INSTRUCTIONS, NOTICE, Desk
+from deadduck.mcp.tools import INSTRUCTIONS, Desk
 
 from .test_schedule import ALL, INSPECT, FakeAnalyser
 from .test_yara_draft import FakeRunner
@@ -285,6 +286,13 @@ def test_evidence_is_short_clean_and_marked(office: Office) -> None:
     assert office.call("get_evidence", case=1, cite=event["cite"])["evidence"][0]["number"] == 31
     for cite in ("F-99", "E-1-99", "E-99-31", "31", "F-1 "):
         assert "no such finding" in office.refused("get_evidence", case=1, cite=cite)
+
+
+def test_orders_in_a_sample_are_pointed_out(office: Office) -> None:
+    office.case("a")
+    assert "warning" not in office.call("get_case", case=1)
+    office.find(office.case("b"), (EvidenceKind.OFFSET, 0, 1))
+    assert office.call("get_case", case=2)["warning"] == WARNING
 
 
 def test_long_lists_come_in_pages(office: Office) -> None:

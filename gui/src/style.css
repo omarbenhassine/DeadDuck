@@ -721,3 +721,15 @@ details h3 {
     transition: border-color 0.12s;
   }
 }
+
+.suggestions {
+  list-style: none;
+  padding: 0;
+}
+.suggestions li {
+  border-top: 1px solid var(--line);
+  padding-block: 0.8rem;
+}
+.suggestions .dismissed p {
+  text-decoration: line-through;
+}

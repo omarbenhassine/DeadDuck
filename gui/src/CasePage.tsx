@@ -5,6 +5,7 @@ import { FilePanel } from "./FilePanel.tsx";
 import { useAction, useAsk, useTitle } from "./hooks.ts";
 import { ProgressBar, Trouble, working } from "./parts.tsx";
 import { Report } from "./Report.tsx";
+import { Suggestions } from "./Suggestions.tsx";
 import { Addresses, Checks, Findings, LeftOut, Reasons, Related } from "./sections.tsx";
 import { caseName, many, moment, printable, RESULTS, size } from "./text.ts";
 import { rows } from "./tree.ts";
@@ -17,6 +18,7 @@ const TABS = [
   ["findings", "Findings"],
   ["behaviour", "Behaviour"],
   ["addresses", "Addresses"],
+  ["suggestions", "AI suggestions"],
   ["related", "Related cases"],
   ["checks", "Checks"],
   ["report", "Report"],
@@ -48,6 +50,9 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
   };
   const [tab = "", sha256 = ""] = rest;
   const ran = view.events > 0 || view.detonations.length > 0;
+  const hidden = new Set<string>();
+  if (!ran) hidden.add("behaviour");
+  if (!view.suggestions.length) hidden.add("suggestions");
   const [result, meaning] = RESULTS[view.verdict.result];
   return (
     <>
@@ -69,7 +74,7 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
         <Tree view={view} chosen={tab === "file" ? sha256 : ""} />
         <div className="pane">
           <nav className="tabs" aria-label="Parts of the case">
-            {TABS.filter(([name]) => name !== "behaviour" || ran).map(([name, title]) => (
+            {TABS.filter(([name]) => !hidden.has(name)).map(([name, title]) => (
               <a
                 key={name}
                 href={`#/case/${id}${name && `/${name}`}`}
@@ -79,7 +84,14 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
               </a>
             ))}
           </nav>
-          <Pane view={view} tab={tab} sha256={sha256} place={rest.slice(2)} onChange={changed} />
+          <Pane
+            view={view}
+            tab={tab}
+            sha256={sha256}
+            place={rest.slice(2)}
+            onChange={changed}
+            again={again}
+          />
         </div>
       </div>
     </>
@@ -92,6 +104,7 @@ function Pane(props: {
   sha256: string;
   place: string[];
   onChange: () => void;
+  again: () => void;
 }) {
   const { view, tab, sha256 } = props;
   if (tab === "findings") return <Findings view={view} />;
@@ -100,6 +113,7 @@ function Pane(props: {
     return <Behaviour key={place.join()} view={view} place={place} />;
   }
   if (tab === "addresses") return <Addresses view={view} />;
+  if (tab === "suggestions") return <Suggestions view={view} again={props.again} />;
   if (tab === "related") return <Related view={view} />;
   if (tab === "checks") return <Checks view={view} />;
   if (tab === "report") return <Report view={view} />;

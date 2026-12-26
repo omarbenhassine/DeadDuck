@@ -90,6 +90,7 @@ def chosen(view: dict[str, Any], notes: Notes) -> dict[str, Any]:
         "left_out": len(view["findings"]) - len(findings),
         "verdict": {**view["verdict"], **reasons},
         "findings": findings,
+        "suggestions": [item for item in view["suggestions"] if item["state"] == "accepted"],
     }
 
 
@@ -134,6 +135,7 @@ def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
         yield from _list("ul", (text(line, 400) for line in verdict["not_checked"]))
     else:
         yield "<p>Every check that applies to these files ran to the end.</p>"
+    yield from _suggestions(view)
     yield from _behaviour(view)
     yield from _files(view)
     yield from _findings(view)
@@ -146,6 +148,22 @@ def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
     )
     yield "</body>"
     yield "</html>"
+
+
+def _suggestions(view: dict[str, Any]) -> Iterator[str]:
+    """Only what the analyst accepted, and never without saying where it came from."""
+    accepted = [item for item in view["suggestions"] if item["state"] == "accepted"]
+    if accepted:
+        yield "<h2>Suggested by an AI, and accepted by the analyst</h2>"
+        yield "<p>These claims did not count for the verdict.</p>"
+        yield from _list(
+            "ul",
+            (
+                f"{text(item['claim'], 600)} "
+                f'<span class="soft">Rests on {text(", ".join(item["cites"]))}.</span>'
+                for item in accepted
+            ),
+        )
 
 
 def _date(moment: str) -> str:
