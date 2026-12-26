@@ -1,7 +1,7 @@
 """Prints cases, files and findings. Everything from a sample goes through ``printable``."""
 
 import json
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +72,20 @@ def sigma_draft(made: SigmaDraft, text: str, target: Path | None) -> Iterator[st
     yield f"Wrote {target}. It is a draft: read it first" if target else "This is a draft."
 
 
+def suggestions(made: Sequence[dict[str, Any]]) -> Iterator[str]:
+    """What an AI claims, always marked as that."""
+    if not made:
+        yield "No AI has suggested anything about this case."
+    for item in made:
+        if item["state"] == "waiting":
+            state = "AI suggestion, unconfirmed"
+        else:
+            state = f"AI suggestion, {item['state']} by {printable(item['decided_by'], 60)}"
+        yield f"{item['id']:>4}  {state}"
+        yield f"      {printable(item['claim'], 500)}"
+        yield f"      rests on {', '.join(item['cites'])}, from {printable(item['source'], 80)}"
+
+
 def files(count: int) -> str:
     return "1 file" if count == 1 else f"{count} files"
 
@@ -108,6 +122,10 @@ def summary(view: dict[str, Any], *, colour: bool, seconds: float | None = None)
         yield ""
         yield "SANDBOX"
         yield from sandbox(view)
+    if waiting := sum(item["state"] == "waiting" for item in view["suggestions"]):
+        yield ""
+        read = f"deadduck suggestions {case_name(case['id'])}"
+        yield f"AI SUGGESTIONS, UNCONFIRMED: {waiting}. Read them: {read}"
     if step := next_step(view):
         yield ""
         yield f"NEXT  {step}"

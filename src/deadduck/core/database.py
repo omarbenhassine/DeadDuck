@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Self
 
 from deadduck.core.model import (
+    Answer,
     Appearance,
     Artefact,
     Case,
@@ -36,6 +37,7 @@ from deadduck.core.model import (
     Run,
     Severity,
     Step,
+    Suggestion,
     Verdict,
     now,
 )
@@ -292,8 +294,13 @@ class Database:
         )
         return [(row[0], row[1], row[2], row[3], row[4]) for row in rows]
 
-    def search(self, text: str, limit: int) -> list[tuple[str, str, str, int]]:
-        """Where a text turns up in any case: what kind of place, the text, the file, the case."""
+    def search(
+        self, text: str, limit: int, cases: Sequence[int] | None = None
+    ) -> list[tuple[str, str, str, int]]:
+        """Where a text turns up: what kind of place, the text, the file, the case.
+
+        ``cases`` are the only ones to look in, or None for all.
+        """
         pattern = "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
         parts = [
             "SELECT 'title', title, '', id FROM cases WHERE title LIKE :like ESCAPE '\\'",
@@ -312,9 +319,12 @@ class Database:
             " JOIN runs ON runs.id = run_id JOIN appearances USING (artefact)"
             " WHERE :text GLOB 'T[0-9][0-9][0-9][0-9]*' AND attack LIKE :like ESCAPE '\\'",
         ]
+        chosen = None if cases is None else json.dumps(list(cases))
         rows = self._db.execute(
-            " UNION ".join(parts) + " ORDER BY 4 DESC, 1, 2 LIMIT :limit",
-            {"like": pattern, "text": text, "limit": limit},
+            f"SELECT * FROM ({' UNION '.join(parts)})"  # noqa: S608 - fixed texts only
+            " WHERE :cases IS NULL OR id IN (SELECT value FROM json_each(:cases))"
+            " ORDER BY id DESC, 1, 2 LIMIT :limit",
+            {"like": pattern, "text": text, "limit": limit, "cases": chosen},
         )
         return [(row[0], row[1], row[2], row[3]) for row in rows]
 
@@ -400,6 +410,64 @@ class Database:
             )
             for row in rows
         ]
+
+    # AI programs
+
+    def share(self, case_id: int, who: str) -> None:
+        """Let AI programs read a case."""
+        with self._change():
+            self._db.execute(
+                "INSERT OR REPLACE INTO shares (case_id, who, at) VALUES (?, ?, ?)",
+                (case_id, who, now().isoformat()),
+            )
+
+    def unshare(self, case_id: int) -> None:
+        with self._change():
+            self._db.execute("DELETE FROM shares WHERE case_id = ?", (case_id,))
+
+    def shared_cases(self) -> list[int]:
+        return [row[0] for row in self._db.execute("SELECT case_id FROM shares ORDER BY case_id")]
+
+    def add_suggestion(
+        self, case_id: int, claim: str, cites: Sequence[str], source: str
+    ) -> Suggestion:
+        made = now()
+        with self._change():
+            number = self._insert(
+                "INSERT INTO suggestions (case_id, claim, cites, source, created)"
+                " VALUES (?, ?, ?, ?, ?)",
+                case_id,
+                claim,
+                json.dumps(list(cites)),
+                source,
+                made.isoformat(),
+            )
+        return Suggestion(number, case_id, claim, tuple(cites), source, made)
+
+    def suggestions(self, case_id: int) -> list[Suggestion]:
+        rows = self._db.execute(
+            "SELECT * FROM suggestions WHERE case_id = ? ORDER BY id", (case_id,)
+        )
+        return [
+            Suggestion(
+                row["id"],
+                row["case_id"],
+                row["claim"],
+                tuple(json.loads(row["cites"])),
+                row["source"],
+                datetime.fromisoformat(row["created"]),
+                Answer(row["state"]),
+                row["decided_by"],
+            )
+            for row in rows
+        ]
+
+    def decide_suggestion(self, number: int, answer: Answer, who: str) -> None:
+        with self._change():
+            self._db.execute(
+                "UPDATE suggestions SET state = ?, decided_by = ? WHERE id = ?",
+                (answer, who, number),
+            )
 
     def _request(self, row: sqlite3.Row) -> Request:
         steps = self._db.execute(

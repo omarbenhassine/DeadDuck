@@ -26,6 +26,7 @@ from deadduck.core.compare import describe, related
 from deadduck.core.database import DatabaseError
 from deadduck.core.gate import Action, Gate, RefusedError, State
 from deadduck.core.model import (
+    Answer,
     Case,
     Detonation,
     DetonationState,
@@ -34,7 +35,12 @@ from deadduck.core.model import (
     Request,
     Result,
 )
-from deadduck.core.overview import describe_event, describe_finding, describe_request
+from deadduck.core.overview import (
+    describe_event,
+    describe_finding,
+    describe_request,
+    describe_suggestion,
+)
 from deadduck.core.plugin import ManifestError
 from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
 from deadduck.core.store import StoreError
@@ -42,6 +48,8 @@ from deadduck.core.text import printable, refanged
 from deadduck.core.worker import WorkerError
 from deadduck.core.workspace import UnfitError, Workspace, default_home, with_passwords
 from deadduck.core.yara_draft import DraftError
+from deadduck.mcp.protocol import Server as McpServer
+from deadduck.mcp.tools import INSTRUCTIONS, Desk
 from deadduck.sandbox.cape import Cape
 from deadduck.sandbox.detonate import Detonator, plan
 from deadduck.sandbox.settings import MODES, WORD, SandboxError, load
@@ -169,6 +177,21 @@ def build_parser() -> argparse.ArgumentParser:
     approve = add_work("approve", "Read a request, and carry it out if you agree")
     approve.add_argument("request", type=_count)
     add("refuse", "Turn a request down").add_argument("request", type=_count)
+    add("share", "Let AI programs read a case, see docs/ai.md").add_argument("case")
+    add("unshare", "Stop letting AI programs read a case").add_argument("case")
+    claims = add("suggestions", "List what an AI suggested about a case, and judge it")
+    claims.add_argument("case")
+    claims.add_argument("--accept", type=_count, action="append", default=[], metavar="NUMBER")
+    claims.add_argument("--dismiss", type=_count, action="append", default=[], metavar="NUMBER")
+    mcp = add("mcp", "Serve the shared cases to an AI program that starts this command")
+    mcp.add_argument(
+        "--harmless",
+        action="append",
+        default=[],
+        type=Path,
+        metavar="FOLDER",
+        help="try drafted YARA rules on every file in here",
+    )
     purge = add("purge", "Delete a case and its samples for good")
     purge.add_argument("case")
     purge.add_argument("--yes", action="store_true", help="do not ask")
@@ -751,6 +774,66 @@ def _refuse(workspace: Workspace, asked: Any) -> int:
     return 0
 
 
+def _share(workspace: Workspace, asked: Any) -> int:
+    case = _case(workspace, asked.case)
+    _require_person()
+    number = show.case_name(case.id)
+    print(f"Case {number}  {printable(case.title, 80)}")
+    print("An AI program will read its findings, file names, texts from the samples and code.")
+    print("It may send them to the company that runs the AI. It never gets the samples themselves.")
+    if input("Share this case? Type yes: ").strip() != "yes":
+        print("Nothing was shared.")
+        return 1
+    workspace.db.share(case.id, _who())
+    print(f"Case {number} is shared. To stop: deadduck unshare {number}")
+    return 0
+
+
+def _unshare(workspace: Workspace, asked: Any) -> int:
+    case = _case(workspace, asked.case)
+    workspace.db.unshare(case.id)
+    print(f"Case {show.case_name(case.id)} is not shared. What an AI has read, it may have kept.")
+    return 0
+
+
+def _suggestions(workspace: Workspace, asked: Any) -> int:
+    case = _case(workspace, asked.case)
+    known = {made.id for made in workspace.db.suggestions(case.id)}
+    if wrong := [n for n in (*asked.accept, *asked.dismiss) if n not in known]:
+        raise UsageError(f"case {asked.case} has no suggestion {wrong[0]}")
+    if asked.accept or asked.dismiss:
+        _require_person()
+    for numbers, answer in ((asked.accept, Answer.ACCEPTED), (asked.dismiss, Answer.DISMISSED)):
+        for number in numbers:
+            workspace.db.decide_suggestion(number, answer, _who())
+    made = [describe_suggestion(item) for item in workspace.db.suggestions(case.id)]
+    if asked.json:
+        _print_json(made)
+    else:
+        _print(show.suggestions(made))
+    return 0
+
+
+def _mcp(workspace: Workspace, asked: Any) -> int:
+    for folder in asked.harmless:
+        if not folder.exists():
+            raise UsageError(f"there is no folder {folder}")
+    home = workspace.home
+    source, target = sys.stdin.buffer, sys.stdout.buffer
+    sys.stdout = sys.stderr  # Nothing but messages may go to the AI program.
+    desk = Desk(lambda: Workspace(home), asked.harmless)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    try:
+        tools = desk.tools()
+        McpServer(tools, INSTRUCTIONS, lambda text: print(text, file=sys.stderr)).serve(
+            source, target
+        )
+    finally:
+        desk.close()
+        sys.stdout = sys.__stdout__
+    return 0
+
+
 def _who() -> str:
     try:
         return f"{getpass.getuser()} (command line)"
@@ -840,6 +923,10 @@ COMMANDS = {
     "approvals": _approvals,
     "approve": _approve,
     "refuse": _refuse,
+    "share": _share,
+    "unshare": _unshare,
+    "suggestions": _suggestions,
+    "mcp": _mcp,
     "purge": _purge,
     "gui": _gui,
     "plugins": _plugins,
