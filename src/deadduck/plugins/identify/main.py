@@ -73,7 +73,7 @@ def main() -> None:
                 kept.append([start, encoding, value[:300]])
                 used += len(value[:300]) + 30
             # A report is full of the sandbox's own addresses. Its plugin knows which ones matter.
-            if result.type == "sandbox/cape":
+            if result.type.startswith("sandbox/"):
                 continue
             for kind, indicator in text.indicators(value):
                 found += 1

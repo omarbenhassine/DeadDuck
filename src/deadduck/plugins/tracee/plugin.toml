@@ -1,0 +1,15 @@
+name = "tracee"
+version = "1.0.0"
+contract = 1
+accepts = ["sandbox/tracee"]
+level = "L1"
+licence = "MIT"
+produces = ["facts", "finding", "indicator", "event"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.tracee.main"]
+
+[limits]
+seconds = 180
+memory_mb = 2048
+output_mb = 32
+files = 10

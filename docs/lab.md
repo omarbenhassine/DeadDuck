@@ -105,3 +105,24 @@ What they do:
 1. In a guest, leave a file on the desktop
 2. Let CAPE run any harmless file
 3. Look at the guest again. Your file must be gone
+
+## 6. Linux programs
+
+DeadDuck does not start Linux programs for you. [`tools/lab/linux_guest.py`](../tools/lab/linux_guest.py) runs one inside a Linux guest and records what it does with [Tracee](https://github.com/aquasecurity/tracee), which watches from the guest's kernel.
+
+Prepare the guest once:
+
+1. Install Ubuntu 24.04 in a guest on the same isolated network, with a fixed address
+2. Get `tracee-x86_64.v0.24.1.tar.gz` from [Tracee's releases](https://github.com/aquasecurity/tracee/releases/tag/v0.24.1). Compare its SHA-256: `8cc56bd8c8dd3efadb0441c84849592affc48a71d3afbe7751a9e2014ef9ec85`
+3. Copy `dist/tracee-static` out of it, and `linux_guest.py`, into the guest
+4. In the guest, run `sudo touch /etc/deadduck-guest`. The recorder refuses to work on any computer without this file, so **never create it on a real one**
+5. Do the test of [step 4](#4-prove-it) in this guest too, then take a snapshot
+
+For each program:
+
+1. Start from the snapshot and copy the program in
+2. Run `sudo python3 linux_guest.py --tracee ./tracee-static dropper recording.jsonl`. It watches for 2 minutes, and `--seconds` changes that. `--user 1000` runs the program without root's rights
+3. Copy `recording.jsonl` out, and reset the guest to the snapshot
+4. On your computer, run `deadduck scan dropper recording.jsonl`
+
+A program with root's rights can stop Tracee or change the recording. DeadDuck says so if Tracee ended early, but it cannot notice a careful forgery, so a quiet recording never proves that a program is harmless. DeadDuck treats the recording itself as hostile.

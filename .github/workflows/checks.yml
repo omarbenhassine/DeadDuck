@@ -112,8 +112,16 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync
-      - name: Firewall rules of the sandbox lab
-        run: sudo .venv/bin/python -m pytest -m lab
+      - name: Get Tracee
+        env:
+          ADDRESS: https://github.com/aquasecurity/tracee/releases/download/v0.24.1/tracee-x86_64.v0.24.1.tar.gz
+          SHA256: 8cc56bd8c8dd3efadb0441c84849592affc48a71d3afbe7751a9e2014ef9ec85
+        run: |
+          curl --silent --show-error --fail --location --output "$RUNNER_TEMP/tracee.tar.gz" "$ADDRESS"
+          echo "$SHA256  $RUNNER_TEMP/tracee.tar.gz" | sha256sum --check
+          tar --extract --gzip --file "$RUNNER_TEMP/tracee.tar.gz" --directory "$RUNNER_TEMP" ./dist/tracee-static
+      - name: Firewall rules and recorder of the sandbox lab
+        run: sudo DEADDUCK_TRACEE="$RUNNER_TEMP/dist/tracee-static" .venv/bin/python -m pytest -m lab
 
   installer:
     runs-on: ubuntu-24.04
