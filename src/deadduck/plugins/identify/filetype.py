@@ -112,6 +112,8 @@ OLE = {
 }
 # A part that each kind of OLE file cannot do without.
 OLE_PARTS = {
+    # "_StringPool", in the way MSI packs names.
+    "msi": "\u4840\u3f3f\u4577\u446c\u3e6a\u44b2\u482f",
     "outlook": "__properties_version1.0",
     "doc": "WordDocument",
     "xls": "Workbook",
@@ -132,6 +134,7 @@ ZIP = {
 
 # Presentations often hold a workbook, so they come before those.
 ZIP_PARTS = [
+    ("windows/msix", (b"AppxManifest.xml", b"AppxBlockMap.xml")),
     ("document/docx", (b"[Content_Types].xml", b"word/document.xml")),
     ("document/pptx", (b"[Content_Types].xml", b"ppt/presentation.xml")),
     ("document/xlsx", (b"[Content_Types].xml", b"xl/workbook.xml")),

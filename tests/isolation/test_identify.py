@@ -13,6 +13,7 @@ import pytest
 from deadduck.core.model import Indicator, Outcome
 from tests import messages
 from tests.documents import onenote, rtf, word, workbook
+from tests.installers import MSI
 
 from .conftest import Workshop
 
@@ -60,6 +61,7 @@ FILES = {
     b"</script></head><body></body></html>",
     "email/eml": messages.eml(),
     "email/msg": messages.msg("Plan", "hello", {}),
+    "windows/msi": MSI,
     "web/svg": b'<?xml version="1.0"?>\n<!-- made by hand -->\n<svg xmlns="http://www.w3.org/2000/svg"/>',
     "web/html": b"<html><body>Hello</body></html>",
     "document/docx": word(),
