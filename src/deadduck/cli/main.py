@@ -18,13 +18,14 @@ from deadduck import __version__
 from deadduck.cli import show
 from deadduck.cli.doctor import examine
 from deadduck.core import report
+from deadduck.core.compare import describe, related
 from deadduck.core.database import DatabaseError
 from deadduck.core.model import Case, EvidenceKind, JobState, Result
 from deadduck.core.overview import describe_finding
 from deadduck.core.plugin import ManifestError
 from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
 from deadduck.core.store import StoreError
-from deadduck.core.text import printable
+from deadduck.core.text import printable, refanged
 from deadduck.core.worker import WorkerError
 from deadduck.core.workspace import Workspace, default_home, with_passwords
 
@@ -43,6 +44,9 @@ EXIT_HELP = """exit codes:
   2   the command was not understood
   130 stopped with Ctrl-C
 """
+
+
+MAX_FOUND = 200
 
 
 class UsageError(Exception):
@@ -97,6 +101,11 @@ def build_parser() -> argparse.ArgumentParser:
     iocs = add("iocs", "List addresses, paths and hashes to search for")
     iocs.add_argument("case")
     iocs.add_argument("--raw", action="store_true", help="leave addresses clickable")
+    add("compare", "Find earlier cases that have something in common with a case").add_argument(
+        "case"
+    )
+    search = add("search", "Find a text in every case")
+    search.add_argument("text", help="part of a name, address or finding, or start of a SHA-256")
     export = add("export", "Write a sample to a ZIP with the password: infected")
     export.add_argument("file", help="the start of the file's SHA-256")
     export.add_argument("target", type=Path, help="the new ZIP file")
@@ -386,6 +395,31 @@ def _iocs(workspace: Workspace, asked: Any) -> int:
     return 0
 
 
+def _compare(workspace: Workspace, asked: Any) -> int:
+    case = _case(workspace, asked.case)
+    relations = describe(workspace.db, related(workspace.db, case))
+    if asked.json:
+        _print_json(relations)
+    else:
+        _print(show.comparison(relations, workspace.overview(case)))
+    return 0
+
+
+def _search(workspace: Workspace, asked: Any) -> int:
+    text = refanged(asked.text.strip())
+    if len(text) < 3:
+        raise UsageError("search for at least 3 characters")
+    found = [
+        dict(zip(("kind", "value", "file", "case"), row, strict=True))
+        for row in workspace.db.search(text, MAX_FOUND + 1)
+    ]
+    if asked.json:
+        _print_json({"found": found[:MAX_FOUND], "more": len(found) > MAX_FOUND})
+    else:
+        _print(show.found(found[:MAX_FOUND], more=len(found) > MAX_FOUND))
+    return 0
+
+
 def _export(workspace: Workspace, asked: Any) -> int:
     sha256 = _file(workspace, asked.file)
     workspace.store.export(sha256, asked.target)
@@ -480,6 +514,8 @@ COMMANDS = {
     "show": _show,
     "tree": _tree,
     "iocs": _iocs,
+    "compare": _compare,
+    "search": _search,
     "export": _export,
     "report": _report,
     "purge": _purge,

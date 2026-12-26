@@ -408,3 +408,10 @@ kind = "tool"
 licence = "MIT"
 use = "integrate"
 source = "https://github.com/dotnet/runtime"
+
+[[component]]
+name = "tlsh"
+kind = "tool"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/trendmicro/tlsh"

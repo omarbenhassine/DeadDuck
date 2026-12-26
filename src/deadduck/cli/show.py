@@ -11,6 +11,7 @@ RESULTS = {name: words[0] for name, words in report.RESULTS.items()}
 COLOURS = {"malicious": "31;1", "suspicious": "33;1", "no-threat-found": "36", "unknown": "35"}
 WIDTH = 72
 SAMPLE = 256  # bytes of evidence to show
+LINKS = 12  # things in common to show for each case
 
 
 def case_name(number: int) -> str:
@@ -122,6 +123,67 @@ def indicators(view: dict[str, Any], *, raw: bool) -> Iterator[str]:
         yield f"{item['kind']:12}  {printable(value, 500)}"
     for file in view["files"]:
         yield f"{'sha256':12}  {file['sha256']}"
+
+
+SHARED = {
+    "import-hash": "same import hash",
+    "debug-path": "built as",
+    "module-id": "same .NET build",
+    "signer": "signed by",
+}
+
+
+def comparison(relations: list[dict[str, Any]], view: dict[str, Any]) -> Iterator[str]:
+    """Earlier cases with something in common. ``view`` gives the names of this case's files."""
+    names = {file["sha256"]: file["found"][0]["name"] for file in view["files"]}
+    if not relations:
+        yield "No other case has anything in common with this one."
+    for number, relation in enumerate(relations):
+        if number:
+            yield ""
+        result = RESULTS.get(str(relation["verdict"]), "Not finished")
+        yield (
+            f"Case {case_name(relation['case'])}   {printable(relation['title'], 60)}   "
+            f"{result}   {relation['strength']} link"
+        )
+        for item in relation["links"][:LINKS]:
+            yield f"  {item['strength']:8}  {link(item, names)}"
+        if (more := len(relation["links"]) - LINKS) > 0:
+            yield f"  and {more} more, see --json"
+
+
+def link(item: dict[str, Any], names: dict[str, str]) -> str:
+    """One thing in common, in words."""
+    kind, value = item["kind"], item["value"]
+    here = printable(names.get(item["file"], item["file"][:12]), 40)
+    there = item["other_file"][:12]
+    if kind == "same-file":
+        return f"{here}: the same file"
+    if kind == "similar-file":
+        return f"{here}: nearly the same as {there} (TLSH distance {value})"
+    if kind == "capability":
+        return f"{here}: can do the same as {there} ({value} abilities)"
+    if kind in SHARED:
+        return f"{here}: {SHARED[kind]} {printable(value, 100)}, like {there}"
+    return f"{kind} {printable(defanged(kind, value), 150)}"
+
+
+def found(rows: list[dict[str, Any]], *, more: bool) -> Iterator[str]:
+    """What a search found, by case."""
+    if not rows:
+        yield "Nothing found."
+    case = None
+    for row in rows:
+        if row["case"] != case:
+            if case is not None:
+                yield ""
+            case = row["case"]
+            yield f"Case {case_name(case)}"
+        value = printable(defanged(row["kind"], row["value"]), 120)
+        yield f"  {row['kind']:12}  {value}  {row['file'][:12]}".rstrip()
+    if more:
+        yield ""
+        yield "There is more. Search for a longer text to see fewer."
 
 
 def finding(

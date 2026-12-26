@@ -14,6 +14,12 @@ def printable(text: str, longest: int = 200) -> str:
     return shown if len(shown) <= longest else shown[: longest - 1] + "…"
 
 
+def refanged(text: str) -> str:
+    """An address as it was, when somebody pastes one that was made safe to share."""
+    text = text.replace("[.]", ".").replace("[@]", "@").replace("[:]", ":")
+    return "http" + text[4:] if text.lower().startswith("hxxp") else text
+
+
 def defanged(kind: str, value: str) -> str:
     """An address that cannot be clicked or opened by accident."""
     if kind == "url":

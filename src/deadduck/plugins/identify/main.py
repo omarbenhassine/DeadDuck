@@ -10,6 +10,7 @@ from deadduck_plugin import SAMPLE, Result
 from magika import Magika
 
 from deadduck.plugins.identify.filetype import HEAD, decide
+from deadduck.plugins.identify.tlsh import tlsh
 
 MB = 1024 * 1024
 TEXT_LIMIT = 64 * MB
@@ -53,6 +54,7 @@ def main() -> None:
         result.facts = {
             "size": size,
             "hashes": {name: digest.hexdigest() for name, digest in hashes.items()},
+            "tlsh": tlsh(data),
             "entropy": entropy(total),
             "entropy_blocks": {"size": block, "values": blocks},
             "magika": {"label": label, "score": round(float(guess.score), 3)},
