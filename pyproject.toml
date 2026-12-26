@@ -26,6 +26,7 @@ deadduck = "deadduck.cli.main:main"
 dev = [
     "mypy>=2.5",
     "lief>=1.0",
+    "lzallright>=0.3",
     "msoffcrypto-tool>=6.1",
     "dnfile>=0.18",
     "numpy>=2.3",

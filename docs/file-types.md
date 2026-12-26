@@ -21,6 +21,8 @@ DeadDuck decides what a file is by its contents, not by its name. Every file the
 | Scripts: PowerShell, JavaScript, VBScript, batch, HTA, WSF, shell, Python and compiled Python, AppleScript | Hiding tricks, downloads, starting programs, turned-off protection | Decoded content |
 | Web pages and SVG | Hidden downloads, login forms that send data elsewhere, redirects | Scripts, files built into the page |
 | Archives and disk images: ZIP, 7z, RAR, tar, ISO, DEB, RPM, DMG, PKG and others | Misleading names, oversized contents | All contents, with the scripts that a package runs |
+| Copies of whole disks: VHD, VHDX, VMDK, QCOW2 and raw | Misleading names, oversized contents | The partitions, and their contents |
+| Firmware of routers, cameras and other devices, and of PCs (UEFI) | Its parts, the version of its Linux, fixed passwords and keys, start-up scripts, open Telnet. Parts that are encrypted or that nobody understands are named | The files of SquashFS, CramFS, ext, JFFS2, UBI, UBIFS, UEFI and start-up archives, and the unpacked kernel |
 | Network captures (PCAP and PCAPNG) | Names looked up, connections, web requests, JA4 fingerprints, regular calls home, data hidden in names, open command lines, disguised programs | Files sent over HTTP, mail sent without encryption |
 | Reports of a CAPE sandbox (`report.json`) | What the sample did, in order. CAPE's signatures, malware names and configurations. Addresses contacted | |
 | Recordings of a Linux program by Tracee | What the program did, in order, and what stands out: programs run from memory, changed start-up files, command lines tied to the network | |
@@ -40,7 +42,7 @@ For Android, give it the whole app and not only one `classes.dex`. You then get 
 
 ## What is not read yet
 
-- Firmware. It gets the general checks alone
+- Firmware that its maker encrypted, firmware packed with LZ4 or Zstandard outside SquashFS, and firmware as text (Intel HEX). Images above 256 MB are not taken apart
 - Whether the signature of a macOS program is genuine. DeadDuck shows the names in it, which a false signature can hold too, and does not ask Apple. Check on a Mac with `codesign --verify` and `spctl --assess`
 - macOS programs that the App Store encrypted, and the commands in a compiled AppleScript. Of that script, DeadDuck reads the texts
 - Android code that the app loads or unlocks only when it runs. DeadDuck says so if the main code is missing

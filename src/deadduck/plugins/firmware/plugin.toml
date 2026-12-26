@@ -1,0 +1,15 @@
+name = "firmware"
+version = "1.0.0"
+contract = 1
+accepts = ["firmware/image"]
+level = "L2"
+licence = "MIT"
+produces = ["facts", "finding", "artefact"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.firmware.main"]
+
+[limits]
+seconds = 180
+memory_mb = 2048
+output_mb = 2048
+files = 5000

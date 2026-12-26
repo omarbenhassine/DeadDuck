@@ -8,6 +8,8 @@ is "unknown".
 import re
 import struct
 
+from deadduck_parts import is_firmware
+
 HEAD = 64 * 1024
 
 # Where each signature sits, the signature, and the type. More specific ones come first.
@@ -25,6 +27,9 @@ SIGNATURES = [
     (0, b"MSWIM\x00\x00\x00", "archive/wim"),
     (0, b"vhdxfile", "archive/vhdx"),
     (0, b"conectix", "archive/vhd"),
+    (0, b"KDMV", "archive/vmdk"),
+    (0, b"QFI\xfb", "archive/qcow2"),
+    (0, b"ANDROID!", "firmware/image"),
     (7, b"**ACE**", "archive/ace"),
     (0, b"\x60\xea", "archive/arj"),
     (257, b"ustar", "archive/tar"),
@@ -104,7 +109,6 @@ MAGIKA = {
     "lha": "archive/lha",
     "iso": "archive/iso",
     "tar": "archive/tar",
-    "squashfs": "archive/squashfs",
     "xml": "text/xml",
     "json": "text/json",
     "jsonl": "text/json",
@@ -293,7 +297,22 @@ def by_signature(head: bytes, whole: bytes, guess: str) -> str | None:
     for start, signature, kind in SIGNATURES:
         if head[start : start + len(signature)] == signature:
             return image if image and kind.startswith("archive/") else kind
-    return image
+    if image:
+        return image
+    if whole[-512:-504] == b"conectix":
+        return "archive/vhd"
+    return "archive/disk-image" if has_partitions(head) else None
+
+
+def has_partitions(head: bytes) -> bool:
+    """Whether this is a copy of a whole disk, with its old kind of table at the start."""
+    if len(head) < 512 or head[510:512] != b"\x55\xaa":
+        return False
+    rows = [struct.unpack_from("<B3xB3xII", head, 446 + 16 * number) for number in range(4)]
+    used = [row for row in rows if row != (0, 0, 0, 0)]
+    return bool(used) and all(
+        state in (0, 0x80) and kind and start and size for state, kind, start, size in used
+    )
 
 
 def is_cape(head: bytes, whole: bytes) -> bool:
@@ -322,6 +341,13 @@ def by_words(head: bytes) -> str | None:
 
 def decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> str:
     """The type, from the start of the file, all of it, and what Magika made of it."""
+    kind = _decide(head, whole, guess, group, score)
+    # The makers of devices put headers of their own in front, which nobody else knows.
+    doubtful = kind == "unknown" or (kind.startswith("data/") and kind != "data/sqlite")
+    return "firmware/image" if doubtful and is_firmware(whole) else kind
+
+
+def _decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> str:
     if not whole:
         return "empty"
     if kind := by_signature(head, whole, guess):

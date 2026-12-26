@@ -4,7 +4,7 @@ DeadDuck is a private malware analysis workspace for blue teams. The goal is to 
 
 **Status: early development.** DeadDuck can scan files in the browser and from the command line, but how much real malware it catches has not been measured. See the reviews of [phase 2](docs/reviews/phase-2.md), [phase 3](docs/reviews/phase-3.md) and [phase 4](docs/reviews/phase-4.md). Do not rely on its verdicts.
 
-It reads programs for Windows, Linux and macOS, Android apps, .NET, Office and PDF documents, email, shortcuts, scripts, web pages, installers and archives. [What DeadDuck can read](docs/file-types.md) has the details.
+It reads programs for Windows, Linux and macOS, Android apps, .NET, Office and PDF documents, email, shortcuts, scripts, web pages, installers, archives and the firmware of devices. [What DeadDuck can read](docs/file-types.md) has the details.
 
 ```console
 $ deadduck scan invoice.zip
