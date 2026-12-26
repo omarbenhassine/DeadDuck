@@ -11,9 +11,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from deadduck_names import tricks
 from deadduck_plugin import SAMPLE, Result, offset, request
-
-from deadduck.plugins.archive.names import tricks
 
 MB = 1024 * 1024
 UNPACKED = Path("/out/unpacked")

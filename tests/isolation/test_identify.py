@@ -11,6 +11,7 @@ import zipfile
 import pytest
 
 from deadduck.core.model import Indicator, Outcome
+from tests import messages
 
 from .conftest import Workshop
 
@@ -56,6 +57,9 @@ FILES = {
     b"console.log(join(parts));\n",
     "script/hta": b'<html><head><HTA:APPLICATION ID="x"><script language="VBScript">\nMsgBox 1\n'
     b"</script></head><body></body></html>",
+    "email/eml": messages.eml(),
+    "email/msg": messages.msg("Plan", "hello", {}),
+    "web/html": b"<html><body>Hello</body></html>",
     "document/pdf": b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n",
 }
 

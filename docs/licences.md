@@ -31,6 +31,7 @@ The offline installer that you build also holds a Debian base system, Python and
 | msgspec | BSD-3-Clause | yes | <https://github.com/msgspec/msgspec> |
 | networkx | BSD-3-Clause | yes | <https://github.com/networkx/networkx> |
 | numpy | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | yes | <https://github.com/numpy/numpy> |
+| olefile | BSD-2-Clause | yes | <https://github.com/decalage2/olefile> |
 | onnxruntime | MIT | yes | <https://github.com/microsoft/onnxruntime> |
 | packaging | Apache-2.0 | yes | <https://github.com/pypa/packaging> |
 | pefile | MIT | yes | <https://github.com/erocarrera/pefile> |

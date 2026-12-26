@@ -380,3 +380,10 @@ kind = "tool"
 licence = "Apache-2.0"
 use = "integrate"
 source = "https://github.com/mandiant/capa-rules"
+
+[[component]]
+name = "olefile"
+kind = "python"
+licence = "BSD-2-Clause"
+use = "integrate"
+source = "https://github.com/decalage2/olefile"

@@ -1,7 +1,7 @@
 import pytest
+from deadduck_names import tricks
 
 from deadduck.plugins.archive.main import entries
-from deadduck.plugins.archive.names import tricks
 
 
 @pytest.mark.parametrize(

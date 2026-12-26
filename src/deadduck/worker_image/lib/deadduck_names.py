@@ -7,6 +7,12 @@ PROGRAMS = (
     "exe|scr|com|pif|cpl|bat|cmd|ps1|js|jse|vbs|vbe|wsf|wsh|hta|lnk|msi|msc|jar|dll|url|chm|iso|img"
 )
 DOCUMENTS = "pdf|docx?|xlsx?|pptx?|rtf|txt|csv|jpe?g|png|gif|bmp|mp3|mp4|zip|html?|eml|invoice"
+# Kinds that are hardly ever sent for a good reason, and run or open more files at once.
+DANGEROUS = re.compile(
+    r"\.(?:exe|scr|com|pif|cpl|bat|cmd|ps1|jse?|vb[es]|ws[fh]|hta|lnk|ms[ic]|jar|dll|url|chm|iso"
+    r"|img|vhdx?|xll|wll|one|library-ms|search-ms)\s*$",
+    re.I,
+)
 DOUBLE = re.compile(rf"\.(?:{DOCUMENTS})[\s_.\-]*\.(?:{PROGRAMS})$", re.I)
 SPACES = re.compile(rf"\s{{8,}}\.?(?:{PROGRAMS})$", re.I)
 TURNED = re.compile("[\u202a-\u202e\u2066-\u2069]")
