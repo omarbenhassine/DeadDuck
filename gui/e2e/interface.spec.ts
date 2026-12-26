@@ -224,10 +224,10 @@ test("a report holds the notes and leaves findings out", async ({ page }) => {
   await page.getByRole("button", { name: "Preview" }).click();
   const report = page.frameLocator("iframe");
   await expect(report.getByText("Seen <b>before</b>")).toBeVisible();
-  await expect(report.getByText("left 1 findings out")).toBeVisible();
+  await expect(report.getByText("left 1 finding out")).toBeVisible();
   await expect(report.getByText("Is short")).toHaveCount(0);
   // The report keeps its own style, which the page's policy must allow.
-  await expect(report.locator(".verdict")).toHaveCSS("border-left-style", "solid");
+  await expect(report.locator(".verdict")).toHaveCSS("display", "flex");
   for (const [button, ending] of [
     ["Save HTML", ".html"],
     ["Save JSON", ".json"],

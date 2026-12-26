@@ -367,6 +367,10 @@ def _print(lines: Iterable[str]) -> None:
         print(line.encode(encoding, "replace").decode(encoding))
 
 
+def _colour() -> bool:
+    return sys.stdout.isatty() and "NO_COLOR" not in os.environ
+
+
 def _print_json(data: object) -> None:
     # ASCII only, so text from a sample cannot disturb a terminal here either.
     print(json.dumps(data, indent=2))
@@ -377,8 +381,7 @@ def _print_case(workspace: Workspace, case: Case, asked: Any, seconds: float | N
     if asked.json:
         _print_json(view)
     else:
-        colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ
-        _print(show.summary(view, colour=colour, seconds=seconds))
+        _print(show.summary(view, colour=_colour(), seconds=seconds))
     return EXIT[view["verdict"]["result"]]
 
 
@@ -1090,10 +1093,8 @@ def _doctor(workspace: Workspace, asked: Any) -> int:
         if asked.json:
             rows.append(vars(check))
             continue
-        mark = "ok  " if check.ok else "FAIL" if check.required else "note"
-        print(f"{mark}  {check.name}: {printable(check.detail, 500)}", flush=True)
-        if not check.ok:
-            print(f"      {check.fix}")
+        _print(show.check(check, colour=_colour()))
+        sys.stdout.flush()  # the next check can take a while
     if asked.json:
         _print_json({"ready": good, "checks": rows})
     else:

@@ -48,6 +48,7 @@ line-length = 100
 src = ["src", "tools", "tests"]
 
 [tool.ruff.lint]
+allowed-confusables = ["×"]  # the sign for "malicious" on the command line
 select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "PTH", "RET", "SIM", "RUF"]
 # These flag every subprocess call, safe or not. Calls here never use a shell on the host.
 ignore = ["S603", "S607"]
