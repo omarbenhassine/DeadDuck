@@ -2,7 +2,11 @@
 
 import io
 import os
+import signal
+import subprocess
+import sys
 from collections.abc import Iterator
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -37,3 +41,67 @@ def test_a_sample_that_was_cut_off_is_not_analysed(
     monkeypatch.setenv("DEADDUCK_SAMPLE_SIZE", "10")
     with pytest.raises(SystemExit, match="cut off"):
         entry.take_sample(io.BytesIO(b"short"))
+
+
+FAKE_RUNSC = '#!/bin/sh\necho $$ > "$PID_FILE"\nexec sleep 60\n'
+WORKER = """
+import sys
+from pathlib import Path
+from deadduck.worker_image import entry
+entry.WORK = Path(sys.argv[1])
+entry.SAMPLE, entry.OUT, entry.BUNDLE = (entry.WORK / name for name in ("sample", "out", "bundle"))
+sys.argv = ["entry.py", "tool"]
+entry.main()
+"""
+
+
+def start(tmp_path: Path, seconds: float) -> subprocess.Popen[bytes]:
+    """A worker whose analyser never ends, waiting for DeadDuck to close its input."""
+    (tmp_path / "runsc").write_text(FAKE_RUNSC)
+    (tmp_path / "runsc").chmod(0o700)
+    worker = subprocess.Popen(
+        [sys.executable, "-c", WORKER, str(tmp_path / "work")],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path}:{os.environ['PATH']}",
+            "PID_FILE": str(tmp_path / "pid"),
+            "DEADDUCK_SAMPLE_SIZE": "6",
+            "DEADDUCK_SECONDS": str(seconds),
+        },
+    )
+    assert worker.stdin is not None
+    worker.stdin.write(b"sample")
+    worker.stdin.flush()
+    return worker
+
+
+def finish(worker: subprocess.Popen[bytes], tmp_path: Path) -> None:
+    """Stop what the kernel would stop together with a container."""
+    worker.kill()
+    worker.wait()
+    assert worker.stdin is not None
+    worker.stdin.close()
+    with suppress(FileNotFoundError, ProcessLookupError):
+        os.kill(int((tmp_path / "pid").read_text()), signal.SIGKILL)
+
+
+def test_a_worker_stops_when_deadduck_is_gone(tmp_path: Path) -> None:
+    worker = start(tmp_path, 600)
+    try:
+        with pytest.raises(subprocess.TimeoutExpired):
+            worker.wait(2)
+        assert worker.stdin is not None
+        worker.stdin.close()
+        assert worker.wait(10) == 1
+    finally:
+        finish(worker, tmp_path)
+
+
+def test_a_worker_keeps_its_own_time(tmp_path: Path) -> None:
+    worker = start(tmp_path, 1)
+    try:
+        assert worker.wait(10) == 1
+    finally:
+        finish(worker, tmp_path)

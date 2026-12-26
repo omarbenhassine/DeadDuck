@@ -1,7 +1,9 @@
 """The host's side of the worker protocol, fed by a hostile stand-in for Docker."""
 
 import struct
+import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import BinaryIO
 
@@ -33,7 +35,7 @@ def run(tmp_path: Path, store: Store, output: bytes, limits: Limits | None = Non
         "import sys\n"
         "if sys.argv[1] == 'info': print('[]')\n"
         "elif sys.argv[1] == 'run':\n"
-        "    sys.stdin.buffer.read()\n"
+        "    sys.stdin.buffer.read(6)\n"
         f"    sys.stdout.buffer.write(open({str(tmp_path / 'output')!r}, 'rb').read())\n"
     )
     fake.chmod(0o700)
@@ -131,3 +133,38 @@ def test_docker_refusing_to_start_is_explained(tmp_path: Path, store: Store) -> 
     fake.chmod(0o700)
     with pytest.raises(WorkerError, match="no such image"):
         Runner(str(fake)).run("image", [], [], 0, store.add)
+
+
+def test_the_input_ends_when_deadduck_is_killed(tmp_path: Path) -> None:
+    fake = tmp_path / "docker"
+    fake.write_text(
+        f"#!{sys.executable}\n"
+        "import pathlib, sys\n"
+        "if sys.argv[1] == 'info': print('[]')\n"
+        "elif sys.argv[1] == 'run':\n"
+        "    sys.stdin.buffer.read(6)\n"
+        f"    pathlib.Path({str(tmp_path / 'started')!r}).touch()\n"
+        "    sys.stdin.buffer.read()\n"
+        f"    pathlib.Path({str(tmp_path / 'ended')!r}).touch()\n"
+    )
+    fake.chmod(0o700)
+    code = (
+        "import sys; from deadduck.core.worker import Runner\n"
+        "Runner(sys.argv[1]).run('image', ['tool'], [b'sample'], 6, lambda *_: None)"
+    )
+    scan = subprocess.Popen([sys.executable, "-c", code, str(fake)])
+    try:
+        wait_for(tmp_path / "started")
+        time.sleep(0.5)
+        assert not (tmp_path / "ended").exists()
+    finally:
+        scan.kill()
+        scan.wait()
+    wait_for(tmp_path / "ended")
+
+
+def wait_for(path: Path) -> None:
+    deadline = time.monotonic() + 10
+    while not path.exists():
+        assert time.monotonic() < deadline, path.name
+        time.sleep(0.05)

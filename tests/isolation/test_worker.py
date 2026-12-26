@@ -1,8 +1,14 @@
 """Hostile analysers against the real isolation layer. Needs Docker: pytest -m isolation"""
 
+import os
+import signal
 import socket
 import subprocess
+import sys
 import tempfile
+import time
+from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -145,12 +151,57 @@ def test_endless_text_is_cut(lab: Lab) -> None:
     assert (result.outcome, len(result.log)) == (Outcome.OK, 64 * 1024)
 
 
+def workers() -> set[str]:
+    command = ["docker", "ps", "-aq", "--filter", "label=deadduck=worker"]
+    listed = subprocess.run(command, capture_output=True, text=True, check=True)
+    return set(listed.stdout.split())
+
+
 def test_nothing_is_left_behind(lab: Lab) -> None:
     lab.python("while True: pass", Limits(seconds=3))
-    listed = subprocess.run(
-        ["docker", "ps", "-aq", "--filter", "label=deadduck=worker"],
-        capture_output=True,
-        text=True,
-        check=True,
+    assert workers() == set()
+
+
+@pytest.mark.parametrize("target", ["deadduck", "deadduck and docker"])
+def test_a_worker_stops_when_deadduck_is_killed(lab: Lab, target: str) -> None:
+    code = (
+        "import sys; from deadduck.core.worker import Limits, Runner\n"
+        "command = ['python', '-c', 'while True: pass']\n"
+        "Runner().run(sys.argv[1], command, [b'x'], 1, lambda *_: None, Limits(seconds=600))"
     )
-    assert listed.stdout == ""
+    before = workers()
+    scan = subprocess.Popen([sys.executable, "-c", code, lab.image], start_new_session=True)
+    try:
+        wait_until(lambda: bool(workers() - before))
+        time.sleep(3)  # until the analyser itself runs
+        assert workers() - before
+        if target == "deadduck":
+            scan.kill()
+        else:
+            os.killpg(scan.pid, signal.SIGKILL)
+        wait_until(lambda: not workers() - before)
+    finally:
+        with suppress(ProcessLookupError):
+            os.killpg(scan.pid, signal.SIGKILL)
+        scan.wait()
+
+
+def test_a_worker_keeps_its_own_time(lab: Lab) -> None:
+    options = Runner()._options("deadduck-own-time", Limits(seconds=-5), 1, "unconfined")
+    command = ["docker", "run", *options, lab.image, "python", "-c", "while True: pass"]
+    worker = subprocess.Popen(command, stdin=subprocess.PIPE)
+    try:
+        assert worker.stdin is not None
+        worker.stdin.write(b"x")
+        worker.stdin.flush()
+        assert worker.wait(30) == 1
+    finally:
+        worker.kill()
+        worker.communicate()
+
+
+def wait_until(done: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 30
+    while not done():
+        assert time.monotonic() < deadline
+        time.sleep(0.2)
