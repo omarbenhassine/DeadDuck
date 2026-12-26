@@ -17,6 +17,10 @@ LIST = re.compile(
     r"(?:(?:0x[0-9a-f]{1,2}|&h[0-9a-f]{1,2}|\d{1,3})\s*,\s*){19,}(?:0x[0-9a-f]{1,2}|&h[0-9a-f]{1,2}|\d{1,3})",
     re.I,
 )
+ESCAPED = re.compile(r"(?:\\x[0-9A-Fa-f]{2}){16,}")
+BACKWARDS = re.compile(r"(?<![A-Za-z0-9+/=])={0,2}[A-Za-z0-9+/]{24,}(?![A-Za-z0-9+/=])")
+TURNS_ROUND = re.compile(r"\[::-1\]|\|\s*rev\b|\breversed\s*\(")
+LAYERS = 200  # how often some tools pack a script into itself
 KEY = re.compile(
     r"(?:-bxor|\bxor|\^)\s*\(?\s*(?P<key>0x[0-9a-f]{1,2}|&h[0-9a-f]{1,2}|\d{1,3})\b", re.I
 )
@@ -120,13 +124,35 @@ def understand(content: bytes, keys: list[int]) -> tuple[str, str, bytes] | None
     return None
 
 
-def candidates(text: str) -> Iterator[tuple[re.Match[str], str, bytes]]:
+def peel(content: bytes) -> bytes:
+    """Undo the same trick again while a script holds nothing but the next, packed one."""
+    for _ in range(LAYERS):
+        text = as_text(content)
+        if text is None or len(text) > LARGEST or not re.match(r"\s*exec\s*\(", text):
+            break
+        inner = [blob for blob in find(text, backwards=True) if blob.kind == "text"]
+        if len(inner) != 1 or len(inner[0].content) < 0.3 * len(content):
+            break
+        content = inner[0].content
+    return content
+
+
+def candidates(text: str, backwards: bool) -> Iterator[tuple[re.Match[str], str, bytes]]:
     for match in LIST.finditer(text):
         values = [number(value) for value in re.split(r"\s*,\s*", match.group())]
         if all(value < 256 for value in values):
             yield match, "a list of numbers", bytes(values)
     for match in HEX.finditer(text):
         yield match, "hexadecimal", bytes.fromhex(match.group())
+    for match in ESCAPED.finditer(text):
+        yield match, "escaped letters", bytes.fromhex(match.group().replace("\\x", ""))
+    if backwards or TURNS_ROUND.search(text):
+        for match in BACKWARDS.finditer(text):
+            body = match.group()[::-1].rstrip("=")
+            if len(body) % 4 != 1:
+                content = base64.b64decode(body + "=" * (-len(body) % 4))
+                if understand(content, []):
+                    yield match, "base64 written backwards", content
     for match in BASE64.finditer(text):
         body = match.group().rstrip("=")
         if len(body) % 4 == 1 or HEX.fullmatch(match.group()):
@@ -137,10 +163,11 @@ def candidates(text: str) -> Iterator[tuple[re.Match[str], str, bytes]]:
             continue
 
 
-def find(text: str) -> list[Blob]:
+def find(text: str, *, backwards: bool = False) -> list[Blob]:
+    """The data in a script. ``backwards`` also tries it from the end when the script does not."""
     keys = sorted({number(m["key"]) for m in KEY.finditer(text)} & set(range(1, 256)))[:20]
     found: list[Blob] = []
-    for match, encoding, content in candidates(text):
+    for match, encoding, content in candidates(text, backwards):
         if len(found) >= MAX_BLOBS:
             break
         if len(content) < SHORTEST:

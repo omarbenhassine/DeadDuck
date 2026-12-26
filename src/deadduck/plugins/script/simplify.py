@@ -288,11 +288,57 @@ def batch(text: str) -> str:
     return "".join(lines)
 
 
+# Shell
+
+
+SHELL: list[Step] = [
+    # Two quotes with nothing between them, and a backslash before an ordinary letter, do nothing.
+    replace(r"(?<=[A-Za-z0-9_/.-])(?:''|\"\")(?=[A-Za-z0-9_/.-])", lambda _: "", 0),
+    replace(r"(?<=[a-z])\\(?=[a-z])", lambda _: "", 0),
+    replace(r"\$\{IFS\}|\$IFS(?:\$\d)?(?=\W|$)", lambda _: " ", 0),
+    replace(
+        r"\$'(?P<text>(?:\\x[0-9a-f]{2}|[^'\\\r\n])+)'",
+        lambda m: quote(re.sub(r"\\x(..)", lambda c: chr(int(c[1], 16)), m["text"])),
+    ),
+]
+
+
+# Python
+
+
+def python_text(match: re.Match[str]) -> str | None:
+    made = letters(match["numbers"])
+    return quote(made) if made else None
+
+
+PYTHON: list[Step] = [
+    replace(r"\\(?:x(?P<code>[0-9a-f]{2})|u(?P<wide>[0-9a-f]{4}))", js_escape),
+    replace(r"\bchr\s*\(\s*(?P<numbers>0x[0-9a-f]+|\d+)\s*\)", python_text),
+    replace(rf"(?P<text>{TEXT})\s*\[\s*::\s*-1\s*\]", lambda m: quote(inner(m["text"])[::-1])),
+    replace(
+        rf"(?P<text>{TEXT})\s*\.\s*replace\s*\(\s*(?P<old>{TEXT})\s*,\s*(?P<new>{TEXT})\s*\)",
+        literal_replace,
+    ),
+    replace(
+        rf"(?:''|\"\")\s*\.\s*join\s*\(\s*\[(?P<texts>\s*{TEXT}(?:\s*,\s*{TEXT})*)\s*,?\s*\]\s*\)",
+        lambda m: quote("".join(inner(text) for text in re.findall(TEXT, m["texts"]))),
+    ),
+    joined(r"\+"),
+    replace(
+        r"\b(?:getattr)\s*\(\s*(?P<of>[\w.]+)\s*,\s*['\"](?P<name>\w+)['\"]\s*\)",
+        lambda m: f"{m['of']}.{m['name']}",
+    ),
+    replace(r"\b__import__\s*\(\s*['\"](?P<name>[\w.]+)['\"]\s*\)", lambda m: m["name"]),
+]
+
+
 STEPS: dict[str, list[Step]] = {
     "script/powershell": POWERSHELL,
     "script/javascript": JAVASCRIPT,
     "script/vbscript": VBSCRIPT,
     "script/batch": [batch],
+    "script/shell": SHELL,
+    "script/python": PYTHON,
 }
 
 

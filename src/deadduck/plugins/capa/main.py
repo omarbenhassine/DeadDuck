@@ -1,8 +1,8 @@
-"""Lists what a Windows program is able to do, using capa."""
+"""Lists what a Windows or Linux program is able to do, using capa."""
 
 from pathlib import Path
 
-from deadduck_plugin import SAMPLE, Result, function, json_from, offset
+from deadduck_plugin import SAMPLE, Result, function, json_from, offset, request
 
 from deadduck.plugins.capa.report import MB, capabilities, limitations
 
@@ -17,6 +17,9 @@ def analyse(result: Result) -> None:
         return
     command = ["capa", "--quiet", "--json", "--rules", "/opt/capa-rules"]
     command += ["--signatures", "/opt/capa-sigs", str(SAMPLE)]
+    if request()["type"] == "linux/elf":
+        # Many Linux programs do not say which system they are for, and capa then gives up.
+        command[1:1] = ["--os", "linux"]
     report = json_from(result, "capa", command, REPORT)
     if report is None:
         return

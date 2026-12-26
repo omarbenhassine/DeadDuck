@@ -11,12 +11,19 @@ class Behaviour:
     confidence: str
     attack: tuple[str, ...]
     pattern: re.Pattern[str]
+    also: tuple[re.Pattern[str], ...] = ()  # each must be somewhere in the script too
+
+    def places(self, text: str) -> list[tuple[int, int]]:
+        if not all(pattern.search(text) for pattern in self.also):
+            return []
+        return [match.span() for match in self.pattern.finditer(text)]
 
 
 def rule(
-    claim: str, severity: str, confidence: str, attack: tuple[str, ...], pattern: str
+    claim: str, severity: str, confidence: str, attack: tuple[str, ...], pattern: str, *also: str
 ) -> Behaviour:
-    return Behaviour(claim, severity, confidence, attack, re.compile(pattern, re.I))
+    patterns = [re.compile(text, re.I) for text in (pattern, *also)]
+    return Behaviour(claim, severity, confidence, attack, patterns[0], tuple(patterns[1:]))
 
 
 # Administrators do most of these things too, so none is proof by itself.
