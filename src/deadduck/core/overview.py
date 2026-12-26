@@ -9,7 +9,7 @@ from typing import Any
 
 from deadduck import __version__
 from deadduck.core.database import Database
-from deadduck.core.model import Case, Detonation, Event, Evidence, Finding, Request, Run
+from deadduck.core.model import Case, Detonation, Event, Evidence, Finding, Request, Run, Suggestion
 from deadduck.core.plugin import Manifest
 from deadduck.core.verdict import assess, latest_jobs
 
@@ -37,6 +37,7 @@ def overview(db: Database, case: Case, plugins: Iterable[Manifest]) -> dict[str,
         "findings": [describe_finding(finding, run) for run in runs for finding in run.findings],
         "indicators": _indicators(runs),
         "runs": [describe_run(run) for run in runs],
+        "suggestions": [describe_suggestion(made) for made in db.suggestions(case.id)],
         "detonations": _detonations(db.detonations(case.id), runs),
         "behaviour": [
             {
@@ -89,6 +90,18 @@ def describe_request(request: Request) -> dict[str, Any]:
             {"step": step.name, "who": step.who, "at": step.at.isoformat()}
             for step in request.steps
         ],
+    }
+
+
+def describe_suggestion(made: Suggestion) -> dict[str, Any]:
+    return {
+        "id": made.id,
+        "claim": made.claim,
+        "cites": list(made.cites),
+        "source": made.source,
+        "created": made.created.isoformat(),
+        "state": made.state.value,
+        "decided_by": made.decided_by,
     }
 
 

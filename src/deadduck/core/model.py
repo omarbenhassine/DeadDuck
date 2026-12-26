@@ -276,6 +276,28 @@ class Request:
     steps: tuple[Step, ...]
 
 
+class Answer(StrEnum):
+    """What the analyst said to a suggestion."""
+
+    WAITING = "waiting"
+    ACCEPTED = "accepted"
+    DISMISSED = "dismissed"
+
+
+@dataclass(frozen=True)
+class Suggestion:
+    """What an AI claims. It is no finding, and never counts in a verdict."""
+
+    id: int
+    case_id: int
+    claim: str
+    cites: tuple[str, ...]  # see deadduck.core.suggest
+    source: str
+    created: datetime
+    state: Answer = Answer.WAITING
+    decided_by: str = ""
+
+
 class DetonationState(StrEnum):
     RUNNING = "running"
     FINISHED = "finished"

@@ -122,6 +122,8 @@ jobs:
           tar --extract --gzip --file "$RUNNER_TEMP/tracee.tar.gz" --directory "$RUNNER_TEMP" ./dist/tracee-static
       - name: Firewall rules and recorder of the sandbox lab
         run: sudo DEADDUCK_TRACEE="$RUNNER_TEMP/dist/tracee-static" .venv/bin/python -m pytest -m lab
+      - name: The MCP server with the official client
+        run: uv run --with mcp==2.4.1 pytest -m lab tests/lab/test_mcp_client.py
 
   installer:
     runs-on: ubuntu-24.04
