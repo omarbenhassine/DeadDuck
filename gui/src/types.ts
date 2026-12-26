@@ -86,6 +86,36 @@ export interface CaseView extends Progress {
   findings: Finding[];
   indicators: Indicator[];
   runs: Run[];
+  detonations: Detonation[];
+  events: number;
+}
+
+/** A file that was sent to a sandbox. */
+export interface Detonation {
+  request: number;
+  file: string;
+  plan: { network: string; seconds: string };
+  state: "running" | "finished" | "failed";
+  message: string;
+  other_networks: string[];
+}
+
+/** One thing a sample did. Processes are numbered within one report. */
+export interface SampleEvent {
+  number: number;
+  time: number | null; // milliseconds
+  kind: "process" | "file" | "registry" | "network" | "system";
+  action: string;
+  target: string;
+  process: number | null;
+  parent: number | null;
+  detail: Record<string, string>;
+}
+
+export interface Recorded {
+  file: string;
+  plugin: string;
+  events: SampleEvent[];
 }
 
 export interface Relation {

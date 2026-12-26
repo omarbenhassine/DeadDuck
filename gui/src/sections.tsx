@@ -7,8 +7,13 @@ import type { CaseView, Finding, Relation, Severity } from "./types.ts";
 
 const MAX_ROWS = 1000;
 
-/** Leads to the place in the file that a finding is about. */
+/** Leads to the place in the file, or to the event, that a finding is about. */
 export function evidenceLink(view: CaseView, finding: Finding): string {
+  const event = finding.evidence.find((piece) => piece.kind === "event");
+  if (event) {
+    const { file, plugin } = finding;
+    return `#/case/${view.case.id}/behaviour/${file}/${encodeURIComponent(plugin)}/${event.start}`;
+  }
   const place = finding.evidence.find((piece) => piece.kind === "offset");
   const end = place ? `/${place.start}/${place.length ?? 1}` : "";
   return `#/case/${view.case.id}/file/${finding.file}${end}`;

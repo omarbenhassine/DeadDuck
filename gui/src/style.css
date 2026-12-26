@@ -525,6 +525,46 @@ dialog::backdrop {
   background: rgb(0 0 0 / 0.5);
 }
 
+/* Behaviour */
+.source {
+  display: block;
+  margin-bottom: 1.25rem;
+}
+.source select {
+  max-width: 100%;
+  padding: 0.35rem;
+  border: 1px solid var(--soft);
+  border-radius: 6px;
+  background: var(--page);
+}
+.processes {
+  max-height: 24rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.processes button {
+  width: 100%;
+  padding: 0.35rem 0.6rem;
+  border-color: transparent;
+  text-align: left;
+}
+.processes button:hover,
+.processes button[aria-pressed="true"] {
+  background: var(--panel);
+}
+.processes button[aria-pressed="true"] {
+  border-color: var(--link);
+}
+.processes code,
+td .detail {
+  display: block;
+}
+tr[aria-current] {
+  background: light-dark(#ffd98a, #6b4a00);
+}
+
 /* What a file contains */
 .controls {
   display: flex;

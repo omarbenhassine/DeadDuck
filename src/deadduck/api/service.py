@@ -121,6 +121,7 @@ class Service:
                 ("POST", r"/cases/(?P<case>\d{1,9})/scan", self.scan),
                 ("POST", r"/cases/(?P<case>\d{1,9})/stop", self.stop),
                 ("GET", r"/cases/(?P<case>\d{1,9})/related", self.related),
+                ("GET", r"/cases/(?P<case>\d{1,9})/behaviour", self.behaviour),
                 ("GET", r"/cases/(?P<case>\d{1,9})/runs/(?P<file>[0-9a-f]{64})", self.runs),
                 ("GET", r"/cases/(?P<case>\d{1,9})/notes", self.notes),
                 ("PUT", r"/cases/(?P<case>\d{1,9})/notes", self.save_notes),
@@ -250,7 +251,7 @@ class Service:
             {name: value for name, value in run.items() if name not in ("facts", "settings")}
             for run in view["runs"]
         ]
-        del view["behaviour"]  # large too
+        view["events"] = sum(len(group["events"]) for group in view.pop("behaviour"))  # large too
         return {**view, **self._progress(workspace, found)}
 
     def state(self, workspace: Workspace, request: Request, case: str) -> Any:
@@ -259,6 +260,10 @@ class Service:
     def runs(self, workspace: Workspace, request: Request, case: str, file: str) -> Any:
         view = workspace.overview(self._case(workspace, case))
         return [run for run in view["runs"] if run["file"] == file]
+
+    def behaviour(self, workspace: Workspace, request: Request, case: str) -> Any:
+        """What samples did when they ran, for each report of it."""
+        return workspace.overview(self._case(workspace, case))["behaviour"]
 
     def related(self, workspace: Workspace, request: Request, case: str) -> Any:
         return describe(workspace.db, related(workspace.db, self._case(workspace, case)))

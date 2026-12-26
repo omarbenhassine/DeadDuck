@@ -28,6 +28,14 @@ export function defanged(kind: string, value: string): string {
   return value;
 }
 
+/** What an event was about. Network addresses in it cannot be opened by accident. */
+export function targetOf(event: { kind: string; target: string }): string {
+  if (event.kind !== "network") return event.target;
+  const url = /\b[a-z][a-z0-9+.-]*:\/\//i.exec(event.target);
+  if (!url) return defanged("domain", event.target);
+  return event.target.slice(0, url.index) + defanged("url", event.target.slice(url.index));
+}
+
 export function size(count: number): string {
   let amount = count;
   for (const unit of ["bytes", "KB", "MB"]) {

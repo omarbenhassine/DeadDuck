@@ -48,6 +48,7 @@ You can press Ctrl-C while you wait. The sandbox carries on, and `deadduck colle
 ## What comes back
 
 - The report, the network traffic, and the files that CAPE took out of memory or found on the disk. Each joins the case below the file you ran, and is analysed like any other file.
+- The **Behaviour** tab of the web interface shows which process started which, and what each one did in order. A finding about behaviour leads to the event behind it.
 - What was not there is listed. A sandbox can have some of these turned off.
 - **DeadDuck checks the network twice.** Right after sending, it asks CAPE which route the task has, and deletes the task if it is not the approved one or if CAPE does not say. A task that has already begun may go on, so choose a harmless default route in CAPE's `routing.conf`. DeadDuck also warns if the finished report names another one.
 

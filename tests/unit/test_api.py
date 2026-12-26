@@ -7,6 +7,7 @@ import socket
 import threading
 import time
 from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -15,7 +16,8 @@ import pyzipper
 
 from deadduck.api import server as module
 from deadduck.api.server import HEADERS, Server, load_site
-from deadduck.core.analyse import Analyser
+from deadduck.core.analyse import Analyser, Analysis
+from deadduck.core.model import Event, EventKind
 from deadduck.core.workspace import Workspace
 
 from .test_schedule import ALL, FakeAnalyser
@@ -277,6 +279,24 @@ def test_a_dropped_file_gets_a_verdict(desk: Desk) -> None:
         3,
         "idle",
     )
+
+
+def test_behaviour_is_asked_for_by_itself(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    plain = FakeAnalyser.run
+
+    def run(self: FakeAnalyser, *asked: Any) -> Analysis:
+        found = plain(self, *asked)
+        event = Event(1, EventKind.FILE, "write", "C:\\x", 5)
+        events = (event,) if found.run.plugin == "inspect" else ()
+        return replace(found, run=replace(found.run, events=events))
+
+    monkeypatch.setattr(FakeAnalyser, "run", run)
+    desk.upload(("a.txt", b"first"))
+    view = desk.finished(1)
+    assert view["events"] == 1
+    [recorded] = desk.ask("GET", "/cases/1/behaviour")
+    assert (recorded["file"], recorded["plugin"]) == (view["files"][0]["sha256"], "inspect")
+    assert recorded["events"][0]["target"] == "C:\\x"
 
 
 def test_several_files_in_one_case(desk: Desk) -> None:
