@@ -2,7 +2,7 @@
 
 import re
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
@@ -58,13 +58,17 @@ class Relation:
         return Strength.MODERATE if counts[Strength.MODERATE] else Strength.WEAK
 
 
-def related(db: Database, case: Case) -> list[Relation]:
-    """Other cases with something in common, the closest first."""
+def related(db: Database, case: Case, among: Collection[int] | None = None) -> list[Relation]:
+    """Other cases with something in common, the closest first.
+
+    ``among`` are the only ones to look at, or None for all.
+    """
     relations: dict[int, Relation] = {}
-    total = len(db.cases())
+    total = len(db.cases()) if among is None else len(among)
 
     def note(groups: dict[Any, dict[int, Link]]) -> None:
-        for cases in groups.values():
+        for every in groups.values():
+            cases = {n: link for n, link in every.items() if among is None or n in among}
             # What turns up everywhere, such as a common library, connects nothing.
             if len(cases) > 5 and len(cases) > 0.2 * total:
                 continue

@@ -17,9 +17,10 @@ from deadduck.cli.doctor import examine
 from deadduck.core import report, stix
 from deadduck.core.code import Code, all_code
 from deadduck.core.compare import describe, related
-from deadduck.core.model import Answer, Case, JobState, Notes
-from deadduck.core.overview import as_json, describe_suggestion
+from deadduck.core.model import Access, Answer, Case, JobState, Notes, Role, User
+from deadduck.core.overview import as_json, describe_suggestion, describe_user
 from deadduck.core.schedule import CaseLimits
+from deadduck.core.team import Team, TeamError, given
 from deadduck.core.text import printable, refanged
 from deadduck.core.workspace import UnfitError, Workspace
 
@@ -29,7 +30,6 @@ MAX_PART = MB
 MAX_FILES = 200  # in one upload
 MAX_FOUND = 200
 MAX_NOTES = 50_000
-JUDGE = "the analyst (web interface)"
 
 
 class Problem(Exception):
@@ -54,6 +54,15 @@ class Request:
     query: dict[str, str]
     body: BinaryIO
     length: int
+    user: User | None = None  # None for the one analyst who needs no account
+    rights: dict[int, Access] | None = None  # None for all cases
+
+    @property
+    def who(self) -> str:
+        return f"{self.user.name if self.user else 'the analyst'} (web interface)"
+
+    def sees(self, case_id: int) -> bool:
+        return self.rights is None or case_id in self.rights
 
     def json(self) -> dict[str, Any]:
         if self.length > MAX_JSON:
@@ -112,58 +121,123 @@ class _Part:
         return data
 
 
+@dataclass(frozen=True)
+class Route:
+    """One thing that can be asked for, and who may ask for it on a team server."""
+
+    method: str
+    path: str  # a pattern. A case in it is checked for the rights of whoever asks
+    answer: Callable[..., Any]
+    needs: Access | Role | None = None  # None: whoever has signed in
+    journal: str = ""  # what to write in the journal when it is done
+
+
 class Service:
     def __init__(self, opener: Opener, line: Line) -> None:
         self._open = opener
         self._line = line
-        self.routes: list[tuple[str, re.Pattern[str], Callable[..., Any]]] = [
-            (method, re.compile(pattern), function)
-            for method, pattern, function in (
-                ("GET", "/status", self.status),
-                ("GET", "/health", self.health),
-                ("GET", "/plugins", self.plugins),
-                ("GET", "/search", self.search),
-                ("GET", "/cases", self.cases),
-                ("POST", "/cases", self.new_case),
-                ("GET", r"/cases/(?P<case>\d{1,9})", self.case),
-                ("DELETE", r"/cases/(?P<case>\d{1,9})", self.delete),
-                ("GET", r"/cases/(?P<case>\d{1,9})/state", self.state),
-                ("POST", r"/cases/(?P<case>\d{1,9})/scan", self.scan),
-                ("POST", r"/cases/(?P<case>\d{1,9})/stop", self.stop),
-                ("GET", r"/cases/(?P<case>\d{1,9})/related", self.related),
-                ("GET", r"/cases/(?P<case>\d{1,9})/behaviour", self.behaviour),
-                ("GET", r"/cases/(?P<case>\d{1,9})/runs/(?P<file>[0-9a-f]{64})", self.runs),
-                (
-                    "POST",
-                    r"/cases/(?P<case>\d{1,9})/decompile/(?P<file>[0-9a-f]{64})",
-                    self.decompile,
-                ),
-                ("GET", r"/cases/(?P<case>\d{1,9})/code/(?P<file>[0-9a-f]{64})", self.code),
-                (
-                    "PUT",
-                    r"/cases/(?P<case>\d{1,9})/suggestions/(?P<number>\d{1,9})",
-                    self.judge,
-                ),
-                ("GET", r"/cases/(?P<case>\d{1,9})/notes", self.notes),
-                ("PUT", r"/cases/(?P<case>\d{1,9})/notes", self.save_notes),
-                ("GET", r"/cases/(?P<case>\d{1,9})/report\.(?P<kind>html|json|stix)", self.report),
-                ("GET", r"/files/(?P<file>[0-9a-f]{64})/bytes", self.part),
-                ("GET", r"/files/(?P<file>[0-9a-f]{64})/find", self.find),
-                ("POST", r"/files/(?P<file>[0-9a-f]{64})/export", self.export),
-            )
+        case, file = r"/cases/(?P<case>\d{1,9})", r"(?P<file>[0-9a-f]{64})"
+        read, edit, own = Access.READER, Access.EDITOR, Access.OWNER
+        self.routes = [
+            Route("GET", "/me", self.me),
+            Route("GET", "/status", self.status),
+            Route("GET", "/health", self.health),
+            Route("GET", "/plugins", self.plugins),
+            Route("GET", "/people", self.people, Role.ANALYST),
+            Route("GET", "/search", self.search),
+            Route("GET", "/cases", self.cases),
+            Route("POST", "/cases", self.new_case, Role.ANALYST),
+            Route("GET", case, self.case, read),
+            Route("DELETE", case, self.delete, own, "deleted it"),
+            Route("GET", f"{case}/state", self.state, read),
+            Route("POST", f"{case}/scan", self.scan, edit, "started checks"),
+            Route("POST", f"{case}/stop", self.stop, edit, "stopped the checks"),
+            Route("GET", f"{case}/related", self.related, read),
+            Route("GET", f"{case}/behaviour", self.behaviour, read),
+            Route("GET", f"{case}/runs/{file}", self.runs, read),
+            Route("POST", f"{case}/decompile/{file}", self.decompile, edit, "took a program apart"),
+            Route("GET", f"{case}/code/{file}", self.code, read),
+            Route(
+                "PUT",
+                rf"{case}/suggestions/(?P<number>\d{{1,9}})",
+                self.judge,
+                edit,
+                "judged what an AI suggested",
+            ),
+            Route("GET", f"{case}/notes", self.notes, read),
+            Route("PUT", f"{case}/notes", self.save_notes, edit, "changed the notes"),
+            Route(
+                "GET",
+                rf"{case}/report\.(?P<kind>html|json|stix)",
+                self.report,
+                read,
+                "made a report",
+            ),
+            Route("GET", f"{case}/members", self.members, read),
+            Route("PUT", f"{case}/members", self.give, own),  # writes in the journal by itself
+            Route("GET", f"/files/{file}/bytes", self.part, read),
+            Route("GET", f"/files/{file}/find", self.find, read),
+            Route("POST", f"/files/{file}/export", self.export, edit, "took a sample out"),
         ]
 
-    def answer(self, method: str, path: str, request: Request) -> Any:
+    def answer(self, method: str, path: str, request: Request, user: User | None = None) -> Any:
+        """What to say to a request of this user, or of the one analyst who needs no account."""
         known = False
-        for allowed, pattern, function in self.routes:
-            if found := pattern.fullmatch(path):
+        for route in self.routes:
+            if found := re.fullmatch(route.path, path):
                 known = True
-                if allowed == method:
+                if route.method == method:
                     with self._open() as workspace:
-                        return function(workspace, request, **found.groupdict())
+                        return self._allowed(workspace, route, request, user, found.groupdict())
         raise Problem(405, "not possible here") if known else Problem(404, "there is nothing here")
 
+    def _allowed(
+        self,
+        workspace: Workspace,
+        route: Route,
+        request: Request,
+        user: User | None,
+        asked: dict[str, str],
+    ) -> Any:
+        """Every rule about who may do what is enforced here, before anything else happens."""
+        if user is None:
+            return route.answer(workspace, request, **asked)
+        db = workspace.db
+        request.user, request.rights = user, Team(db).rights(user)
+        if isinstance(route.needs, Role) and user.role is not route.needs:
+            raise Problem(403, "your account can only read cases")
+        number = None
+        if isinstance(route.needs, Access):
+            if "case" in asked:
+                number = int(asked["case"])
+                numbers = [number]
+                missing = f"there is no case {number}"
+            else:
+                numbers = db.cases_with(asked["file"])
+                missing = "there is no such file"
+            # The same words as for something that is not there, so that nobody learns that it is.
+            held = {n: request.rights[n] for n in numbers if n in request.rights}
+            if not held:
+                raise Problem(404, missing)
+            fitting = [n for n, access in held.items() if access.covers(route.needs)]
+            if not fitting:
+                raise Problem(403, f"only an {route.needs} of the case may do this")
+            number = fitting[-1]
+        answer = route.answer(workspace, request, **asked)
+        if route.journal:
+            db.note(user.name, route.journal, number)
+        return answer
+
     # The program itself
+
+    def me(self, workspace: Workspace, request: Request) -> Any:
+        """Who is asking. There is no name if this DeadDuck has only one analyst."""
+        user = request.user
+        return {"name": user.name, "role": user.role} if user else {"name": "", "role": "analyst"}
+
+    def people(self, workspace: Workspace, request: Request) -> Any:
+        """Whom a case can be shared with."""
+        return [describe_user(user) for user in workspace.db.users() if user.active]
 
     def status(self, workspace: Workspace, request: Request) -> Any:
         return {
@@ -194,7 +268,8 @@ class Service:
         text = refanged(request.query.get("text", "").strip())
         if not 3 <= len(text) <= 1000:
             raise Problem(400, "search for at least 3 characters")
-        rows = workspace.db.search(text, MAX_FOUND + 1)
+        among = None if request.rights is None else list(request.rights)
+        rows = workspace.db.search(text, MAX_FOUND + 1, among)
         names = ("kind", "value", "file", "case")
         found = [dict(zip(names, row, strict=True)) for row in rows[:MAX_FOUND]]
         return {"found": found, "more": len(rows) > MAX_FOUND}
@@ -214,7 +289,8 @@ class Service:
         return case
 
     def cases(self, workspace: Workspace, request: Request) -> Any:
-        return [self._listed(workspace, case) for case in reversed(workspace.db.cases())]
+        seen = [case for case in reversed(workspace.db.cases()) if request.sees(case.id)]
+        return [self._listed(workspace, case) for case in seen]
 
     def _listed(self, workspace: Workspace, case: Case) -> dict[str, Any]:
         verdicts = workspace.db.verdicts(case.id)
@@ -262,6 +338,9 @@ class Service:
         # The parts are read one after the other, in this order, by ``open_case``.
         sources: Any = [(name, _Part(request.body, size)) for name, size in parts]
         case = workspace.open_case(sources, printable(title))
+        if request.user:
+            workspace.db.set_access(case.id, request.user.id, Access.OWNER)
+            workspace.db.note(request.user.name, "opened it", case.id)
         self._line.add(case, quick=asked.get("quick") is True, passwords=passwords)
         return self._listed(workspace, case)
 
@@ -277,7 +356,8 @@ class Service:
         code = all_code(workspace.db, found.id)
         for finding in view["findings"] if code else ():
             finding["code"] = _place(code.get(finding["file"]), finding["id"])
-        return {**view, **self._progress(workspace, found)}
+        held = Access.OWNER if request.rights is None else request.rights[found.id]
+        return {**view, "access": held, **self._progress(workspace, found)}
 
     def state(self, workspace: Workspace, request: Request, case: str) -> Any:
         return self._progress(workspace, self._case(workspace, case))
@@ -291,7 +371,8 @@ class Service:
         return workspace.overview(self._case(workspace, case))["behaviour"]
 
     def related(self, workspace: Workspace, request: Request, case: str) -> Any:
-        return describe(workspace.db, related(workspace.db, self._case(workspace, case)))
+        found = related(workspace.db, self._case(workspace, case), request.rights)
+        return describe(workspace.db, found)
 
     def scan(self, workspace: Workspace, request: Request, case: str) -> Any:
         asked = request.json()
@@ -348,8 +429,36 @@ class Service:
             raise Problem(400, "state must be waiting, accepted or dismissed")
         if int(number) not in {made.id for made in workspace.db.suggestions(found.id)}:
             raise Problem(404, f"this case has no suggestion {int(number)}")
-        workspace.db.decide_suggestion(int(number), Answer(state), JUDGE)
+        workspace.db.decide_suggestion(int(number), Answer(state), request.who)
         return [describe_suggestion(made) for made in workspace.db.suggestions(found.id)]
+
+    # Teams
+
+    def members(self, workspace: Workspace, request: Request, case: str) -> Any:
+        """Who may do what with a case."""
+        found = self._case(workspace, case)
+        return [
+            {"name": user.name, "active": user.active, "access": access}
+            for user, access in workspace.db.members(found.id)
+        ]
+
+    def give(self, workspace: Workspace, request: Request, case: str) -> Any:
+        """Give somebody rights for a case, or with no access, take them away."""
+        if request.user is None:
+            raise Problem(400, "this DeadDuck has only one analyst. See docs/team.md")
+        found, asked = self._case(workspace, case), request.json()
+        name, wanted = asked.get("name"), asked.get("access")
+        if not isinstance(name, str) or wanted not in (None, *Access):
+            raise Problem(400, "a name was expected, and reader, editor, owner or nothing")
+        access = Access(wanted) if wanted else None
+        team = Team(workspace.db)
+        try:
+            user = team.user(name)
+            team.give(found.id, user, access)
+        except TeamError as error:
+            raise Problem(400, str(error)) from None
+        workspace.db.note(request.user.name, given(user, access), found.id)
+        return self.members(workspace, request, case)
 
     # Reports
 
