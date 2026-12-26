@@ -1,8 +1,10 @@
 """Starts the web interface for its browser tests, with stand-ins for the analysis plugins.
 
-Usage: python -m tests.gui_server FOLDER PORT. The token is always "test".
+Usage: python -m tests.gui_server FOLDER PORT [team]. The token is always "test". With "team" it
+is the team server, with the people below.
 """
 
+import hashlib
 import io
 import sys
 from collections.abc import Mapping
@@ -11,6 +13,8 @@ from pathlib import Path
 from typing import Any, cast
 
 from deadduck.api.server import Server
+from deadduck.api.team import TeamServer
+from deadduck.api.work import Opener
 from deadduck.core.analyse import Analyser, Analysis
 from deadduck.core.model import (
     Artefact,
@@ -25,16 +29,22 @@ from deadduck.core.model import (
     How,
     Indicator,
     Outcome,
+    PassKind,
+    Role,
     Run,
     Severity,
+    now,
 )
 from deadduck.core.plugin import Manifest
 from deadduck.core.suggest import SuggestError, suggest
+from deadduck.core.team import Team
 from deadduck.core.verdict import Assessment
 from deadduck.core.workspace import Workspace
 from tests.unit.test_schedule import ALL, FakeAnalyser
 
 START, FILE, NETWORK = EventKind.PROCESS, EventKind.FILE, EventKind.NETWORK
+PEOPLE = {"alice": Role.ANALYST, "bob": Role.ANALYST, "rita": Role.READER}
+PASSWORD = "correct horse battery"  # noqa: S105 - only for the browser tests
 HOSTILE = "<img src=x onerror=alert(1)>\u202e"
 
 
@@ -120,6 +130,21 @@ class Talkative(Workspace):
         return assessment
 
 
+def serve_team(opener: Opener, port: int) -> None:
+    """The browser comes without encryption, as a proxy would, so it may name that origin."""
+    with opener() as workspace:
+        team = Team(workspace.db)
+        for name, role in PEOPLE.items():
+            team.join(team.add(name, role)[1], PASSWORD, "here")
+        user, _ = team.add("newcomer", Role.ANALYST)
+        code = hashlib.sha256(b"test-code").hexdigest()
+        workspace.db.add_pass(code, user.id, PassKind.CODE, now())
+    address = f"127.0.0.1:{port}"
+    with TeamServer(opener, address, "127.0.0.1", port, None) as server:
+        server.origins = {f"http://{address}"}
+        server.serve_forever()
+
+
 def main() -> None:
     home = Path(sys.argv[1])
 
@@ -128,6 +153,9 @@ def main() -> None:
         workspace.analyser = cast(Analyser, Pretender(workspace.store))
         return workspace
 
+    if sys.argv[3:] == ["team"]:
+        serve_team(opener, int(sys.argv[2]))
+        return
     with Server(opener, int(sys.argv[2])) as server:
         server.token = "test"  # noqa: S105 - only for the browser tests
         server.serve_forever()

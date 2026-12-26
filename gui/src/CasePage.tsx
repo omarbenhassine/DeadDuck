@@ -2,7 +2,8 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ask } from "./api.ts";
 import { Behaviour } from "./Behaviour.tsx";
 import { FilePanel } from "./FilePanel.tsx";
-import { useAction, useAsk, useTitle } from "./hooks.ts";
+import { useAction, useAsk, useMe, useTitle } from "./hooks.ts";
+import { People } from "./People.tsx";
 import { ProgressBar, Trouble, working } from "./parts.tsx";
 import { Report } from "./Report.tsx";
 import { Suggestions } from "./Suggestions.tsx";
@@ -22,9 +23,11 @@ const TABS = [
   ["related", "Related cases"],
   ["checks", "Checks"],
   ["report", "Report"],
+  ["people", "People"],
 ] as const;
 
 export function CasePage({ id, rest }: { id: number; rest: string[] }) {
+  const me = useMe();
   const { data: view, error, again } = useAsk<CaseView>(`/cases/${id}`);
   const [watching, setWatching] = useState(true);
   const state = useAsk<Progress>(`/cases/${id}/state`, watching ? 1000 : 0);
@@ -53,6 +56,7 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
   const hidden = new Set<string>();
   if (!ran) hidden.add("behaviour");
   if (!view.suggestions.length) hidden.add("suggestions");
+  if (!me.name) hidden.add("people");
   const [result, meaning] = RESULTS[view.verdict.result];
   return (
     <>
@@ -116,6 +120,7 @@ function Pane(props: {
   if (tab === "suggestions") return <Suggestions view={view} again={props.again} />;
   if (tab === "related") return <Related view={view} />;
   if (tab === "checks") return <Checks view={view} />;
+  if (tab === "people") return <People view={view} again={props.again} />;
   if (tab === "report") return <Report view={view} />;
   if (tab === "file")
     return (
@@ -173,6 +178,7 @@ function Work(props: { view: CaseView; now: Progress; onChange: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const path = `/cases/${view.case.id}`;
   const active = now.work.phase !== "idle";
+  const edits = view.access !== "reader";
   const locked = view.verdict.not_checked.some((line) => line.includes("password-protected"));
   const act = (method: string, end: string, data?: unknown) =>
     run(async () => {
@@ -187,7 +193,7 @@ function Work(props: { view: CaseView; now: Progress; onChange: () => void }) {
     <div className="work">
       <p role="status">{printable(working(now), 400)}</p>
       <ProgressBar {...now} />
-      {locked && !active ? (
+      {locked && edits && !active ? (
         <form onSubmit={unlock}>
           <label>
             Password for the locked file
@@ -204,7 +210,7 @@ function Work(props: { view: CaseView; now: Progress; onChange: () => void }) {
           </button>
         </form>
       ) : null}
-      <div className="buttons">
+      <div className="buttons" hidden={!edits}>
         {active ? (
           <button type="button" disabled={busy} onClick={() => act("POST", "/stop")}>
             Stop
@@ -214,9 +220,11 @@ function Work(props: { view: CaseView; now: Progress; onChange: () => void }) {
             <button type="button" disabled={busy} onClick={() => act("POST", "/scan", {})}>
               {now.unfinished ? "Continue" : "Check again"}
             </button>
-            <button type="button" onClick={() => dialog.current?.showModal()}>
-              Delete case
-            </button>
+            {view.access === "owner" ? (
+              <button type="button" onClick={() => dialog.current?.showModal()}>
+                Delete case
+              </button>
+            ) : null}
           </>
         )}
       </div>

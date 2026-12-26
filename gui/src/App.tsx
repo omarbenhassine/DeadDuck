@@ -1,16 +1,41 @@
 import { type FormEvent, useState } from "react";
+import { Account, SignIn } from "./Account.tsx";
 import { CasePage } from "./CasePage.tsx";
 import { Computer } from "./Computer.tsx";
-import { useAsk, useRoute } from "./hooks.ts";
+import { MeProvider, useAsk, useMe, useRoute, useSignedOut } from "./hooks.ts";
 import { Inbox } from "./Inbox.tsx";
 import { Trouble } from "./parts.tsx";
 import { SearchPage } from "./SearchPage.tsx";
-import type { Status } from "./types.ts";
+import type { Me, Status } from "./types.ts";
 
+/** Lets people in. Somebody whose session ended gets back to the page as they left it. */
 export function App() {
+  const me = useAsk<Me>("/me");
+  const [name, setName] = useState<string>();
+  const [out, setOut] = useState(0); // how many times the answer to signing out was dealt with
+  const signedOut = useSignedOut();
+  if (me.refused?.status === 401 && !me.refused.team) return <SignedOut />;
+  if (me.data && name === undefined) setName(me.data.name);
+  const done = (now: string) => {
+    if (name !== undefined && now !== name) location.reload(); // nothing of another's may stay
+    setOut(signedOut);
+    me.again();
+  };
+  const away = me.refused?.status === 401 || (name !== "" && signedOut > out);
+  if (!me.data) return away ? <SignIn onDone={done} /> : <Trouble>{me.error}</Trouble>;
+  return (
+    <MeProvider value={me.data}>
+      {away ? <SignIn onDone={done} /> : null}
+      <div hidden={away}>
+        <Desk />
+      </div>
+    </MeProvider>
+  );
+}
+
+function Desk() {
   const route = useRoute();
   const status = useAsk<Status>("/status");
-  if (status.signedOut) return <SignedOut />;
   return (
     <>
       <button
@@ -42,10 +67,12 @@ function Page({ route, status }: { route: string[]; status: Status | undefined }
   }
   if (page === "search") return <SearchPage key={first} text={first} />;
   if (page === "computer") return <Computer />;
+  if (page === "account") return <Account />;
   return <Inbox status={status} />;
 }
 
 function Header({ page }: { page: string }) {
+  const me = useMe();
   const [text, setText] = useState("");
   const search = (event: FormEvent) => {
     event.preventDefault();
@@ -62,8 +89,13 @@ function Header({ page }: { page: string }) {
           Cases
         </a>
         <a href="#/computer" aria-current={page === "computer" ? "page" : undefined}>
-          This computer
+          {me.name ? "Server" : "This computer"}
         </a>
+        {me.name ? (
+          <a href="#/account" aria-current={page === "account" ? "page" : undefined}>
+            {me.name}
+          </a>
+        ) : null}
       </nav>
       {/* biome-ignore lint/a11y/useSemanticElements: <search> is not known to every browser. */}
       <form role="search" onSubmit={search}>

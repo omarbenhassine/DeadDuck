@@ -36,7 +36,7 @@ export function Suggestions({ view, again }: { view: CaseView; again: () => void
             <p className="soft">
               Rests on <Cites view={view} cites={item.cites} />, from {printable(item.source, 80)}
             </p>
-            <div className="buttons">
+            <div className="buttons" hidden={view.access === "reader"}>
               {item.state === "waiting" ? (
                 <>
                   <button type="button" disabled={busy} onClick={() => judge(item, "accepted")}>

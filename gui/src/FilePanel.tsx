@@ -44,9 +44,11 @@ export function FilePanel(props: {
           </dd>
           <Family view={view} file={file} />
         </dl>
-        <button type="button" disabled={busy} onClick={download}>
-          Save as a ZIP with the password “infected”
-        </button>
+        {view.access === "reader" ? null : (
+          <button type="button" disabled={busy} onClick={download}>
+            Save as a ZIP with the password “infected”
+          </button>
+        )}
         <Trouble>{error}</Trouble>
       </section>
       <section>

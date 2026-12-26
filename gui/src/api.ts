@@ -1,14 +1,16 @@
-// Talks to the server on this computer. The token comes in the part of the address after "#",
-// which a browser never sends anywhere, and is kept only as long as this tab is open.
+// Talks to the server. The token comes in the part of the address after "#", which a browser never
+// sends anywhere, or from signing in. It is kept only as long as this tab is open.
 
 const KEY = "deadduck-token";
 
 export class Refused extends Error {
   readonly status: number;
+  readonly team: boolean; // whether one can sign in with a name
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, team = false) {
     super(message);
     this.status = status;
+    this.team = team;
   }
 }
 
@@ -27,20 +29,42 @@ export async function signIn(): Promise<void> {
   sessionStorage.setItem(KEY, token);
 }
 
+/** Signs in, or changes a password, which ends the old session too. Returns the name. */
+export async function signInAs(method: string, path: string, asked: object): Promise<string> {
+  sessionStorage.setItem(KEY, (await ask<{ token: string }>(method, path, asked)).token);
+  return (await ask<{ name: string }>("GET", "/me")).name;
+}
+
+export async function signOut(): Promise<void> {
+  const token = sessionStorage.getItem(KEY);
+  sessionStorage.removeItem(KEY);
+  // Whatever is on the screen goes too. If the server does not answer, the session ends by itself.
+  await ask("DELETE", "/session", { token }).catch(() => undefined);
+  location.assign("/");
+}
+
+export const SIGNED_OUT = "deadduck-signed-out";
+
 async function send(method: string, path: string, body?: BodyInit): Promise<Response> {
+  const token = sessionStorage.getItem(KEY) ?? "";
   let answer: Response;
   try {
     answer = await fetch(`/api${path}`, {
       method,
-      headers: { Authorization: `Bearer ${sessionStorage.getItem(KEY) ?? ""}` },
+      headers: { Authorization: `Bearer ${token}` },
       ...(body === undefined ? {} : { body }),
     });
   } catch {
-    throw new Refused(0, "DeadDuck does not answer. Is it still running in the terminal?");
+    throw new Refused(0, "DeadDuck does not answer. Is it still running?");
   }
   if (!answer.ok) {
     const told = await answer.json().catch(() => ({}));
-    throw new Refused(answer.status, told.error ?? `DeadDuck answered with ${answer.status}`);
+    // Not if somebody signed in while this was on its way.
+    if (answer.status === 401 && token === (sessionStorage.getItem(KEY) ?? "")) {
+      window.dispatchEvent(new Event(SIGNED_OUT));
+    }
+    const message = told.error ?? `DeadDuck answered with ${answer.status}`;
+    throw new Refused(answer.status, message, told.team === true);
   }
   return answer;
 }

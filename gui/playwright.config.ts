@@ -17,9 +17,16 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${port}`,
     ...(browser ? { launchOptions: { executablePath: browser } } : {}),
   },
-  webServer: {
-    command: `uv run python -m tests.gui_server ${home} ${port}`,
-    cwd: "..",
-    url: `http://127.0.0.1:${port}/`,
-  },
+  webServer: [
+    {
+      command: `uv run python -m tests.gui_server ${home}/one ${port}`,
+      cwd: "..",
+      url: `http://127.0.0.1:${port}/`,
+    },
+    {
+      command: `uv run python -m tests.gui_server ${home}/team ${port + 1} team`,
+      cwd: "..",
+      url: `http://127.0.0.1:${port + 1}/`,
+    },
+  ],
 });

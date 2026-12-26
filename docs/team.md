@@ -28,7 +28,7 @@ If a proxy such as nginx or Caddy already does the encryption, run DeadDuck on t
 deadduck team add alice
 ```
 
-This prints a code. Give it to Alice in a way that nobody else can read. It works once, for one day, and lets Alice choose a password of at least 15 characters. A session ends after an hour without use, and after 12 hours in any case.
+This prints a code. Give it to Alice in a way that nobody else can read. It works once, for one day. On the sign-in page, "I have a code and no password yet" lets Alice choose a password of at least 15 characters. A session ends after an hour without use, and after 12 hours in any case.
 
 With `--reader`, the account can only read cases and never open one.
 
@@ -44,7 +44,7 @@ An account is never deleted, so that a name in the journal always means the same
 
 ## Share a case
 
-Nobody has a case at first, except those that they open themselves. `deadduck team give alice 1 2 --as editor` gives Alice cases 1 and 2.
+Nobody has a case at first, except those that they open themselves. Owners share a case in the web interface, under **People**. In the terminal, `deadduck team give alice 1 2 --as editor` gives Alice cases 1 and 2.
 
 | | Reader | Editor | Owner |
 |---|---|---|---|

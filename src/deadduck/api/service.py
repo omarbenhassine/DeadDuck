@@ -475,6 +475,13 @@ class Service:
         if not isinstance(left_out, list) or not all(type(number) is int for number in left_out):
             raise Problem(400, "left_out must list the numbers of findings")
         clean = text.encode(errors="replace").decode()
+        was = asked.get("was")
+        if was is not None and was != json.loads(as_json(asdict(workspace.db.notes(found.id)))):
+            raise Problem(
+                409,
+                "Somebody else changed the notes. Copy what you wrote, load this page again, and"
+                " add it to theirs.",
+            )
         workspace.db.save_notes(found.id, Notes(clean, tuple(sorted(set(left_out)))))
         return asdict(workspace.db.notes(found.id))
 

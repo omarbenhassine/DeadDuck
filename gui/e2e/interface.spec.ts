@@ -73,7 +73,7 @@ test("search and related cases lead to earlier cases", async ({ page }) => {
 test("a report holds the notes and leaves findings out", async ({ page }) => {
   await open(page, "zip(evil,b)");
   await page.getByRole("link", { name: "Report" }).click();
-  await page.getByLabel(/^Your notes/).fill("Seen <b>before</b>");
+  await page.getByLabel(/^Notes, which/).fill("Seen <b>before</b>");
   await page.getByRole("checkbox", { name: /Is short/ }).uncheck();
   await page.getByRole("button", { name: "Preview" }).click();
   const report = page.frameLocator("iframe");

@@ -35,9 +35,13 @@ export function Code(props: { view: CaseView; sha256: string; onChange: () => vo
             Ghidra can turn this program back into readable code. That can take up to 15 minutes,
             and it does not run the program.
           </p>
-          <button type="button" disabled={action.busy} onClick={start}>
-            Take it apart
-          </button>
+          {view.access === "reader" ? (
+            <p>An editor of this case can start that.</p>
+          ) : (
+            <button type="button" disabled={action.busy} onClick={start}>
+              Take it apart
+            </button>
+          )}
         </>
       )}
       <Trouble>{action.error || error}</Trouble>

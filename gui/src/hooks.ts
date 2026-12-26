@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ask, Refused } from "./api.ts";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { ask, Refused, SIGNED_OUT } from "./api.ts";
+import type { Me } from "./types.ts";
 
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -8,7 +17,7 @@ export function messageOf(error: unknown): string {
 export interface Asked<T> {
   data: T | undefined;
   error: string;
-  signedOut: boolean;
+  refused: Refused | undefined;
   again: () => void;
 }
 
@@ -44,7 +53,7 @@ export function useAsk<T>(path: string, every = 0): Asked<T> {
   return {
     data: "data" in fresh ? fresh.data : undefined,
     error: error === undefined ? "" : messageOf(error),
-    signedOut: error instanceof Refused && error.status === 401,
+    refused: error instanceof Refused ? error : undefined,
     again,
   };
 }
@@ -89,6 +98,21 @@ function safeDecode(part: string): string {
   } catch {
     return part;
   }
+}
+
+const MeContext = createContext<Me>({ name: "", role: "analyst" });
+export const MeProvider = MeContext.Provider;
+export const useMe = () => useContext(MeContext);
+
+/** Counts how often the server said that nobody is signed in. */
+export function useSignedOut(): number {
+  const [times, setTimes] = useState(0);
+  useEffect(() => {
+    const count = () => setTimes((old) => old + 1);
+    window.addEventListener(SIGNED_OUT, count);
+    return () => window.removeEventListener(SIGNED_OUT, count);
+  }, []);
+  return times;
 }
 
 export function useTitle(title: string): void {
