@@ -3,6 +3,26 @@
 export type Severity = "high" | "medium" | "low" | "info";
 export type Result = "malicious" | "suspicious" | "no-threat-found" | "unknown";
 
+/** Who is signed in. There is no name if this DeadDuck has only one analyst. */
+export interface Me {
+  name: string;
+  role: "analyst" | "reader";
+}
+
+/** What somebody may do with a case. Each may do what those before it may. */
+export type Access = "reader" | "editor" | "owner";
+
+export interface Member {
+  name: string;
+  active: boolean;
+  access: Access;
+}
+
+export interface Person {
+  name: string;
+  role: Me["role"];
+}
+
 export interface Progress {
   work: {
     phase: "idle" | "waiting" | "quick" | "slow";
@@ -108,6 +128,7 @@ export interface CaseView extends Progress {
   detonations: Detonation[];
   events: number;
   suggestions: Suggestion[];
+  access: Access;
 }
 
 /** What an AI claims. It is no finding. */

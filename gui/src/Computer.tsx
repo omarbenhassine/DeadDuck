@@ -1,15 +1,16 @@
-import { useAsk, useTitle } from "./hooks.ts";
+import { useAsk, useMe, useTitle } from "./hooks.ts";
 import { Trouble } from "./parts.tsx";
 import { printable } from "./text.ts";
 import type { Check } from "./types.ts";
 
 export function Computer() {
-  useTitle("This computer");
+  const title = useMe().name ? "Server" : "This computer";
+  useTitle(title);
   const { data, error } = useAsk<Check[]>("/health");
   const ready = data?.every((check) => check.ok || !check.required);
   return (
     <>
-      <h1>This computer</h1>
+      <h1>{title}</h1>
       <Trouble>{error}</Trouble>
       <p role="status">
         {data

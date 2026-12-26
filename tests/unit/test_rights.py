@@ -203,6 +203,17 @@ def test_two_analysts_share_a_case(office: Office) -> None:
     ]
 
 
+def test_notes_of_somebody_else_are_not_overwritten(office: Office) -> None:
+    case = office.upload("alice", note=SECRET)
+    path = f"/cases/{case}/notes"
+    was = office.ask("alice", "GET", path)
+    first = office.ask("alice", "PUT", path, {"text": "one", "was": was})
+    status, message = office.refused("alice", "PUT", path, {"text": "two", "was": was})
+    assert (status, "Somebody else changed" in message) == (409, True)
+    office.ask("alice", "PUT", path, {"text": "two", "left_out": [3], "was": first})
+    assert office.ask("alice", "GET", path) == {"text": "two", "left_out": (3,)}
+
+
 def test_a_reader_opens_no_cases(office: Office) -> None:
     assert office.refused("rita", "POST", "/cases") == (403, "your account can only read cases")
     assert office.refused("rita", "GET", "/people")[0] == 403

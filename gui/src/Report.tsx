@@ -23,8 +23,11 @@ function Editor({ view, saved }: { view: CaseView; saved: Notes }) {
 
   useEffect(() => () => URL.revokeObjectURL(preview), [preview]);
 
+  const reads = view.access === "reader"; // and gets the report that the editors made
   const keep = async () => {
-    setKept(await ask<Notes>("PUT", `${path}/notes`, { text, left_out: [...out] }));
+    if (reads) return;
+    const wanted = { text, left_out: [...out], was: kept };
+    setKept(await ask<Notes>("PUT", `${path}/notes`, wanted));
   };
   const make = (kind: "html" | "json" | "stix") =>
     run(async () => {
@@ -46,15 +49,16 @@ function Editor({ view, saved }: { view: CaseView; saved: Notes }) {
     <section className="report">
       <h2>Report</h2>
       <label className="notes">
-        Your notes, which come first in the report
+        Notes, which come first in the report
         <textarea
           rows={6}
+          readOnly={reads}
           maxLength={50_000}
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
       </label>
-      <fieldset className="choose">
+      <fieldset className="choose" disabled={reads}>
         <legend>Findings to include</legend>
         {ordered.length ? null : <p>There are none.</p>}
         {ordered.slice(0, 1000).map((finding) => (
@@ -78,7 +82,7 @@ function Editor({ view, saved }: { view: CaseView; saved: Notes }) {
           </label>
         ))}
       </fieldset>
-      <p className="soft">The report says how many findings you left out.</p>
+      <p className="soft">The report says how many findings were left out.</p>
       <div className="buttons">
         <button type="button" className="main" disabled={busy} onClick={show}>
           Preview
@@ -92,9 +96,11 @@ function Editor({ view, saved }: { view: CaseView; saved: Notes }) {
         <button type="button" disabled={busy} onClick={() => make("stix")}>
           Save STIX
         </button>
-        <button type="button" disabled={busy || !unsaved} onClick={() => run(keep)}>
-          {unsaved ? "Save notes" : "Notes are saved"}
-        </button>
+        {reads ? null : (
+          <button type="button" disabled={busy || !unsaved} onClick={() => run(keep)}>
+            {unsaved ? "Save notes" : "Notes are saved"}
+          </button>
+        )}
       </div>
       <Trouble>{error}</Trouble>
       {preview ? (

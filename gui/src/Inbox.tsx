@@ -1,11 +1,12 @@
 import { type DragEvent, useRef, useState } from "react";
 import { upload } from "./api.ts";
-import { messageOf, useAsk, useTitle } from "./hooks.ts";
+import { messageOf, useAsk, useMe, useTitle } from "./hooks.ts";
 import { ProgressBar, Trouble, Verdict, working } from "./parts.tsx";
 import { caseName, many, moment, printable } from "./text.ts";
 import type { CaseRow, Status } from "./types.ts";
 
 export function Inbox({ status }: { status: Status | undefined }) {
+  const me = useMe();
   useTitle("");
   const [active, setActive] = useState(true);
   const { data: cases, error, again } = useAsk<CaseRow[]>("/cases", active ? 1000 : 5000);
@@ -14,10 +15,14 @@ export function Inbox({ status }: { status: Status | undefined }) {
   return (
     <>
       <h1 className="unseen">Cases</h1>
-      <Drop status={status} onChange={again} />
+      {me.role === "analyst" ? <Drop status={status} onChange={again} /> : null}
       <Trouble>{error}</Trouble>
       {cases?.length === 0 ? (
-        <p className="empty">Your cases will be listed here. Drop a file above to start one.</p>
+        <p className="empty">
+          {me.role === "analyst"
+            ? "Your cases will be listed here. Drop a file above to start one."
+            : "Cases will be listed here when somebody shares them with you."}
+        </p>
       ) : null}
       <ul className="cases">
         {cases?.map((row) => (
@@ -107,7 +112,10 @@ function Drop({ status, onChange }: { status: Status | undefined; onChange: () =
       >
         <p>
           <strong>Drop suspicious files here</strong>
-          <span>They stay on this computer, encrypted, and are never run.</span>
+          <span>
+            They stay on {useMe().name ? "the server" : "this computer"}, encrypted, and are never
+            run.
+          </span>
         </p>
         <button type="button" className="main" onClick={() => input.current?.click()}>
           Choose files
