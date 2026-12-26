@@ -9,7 +9,18 @@ from typing import Any
 
 from deadduck import __version__
 from deadduck.core.database import Database
-from deadduck.core.model import Case, Detonation, Event, Evidence, Finding, Request, Run, Suggestion
+from deadduck.core.model import (
+    Case,
+    Detonation,
+    Entry,
+    Event,
+    Evidence,
+    Finding,
+    Request,
+    Run,
+    Suggestion,
+    User,
+)
 from deadduck.core.plugin import Manifest
 from deadduck.core.verdict import assess, latest_jobs
 
@@ -90,6 +101,24 @@ def describe_request(request: Request) -> dict[str, Any]:
             {"step": step.name, "who": step.who, "at": step.at.isoformat()}
             for step in request.steps
         ],
+    }
+
+
+def describe_user(user: User) -> dict[str, Any]:
+    return {
+        "name": user.name,
+        "role": user.role,
+        "active": user.active,
+        "ready": bool(user.password),  # has chosen a password
+    }
+
+
+def describe_entry(entry: Entry) -> dict[str, Any]:
+    return {
+        "at": entry.at.isoformat(),
+        "who": entry.who,
+        "what": entry.what,
+        "case": entry.case_id,
     }
 
 
