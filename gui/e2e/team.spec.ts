@@ -31,7 +31,7 @@ test("two analysts share a case with separate rights", async ({ browser }) => {
   const alice = await enter(browser, "alice");
   const bob = await enter(browser, "bob");
   const name = await open(alice, "something evil and suggested");
-  await expect(bob.getByText("Your cases will be listed here")).toBeVisible();
+  await expect(bob.getByText("No cases yet")).toBeVisible();
 
   await alice.getByRole("link", { name: "People" }).click();
   await alice.getByLabel("Share with").selectOption("bob");

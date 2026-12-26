@@ -39,6 +39,7 @@ TYPES = {
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".svg": "image/svg+xml",
+    ".webp": "image/webp",
     ".woff2": "font/woff2",
 }
 _REPORT_STYLE = base64.b64encode(hashlib.sha256(report.STYLE.encode()).digest()).decode()

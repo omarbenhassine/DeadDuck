@@ -58,7 +58,7 @@ test("the letters and signs come from DeadDuck itself", async ({ page }) => {
   page.on("request", (request) => {
     if (!request.url().startsWith(new URL(page.url()).origin)) others.push(request.url());
   });
-  await open(page, "something evil");
+  await open(page, "harmless");
   await page.evaluate(() => document.fonts.ready);
   const loaded = await page.evaluate(() =>
     [...document.fonts].filter((font) => font.status === "loaded").map((font) => font.family),
@@ -70,6 +70,42 @@ test("the letters and signs come from DeadDuck itself", async ({ page }) => {
     "complete",
     true,
   );
+});
+
+test("the case list can be filtered and sorted, and stays that way", async ({ page }) => {
+  const bad = await open(page, "something evil");
+  await page.getByRole("link", { name: "Cases", exact: true }).click();
+  const good = await open(page, "harmless");
+  await page.getByRole("link", { name: "Cases", exact: true }).click();
+  const list = page.getByRole("region", { name: "Cases" });
+  const names = list.getByRole("listitem");
+  await expect(names.first()).toContainText(good);
+
+  await page.getByLabel("Sort by").selectOption("Worst verdict first");
+  await expect(names.first()).toContainText("Malicious");
+  const filter = page.getByRole("button", { name: /^Malicious/ });
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(list.getByRole("link", { name: good })).toHaveCount(0);
+
+  await list.getByRole("link", { name: bad }).click();
+  await expect(page.getByRole("heading", { level: 1, name: bad })).toBeVisible();
+  await page.goBack();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Sort by")).toHaveValue("worst");
+  await page.getByRole("button", { name: /^All/ }).click();
+  await expect(list.getByRole("link", { name: good })).toBeVisible();
+});
+
+test("on a phone the filters open with a button", async ({ page }) => {
+  await open(page, "harmless");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "Cases", exact: true }).click();
+  const filter = page.getByRole("button", { name: /^Malicious/ });
+  await expect(filter).toBeHidden();
+  await page.getByRole("button", { name: "Filter and sort" }).click();
+  await expect(filter).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 plain("without the token there is nothing to see", async ({ page }) => {

@@ -100,6 +100,23 @@ function safeDecode(part: string): string {
   }
 }
 
+/** A choice that stays while the tab is open, so that going back to a page finds it as it was. */
+export function useChoice<T extends string>(
+  name: string,
+  known: readonly T[],
+  usual: T,
+): [T, (choice: T) => void] {
+  const [choice, setChoice] = useState<T>(() => {
+    const kept = sessionStorage.getItem(name);
+    return known.find((one) => one === kept) ?? usual;
+  });
+  const choose = (next: T) => {
+    sessionStorage.setItem(name, next);
+    setChoice(next);
+  };
+  return [choice, choose];
+}
+
 const MeContext = createContext<Me>({ name: "", role: "analyst" });
 export const MeProvider = MeContext.Provider;
 export const useMe = () => useContext(MeContext);
