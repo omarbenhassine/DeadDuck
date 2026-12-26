@@ -387,3 +387,10 @@ kind = "python"
 licence = "BSD-2-Clause"
 use = "integrate"
 source = "https://github.com/decalage2/olefile"
+
+[[component]]
+name = "msoffcrypto-tool"
+kind = "python"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/nolze/msoffcrypto-tool"

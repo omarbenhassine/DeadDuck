@@ -14,7 +14,7 @@ HEAD = 64 * 1024
 SIGNATURES = [
     (0, b"\x7fELF", "linux/elf"),
     (0, b"%PDF-", "document/pdf"),
-    (0, b"{\\rtf", "document/rtf"),
+    (0, b"{\\rt", "document/rtf"),  # Word does not need the "f", and attackers know it
     (0, b"7z\xbc\xaf\x27\x1c", "archive/7z"),
     (0, b"Rar!\x1a\x07", "archive/rar"),
     (0, b"\x1f\x8b\x08", "archive/gzip"),
@@ -130,6 +130,17 @@ ZIP = {
     "jar": ("java/jar", b"META-INF/"),
 }
 
+# Presentations often hold a workbook, so they come before those.
+ZIP_PARTS = [
+    ("document/docx", (b"[Content_Types].xml", b"word/document.xml")),
+    ("document/pptx", (b"[Content_Types].xml", b"ppt/presentation.xml")),
+    ("document/xlsx", (b"[Content_Types].xml", b"xl/workbook.xml")),
+    ("document/xlsb", (b"[Content_Types].xml", b"xl/workbook.bin")),
+    ("document/odt", (b"mimetypeapplication/vnd.oasis.opendocument.text",)),
+    ("document/ods", (b"mimetypeapplication/vnd.oasis.opendocument.spreadsheet",)),
+    ("document/odp", (b"mimetypeapplication/vnd.oasis.opendocument.presentation",)),
+]
+
 # Short scripts look like plain text to the model, so obvious ones are recognised by their words.
 SCRIPTS = [
     ("script/hta", rb"<hta:application\b"),
@@ -193,8 +204,12 @@ def by_signature(head: bytes, whole: bytes, guess: str) -> str | None:
     if head.startswith(b"MZ") and (kind := windows_program(head)):
         return kind
     if head.startswith(b"PK\x03\x04") or head.startswith(b"PK\x05\x06"):
-        kind, proof = ZIP.get(guess, ("archive/zip", b""))
-        return kind if proof in whole else "archive/zip"
+        kind, proof = ZIP.get(guess, ("", b""))
+        if kind and proof in whole:
+            return kind
+        # The model does not know every variant, such as documents with macros.
+        found = [kind for kind, parts in ZIP_PARTS if all(part in whole for part in parts)]
+        return found[0] if found else "archive/zip"
     if head.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
         # An Excel table inside a Word file brings its own part along, so the model decides then.
         found = [name for name, part in OLE_PARTS.items() if part.encode("utf-16-le") in whole]

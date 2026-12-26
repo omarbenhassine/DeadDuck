@@ -12,6 +12,7 @@ import pytest
 
 from deadduck.core.model import Indicator, Outcome
 from tests import messages
+from tests.documents import onenote, rtf, word, workbook
 
 from .conftest import Workshop
 
@@ -60,6 +61,10 @@ FILES = {
     "email/eml": messages.eml(),
     "email/msg": messages.msg("Plan", "hello", {}),
     "web/html": b"<html><body>Hello</body></html>",
+    "document/docx": word(),
+    "document/rtf": rtf("Hello"),
+    "document/onenote": onenote("a.txt", b"text"),
+    "document/xls": workbook(("Sheet1", 0, 0)),
     "document/pdf": b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n",
 }
 

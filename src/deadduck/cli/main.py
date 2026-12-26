@@ -26,7 +26,7 @@ from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
 from deadduck.core.store import StoreError
 from deadduck.core.text import printable
 from deadduck.core.worker import WorkerError
-from deadduck.core.workspace import Workspace, default_home
+from deadduck.core.workspace import Workspace, default_home, with_passwords
 
 EXIT = {
     Result.NO_THREAT_FOUND.value: 0,
@@ -83,10 +83,10 @@ def build_parser() -> argparse.ArgumentParser:
     scan = add_work("scan", "Analyse files in a new case")
     scan.add_argument("path", nargs="+", help="a file, or - for standard input")
     scan.add_argument("--title", default="", help="name of the case (default: the file's name)")
-    scan.add_argument("--password", action="append", default=[], help="password of an archive")
+    scan.add_argument("--password", action="append", default=[], help="password of a locked file")
     resume = add_work("resume", "Carry on with a case that is not finished")
     resume.add_argument("case")
-    password = add_work("add-password", "Open a case's locked archives with a password")
+    password = add_work("add-password", "Open a case's locked files with a password")
     password.add_argument("case")
     password.add_argument("password", nargs="?", help="asked for if left out")
 
@@ -253,7 +253,7 @@ def _require_tools(workspace: Workspace) -> None:
 
 def _work(workspace: Workspace, case: Case, asked: Any, passwords: Sequence[str] = ()) -> int:
     limits = CaseLimits(asked.depth, asked.files, asked.megabytes, asked.minutes * 60)
-    options = {"archive": {"passwords": list(passwords)}} if passwords else None
+    options = with_passwords({}, passwords)
     ticker = _Ticker()
     started = time.monotonic()
     number = show.case_name(case.id)
@@ -287,7 +287,7 @@ def _resume(workspace: Workspace, asked: Any) -> int:
 def _add_password(workspace: Workspace, asked: Any) -> int:
     case = _case(workspace, asked.case)
     _require_tools(workspace)
-    password = asked.password or getpass.getpass("Password of the archive: ")
+    password = asked.password or getpass.getpass("Password: ")
     if not password:
         raise UsageError("no password was given")
     return _work(workspace, case, asked, [password])
