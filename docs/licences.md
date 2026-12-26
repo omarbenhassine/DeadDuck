@@ -55,6 +55,7 @@ The offline installer that you build also holds a Debian base system, Python and
 | six | MIT | yes | <https://github.com/benjaminp/six> |
 | sortedcontainers | Apache-2.0 | yes | <https://github.com/grantjenks/python-sortedcontainers> |
 | tabulate | MIT | yes | <https://github.com/astanin/python-tabulate> |
+| tlsh | Apache-2.0 | yes | <https://github.com/trendmicro/tlsh> |
 | tqdm | MPL-2.0 AND MIT | yes | <https://github.com/tqdm/tqdm> |
 | typing-extensions | PSF-2.0 | yes | <https://github.com/python/typing_extensions> |
 | typing-inspection | MIT | yes | <https://github.com/pydantic/typing-inspection> |

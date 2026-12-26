@@ -1,8 +1,9 @@
 """The case database: one SQLite file, upgraded in place when DeadDuck needs a newer layout."""
 
 import json
+import re
 import sqlite3
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime
 from importlib.resources import files
@@ -30,6 +31,7 @@ from deadduck.core.model import (
     Verdict,
     now,
 )
+from deadduck.core.traits import traits
 
 
 class DatabaseError(Exception):
@@ -207,6 +209,84 @@ class Database:
         )
         return [(row["id"], _appearance(row)) for row in rows]
 
+    # What cases have in common
+
+    def shared_files(self, case_id: int) -> list[tuple[str, int, int]]:
+        """Files of a case that other cases have too: hash, size and the other case."""
+        rows = self._db.execute(
+            "SELECT DISTINCT mine.artefact, artefacts.size, other.case_id"
+            " FROM appearances AS mine JOIN appearances AS other USING (artefact)"
+            " JOIN artefacts ON artefacts.sha256 = mine.artefact"
+            " WHERE mine.case_id = ? AND other.case_id <> ?",
+            (case_id, case_id),
+        )
+        return [(row[0], row[1], row[2]) for row in rows]
+
+    def shared_traits(
+        self, case_id: int, kinds: Sequence[str]
+    ) -> list[tuple[str, str, str, str, int]]:
+        """Kind, value, the file here, the file there, and the other case."""
+        return self._shared("traits", case_id, kinds)
+
+    def shared_indicators(
+        self, case_id: int, kinds: Sequence[str]
+    ) -> list[tuple[str, str, str, str, int]]:
+        """Kind, value, the file here, the file there, and the other case."""
+        joined = "(SELECT kind, value, artefact FROM indicators JOIN runs ON runs.id = run_id)"
+        return self._shared(joined, case_id, kinds)
+
+    def _shared(
+        self, table: str, case_id: int, kinds: Sequence[str]
+    ) -> list[tuple[str, str, str, str, int]]:
+        marks = ", ".join("?" * len(kinds))
+        rows = self._db.execute(
+            # Only names from this file and question marks are put in.
+            f"SELECT one.kind, one.value, min(one.artefact), min(two.artefact), there.case_id"  # noqa: S608
+            f" FROM appearances AS here JOIN {table} AS one ON one.artefact = here.artefact"
+            f" JOIN {table} AS two ON two.value = one.value AND two.kind = one.kind"
+            f" JOIN appearances AS there ON there.artefact = two.artefact"
+            f" WHERE here.case_id = ? AND there.case_id <> ? AND one.kind IN ({marks})"
+            " GROUP BY one.kind, one.value, there.case_id",
+            (case_id, case_id, *kinds),
+        )
+        return [(row[0], row[1], row[2], row[3], row[4]) for row in rows]
+
+    def fingerprints(self, kind: str) -> list[tuple[str, str, int, str | None, int]]:
+        """Every file with such a trait: its hash, the value, its size, its type and its case."""
+        rows = self._db.execute(
+            "SELECT DISTINCT artefacts.sha256, traits.value, size, type, case_id FROM traits"
+            " JOIN artefacts ON artefacts.sha256 = traits.artefact"
+            " JOIN appearances ON appearances.artefact = traits.artefact WHERE kind = ?",
+            (kind,),
+        )
+        return [(row[0], row[1], row[2], row[3], row[4]) for row in rows]
+
+    def search(self, text: str, limit: int) -> list[tuple[str, str, str, int]]:
+        """Where a text turns up in any case: what kind of place, the text, the file, the case."""
+        pattern = "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
+        parts = [
+            "SELECT 'title', title, '', id FROM cases WHERE title LIKE :like ESCAPE '\\'",
+            "SELECT 'name', name, artefact, case_id FROM appearances"
+            " WHERE name LIKE :like ESCAPE '\\'",
+            "SELECT 'sha256', artefact, artefact, case_id FROM appearances"
+            " WHERE length(:text) >= 6 AND substr(artefact, 1, length(:text)) = lower(:text)",
+            "SELECT kind, value, artefact, case_id FROM indicators JOIN runs ON runs.id = run_id"
+            " JOIN appearances USING (artefact) WHERE value LIKE :like ESCAPE '\\'",
+            "SELECT kind, value, artefact, case_id FROM traits JOIN appearances USING (artefact)"
+            " WHERE value LIKE :like ESCAPE '\\'",
+            "SELECT 'finding', claim, artefact, case_id FROM findings"
+            " JOIN runs ON runs.id = run_id JOIN appearances USING (artefact)"
+            " WHERE claim LIKE :like ESCAPE '\\'",
+            "SELECT 'attack', attack, artefact, case_id FROM findings"
+            " JOIN runs ON runs.id = run_id JOIN appearances USING (artefact)"
+            " WHERE :text GLOB 'T[0-9][0-9][0-9][0-9]*' AND attack LIKE :like ESCAPE '\\'",
+        ]
+        rows = self._db.execute(
+            " UNION ".join(parts) + " ORDER BY 4 DESC, 1, 2 LIMIT :limit",
+            {"like": pattern, "text": text, "limit": limit},
+        )
+        return [(row[0], row[1], row[2], row[3]) for row in rows]
+
     # Runs, findings and indicators
 
     def save_run(self, run: Run) -> Run:
@@ -266,6 +346,15 @@ class Database:
                 indicator.value,
                 indicator.context,
             )
+        for kind, value in sorted(set(traits(run))):
+            if value:
+                self._insert(
+                    "INSERT INTO traits (run_id, artefact, kind, value) VALUES (?, ?, ?, ?)",
+                    run_id,
+                    run.artefact,
+                    kind,
+                    value[:2000],
+                )
         return run_id
 
     def run(self, run_id: int) -> Run:

@@ -285,3 +285,43 @@ def test_reports_are_written_and_never_overwritten(desk: Desk) -> None:
     assert json.loads(data.read_text()) == desk.json("case", "1")
     code, text = desk.run("report", "1", str(desk.folder / "r.txt"))
     assert (code, "must end in" in text) == (1, True)
+
+
+def test_compare_names_the_earlier_case(desk: Desk) -> None:
+    text = "a script that is long enough to count " * 40
+    desk.run("scan", desk.file("first.txt", text))
+    desk.run("scan", desk.file("second.txt", text))
+    code, printed = desk.run("compare", "2")
+    assert code == 0
+    assert "Case 0001   first.txt" in printed
+    assert "strong link" in printed
+    assert "second.txt: the same file" in printed
+    assert desk.json("compare", "2")[0]["case"] == 1
+    desk.run("purge", "1", "--yes")
+    assert "No other case has anything in common" in desk.run("compare", "2")[1]
+
+
+def test_search_finds_pasted_addresses(desk: Desk) -> None:
+    desk.run("scan", desk.file("a.txt", "text"))
+    sha256 = desk.json("case", "1")["files"][0]["sha256"]
+    place = Evidence(sha256, EvidenceKind.OFFSET, 0, 1)
+    desk.add_finding(place, Severity.LOW, "Talks to somebody")
+    code, printed = desk.run("search", "hxxp://bad[.]example")
+    assert code == 0
+    assert "Case 0001\n  url           hxxp://bad[.]example[.]com/a" in printed
+    assert desk.json("search", "somebody")["found"][0]["kind"] == "finding"
+    assert "Nothing found." in desk.run("search", "missing")[1]
+    assert desk.run("search", "ab")[0] == 1
+
+
+def test_links_in_words() -> None:
+    names = {"a" * 64: "a.exe"}
+
+    def said(kind: str, value: str) -> str:
+        item = {"kind": kind, "value": value, "file": "a" * 64, "other_file": "b" * 64}
+        return show.link(item, names)
+
+    assert said("similar-file", "5") == "a.exe: nearly the same as bbbbbbbbbbbb (TLSH distance 5)"
+    assert said("capability", "9 of 9").endswith("(9 of 9 abilities)")
+    assert said("import-hash", "ab\x1b") == "a.exe: same import hash ab\\u{1b}, like bbbbbbbbbbbb"
+    assert said("domain", "bad.example") == "domain bad[.]example"

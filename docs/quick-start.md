@@ -56,6 +56,8 @@ DeadDuck answers "Malicious", with the matching rule as the reason. Look at the 
 | Open a finding with its evidence | `deadduck show F-1` |
 | List addresses and hashes to search for | `deadduck iocs 1` |
 | Open a locked archive | `deadduck add-password 1` |
+| Find earlier cases that are related | `deadduck compare 1` |
+| Find a name, address or hash in every case | `deadduck search bad.example` |
 | Write a report | `deadduck report 1` |
 | Delete a case and its samples | `deadduck purge 1` |
 

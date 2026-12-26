@@ -11,6 +11,7 @@ import zipfile
 import pytest
 
 from deadduck.core.model import Indicator, Outcome
+from deadduck.plugins.identify.tlsh import tlsh
 from tests import messages
 from tests.documents import onenote, rtf, word, workbook
 from tests.installers import MSI
@@ -78,6 +79,7 @@ def test_identify_keeps_the_contract(workshop: Workshop) -> None:
     facts = analysis.run.facts
     assert facts["hashes"]["sha256"] == hashlib.sha256(POWERSHELL).hexdigest()
     assert facts["hashes"]["md5"] == hashlib.md5(POWERSHELL).hexdigest()  # noqa: S324
+    assert facts["tlsh"] == tlsh(POWERSHELL) != ""
     assert 4 < facts["entropy"] < 5.5
     url = Indicator("url", "http://files.example.test/note.txt", "text at offset 0x51")
     assert url in analysis.run.indicators
