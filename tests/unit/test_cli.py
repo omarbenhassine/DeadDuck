@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 import socket
 import sys
 import webbrowser
@@ -15,6 +16,7 @@ from deadduck import __version__
 from deadduck.api.server import Server
 from deadduck.cli import main as cli
 from deadduck.cli import show
+from deadduck.cli.doctor import Check
 from deadduck.core.analyse import Analyser
 from deadduck.core.model import (
     Appearance,
@@ -160,7 +162,7 @@ def test_scan_gives_a_verdict_and_lists_the_case(desk: Desk) -> None:
     code, text = desk.run("scan", desk.file("top.zip", "zip(a,b)"))
     assert code == 0
     assert "Case 0001   top.zip   3 files" in text
-    assert "VERDICT  No threat found   confidence: medium" in text
+    assert "VERDICT  ○ No threat found   confidence: medium\n         This is not a" in text
     assert "NEXT" not in text
     code, text = desk.run("case")
     assert (code, text.split()[0]) == (0, "0001")
@@ -197,7 +199,7 @@ def test_finding_is_shown_with_its_bytes(desk: Desk) -> None:
 
     code, text = desk.run("show", "1")
     assert code == 20
-    assert "VERDICT  Malicious" in text
+    assert "VERDICT  ×× Malicious" in text
     assert "ALL FINDINGS" in text
     assert "NEXT  deadduck show F-1" in text
     assert "hxxp://bad[.]example[.]com/a" in desk.run("iocs", "1")[1]
@@ -306,7 +308,7 @@ def test_interruption_shows_what_is_known(desk: Desk, monkeypatch: pytest.Monkey
     monkeypatch.setattr(Workspace, "scan", scan)
     code, text = desk.run("scan", desk.file("note", "a"))
     assert code == 130
-    assert "VERDICT  Unknown" in text
+    assert "VERDICT  ? Unknown" in text
 
 
 def test_a_program_is_taken_apart_only_when_asked(desk: Desk) -> None:
@@ -448,3 +450,31 @@ def test_gui_prints_its_address_and_stops(desk: Desk, monkeypatch: pytest.Monkey
     code, printed = desk.run("gui", "--no-browser", "--json")
     assert '{"address": "http://127.0.0.1:' in printed
     assert len(opened) == 1
+
+
+def test_colour_is_only_an_addition(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    desk.run("scan", "--quick", desk.file("no\x1bte", "a harmless text"))
+    sha = desk.json("case", "1")["files"][0]["sha256"]
+    desk.add_finding(Evidence(sha, EvidenceKind.OFFSET, 2, 3), Severity.HIGH, "Bad\x1b[2J thing")
+    plain = desk.run("show", "1")[1]
+    monkeypatch.setattr(cli, "_colour", lambda: True)
+    painted = desk.run("show", "1")[1]
+    assert "\x1b[31;1m×× Malicious\x1b[0m" in painted
+    assert "\x1b[2J" not in painted
+    assert re.sub(r"\x1b\[[0-9;]+m", "", painted) == plain
+
+
+def test_doctor_says_how_to_fix_what_is_wrong(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    checks = [
+        Check("Linux", True, "6.1\x1b[2J", "Use Linux"),
+        Check("Memory", False, "4 GB", "8 GB or more is better", required=False),
+    ]
+    monkeypatch.setattr(FakeAnalyser, "runner", None, raising=False)
+    monkeypatch.setattr(cli, "examine", lambda *_: iter(checks))
+    code, text = desk.run("doctor")
+    assert (code, "\x1b" in text) == (0, False)
+    assert "  ✓ Linux            6.1" in text
+    assert "  ! Memory           4 GB\n                     8 GB or more is better\n" in text
+    checks.append(Check("Docker", False, "not found", "Install Docker"))
+    code, text = desk.run("doctor")
+    assert (code, "  × Docker           not found\n" in text) == (1, True)

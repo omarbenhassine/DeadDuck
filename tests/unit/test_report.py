@@ -2,11 +2,12 @@
 
 import re
 from html.parser import HTMLParser
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from deadduck.core.report import MAX_ROWS, html
+from deadduck.core.report import MAX_ROWS, SIGNS, WORDMARK, html
 
 ATTACK = "\"><script>alert(1)</script><img src=x onerror=alert(1)>\x1b[2J\u202e' style='x"
 SHA = "a" * 64
@@ -101,12 +102,32 @@ def test_a_hostile_case_stays_plain_text() -> None:
     page = html(case(), sample)
     found = Page(page)
     assert found.tags.isdisjoint({"script", "img", "a", "iframe", "link", "object", "form"})
-    assert found.attributes <= {"lang", "charset", "http-equiv", "content", "name", "class"}
+    drawing = {
+        "viewbox",
+        "fill",
+        "stroke",
+        "stroke-width",
+        "d",
+        "role",
+        "aria-label",
+        "aria-hidden",
+    }
+    plain = {"lang", "charset", "http-equiv", "content", "name", "class"}
+    assert found.attributes <= plain | drawing
     assert "\x1b" not in page
     assert "\u202e" not in page
     assert "http://bad" not in page
     assert "hxxp://bad[.]example[.]com" in page
     assert "default-src 'none'" in page
+
+
+def test_the_report_and_the_gui_draw_the_same_signs() -> None:
+    gui = Path(__file__).parents[2] / "gui" / "src"
+    signs, name = (gui / "parts.tsx").read_text("utf-8"), (gui / "Wordmark.tsx").read_text("utf-8")
+    assert all(f'"{sign}"' in signs for sign in SIGNS.values())
+    paths = re.findall(r' d="([^"]+)"', WORDMARK)
+    assert len(paths) == 2
+    assert all(f'"{path}"' in name for path in paths)
 
 
 def test_an_event_is_told_as_a_reason() -> None:

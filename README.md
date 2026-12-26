@@ -10,7 +10,7 @@ It reads programs for Windows, Linux and macOS, Android apps, .NET, Office and P
 $ deadduck scan invoice.zip
 Case 0001   invoice.zip   6 files   19 s
 
-VERDICT  Malicious   confidence: medium
+VERDICT  ×× Malicious   confidence: medium
   + File name has a harmless-looking ending before its real one               F-1     high
   + Downloads code and runs it at once, without saving it                     F-6     high
   + Starts PowerShell with an encoded command, which hides what it does       F-5     high

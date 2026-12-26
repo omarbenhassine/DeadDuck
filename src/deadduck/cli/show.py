@@ -1,11 +1,12 @@
 """Prints cases, files and findings. Everything from a sample goes through ``printable``."""
 
 import json
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
 from deadduck.ai.explain import Explained
+from deadduck.cli.doctor import Check
 from deadduck.core import report
 from deadduck.core.code import Code
 from deadduck.core.sigma_draft import SigmaDraft
@@ -13,7 +14,12 @@ from deadduck.core.text import defanged, printable
 from deadduck.core.yara_draft import YaraDraft
 
 RESULTS = {name: words[0] for name, words in report.RESULTS.items()}
-COLOURS = {"malicious": "31;1", "suspicious": "33;1", "no-threat-found": "36", "unknown": "35"}
+SIGNS = {"malicious": "××", "suspicious": "▲", "no-threat-found": "○", "unknown": "?"}
+# Numbers of the terminal's own palette, so that they fit a light and a dark window. Only the orange
+# is fixed, and it is dark enough to be read on white.
+COLOURS = {"malicious": "31;1", "suspicious": "33;1", "no-threat-found": "36;1", "unknown": "35;1"}
+RED, YELLOW, CYAN, BOLD, ORANGE = "31", "33", "36", "1", "38;5;166"
+SEVERITIES = {"high": RED, "medium": YELLOW}
 WIDTH = 72
 SAMPLE = 256  # bytes of evidence to show
 LINKS = 12  # things in common to show for each case
@@ -21,6 +27,16 @@ LINKS = 12  # things in common to show for each case
 
 def case_name(number: int) -> str:
     return f"{number:04}"
+
+
+type Paint = Callable[[str, str], str]
+"""Gives a text a colour. It must run after ``printable``, which would spell the colour out."""
+
+
+def painter(colour: bool) -> Paint:
+    if colour:
+        return lambda code, text: f"\x1b[{code}m{text}\x1b[0m" if code else text
+    return lambda _, text: text
 
 
 def size(count: int) -> str:
@@ -122,21 +138,29 @@ def summary(view: dict[str, Any], *, colour: bool, seconds: float | None = None)
     case, verdict = view["case"], view["verdict"]
     time = "" if seconds is None else f"   {seconds:.0f} s"
     count = files(len(view["files"]))
-    yield f"Case {case_name(case['id'])}   {printable(case['title'], 60)}   {count}{time}"
-    result = RESULTS[verdict["result"]]
-    if colour:
-        result = f"\x1b[{COLOURS[verdict['result']]}m{result}\x1b[0m"
+    paint = painter(colour)
+    title = paint(BOLD, printable(case["title"], 60))
+    yield f"Case {case_name(case['id'])}   {title}   {count}{time}"
+    name = verdict["result"]
+    result = paint(COLOURS[name], f"{SIGNS[name]} {RESULTS[name]}")
     yield ""
     yield f"VERDICT  {result}   confidence: {verdict['confidence']}"
+    if name == "no-threat-found":
+        yield "         This is not a guarantee."
     known = {finding["id"]: finding for finding in view["findings"]}
-    for sign, reasons in (("+", verdict["reasons_for"]), ("-", verdict["reasons_against"])):
+    for sign, code, reasons in (
+        ("+", RED, verdict["reasons_for"]),
+        ("-", CYAN, verdict["reasons_against"]),
+    ):
         for number in reasons:
             finding = known[number]
-            yield f"  {sign} {claim(finding):{WIDTH}}  F-{number:<4}  {finding['severity']}"
+            severity = paint(SEVERITIES.get(finding["severity"], ""), finding["severity"])
+            yield f"  {paint(code, sign)} {claim(finding):{WIDTH}}  F-{number:<4}  {severity}"
     if verdict["not_checked"]:
         yield ""
         yield "NOT CHECKED"
-        yield from (f"  ! {printable(line, 300)}" for line in verdict["not_checked"])
+        mark = paint(YELLOW, "!")
+        yield from (f"  {mark} {printable(line, 300)}" for line in verdict["not_checked"])
     if view["detonations"]:
         yield ""
         yield "SANDBOX"
@@ -147,7 +171,7 @@ def summary(view: dict[str, Any], *, colour: bool, seconds: float | None = None)
         yield f"AI SUGGESTIONS, UNCONFIRMED: {waiting}. Read them: {read}"
     if step := next_step(view):
         yield ""
-        yield f"NEXT  {step}"
+        yield f"NEXT  {paint(ORANGE, step)}"
 
 
 def sandbox(view: dict[str, Any]) -> Iterator[str]:
@@ -176,6 +200,17 @@ def next_step(view: dict[str, Any]) -> str:
         "manual": f"deadduck tree {case}, then look at the listed files by hand",
         "none": "",
     }[verdict["next"]]
+
+
+def check(item: Check, *, colour: bool) -> Iterator[str]:
+    """One line of ``deadduck doctor``, and below it how to fix what is wrong."""
+    if item.ok:
+        sign, code = "✓", CYAN
+    else:
+        sign, code = ("×", RED) if item.required else ("!", YELLOW)
+    yield f"  {painter(colour)(code, sign)} {item.name:16} {printable(item.detail, 500)}"
+    if not item.ok:
+        yield f"{'':21}{item.fix}"
 
 
 def findings(view: dict[str, Any]) -> Iterator[str]:

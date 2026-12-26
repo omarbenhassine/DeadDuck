@@ -1,14 +1,16 @@
 """Writes a case as one HTML page that opens without a network and shows samples only as text.
 
 Three layers keep a hostile sample out of the reader's browser. Every value passes ``text``, which
-spells out control characters and escapes HTML. The page has no scripts, links or images. And its
-own security policy tells the browser to refuse anything but the one style sheet below.
+spells out control characters and escapes HTML. The page has no scripts, links or image files, only
+drawings of our own. And its own security policy tells the browser to refuse anything but the one
+style sheet below.
 """
 
 import base64
 import hashlib
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from html import escape
+from pathlib import Path
 from typing import Any
 
 from deadduck.core.model import Notes
@@ -26,6 +28,13 @@ RESULTS = {
     ),
     "unknown": ("Unknown", "Too much could not be checked to say more."),
 }
+WORDMARK = Path(__file__).with_name("wordmark.svg").read_text("utf-8").strip()
+SIGNS = {  # The same as in the GUI. Only "malicious" gets the crossed-out eyes of the duck.
+    "malicious": "M3 3l13 13M16 3 3 16M22 4l13 13M35 4 22 17",
+    "suspicious": "M10 2 18.500 17.500H1.500ZM10 7.500v4.500M10 14v1.800",
+    "no-threat-found": "M2 10a8 8 0 1 0 16 0a8 8 0 1 0-16 0M6 10h8",
+    "unknown": "M7.700 8a2.300 2.300 0 1 1 3.300 2.200c-.7.300-1 .7-1 1.400M10 13.200v1.700",
+}
 SEVERITIES = ("high", "medium", "low", "info")
 MAX_ROWS = 1000
 MAX_DEPTH = 12  # levels to indent
@@ -33,39 +42,47 @@ MAX_EVENTS = 300  # of one record
 EXCERPT = 96  # bytes of evidence for each reason
 
 STYLE = """
-:root { color-scheme: light dark; --ink: #1d2327; --soft: #5b666e; --line: #d5dbdf;
-  --page: #fbfcfc; --panel: #f0f3f4; --malicious: #a31621; --suspicious: #8a5300;
-  --no-threat-found: #1f5f7a; --unknown: #5a4a78; }
-@media (prefers-color-scheme: dark) { :root { --ink: #e4e9ec; --soft: #9daab2; --line: #37424a;
-  --page: #14191c; --panel: #1d2428; --malicious: #ff8a8f; --suspicious: #f0b35a;
-  --no-threat-found: #7cc4e2; --unknown: #bba9de; } }
+:root { color-scheme: light; --ink: #17181b; --soft: #5a5964; --line: #d3d2da; --page: #ffffff;
+  --panel: #f0f0f4; --malicious: #b3261e; --suspicious: #735400; --no-threat-found: #1d5c94;
+  --unknown: #5c4896; --on-tone: #ffffff; }
+@media screen and (prefers-color-scheme: dark) { :root { color-scheme: dark; --ink: #f3ebe4;
+  --soft: #aeabb8; --line: #343740; --page: #111215; --panel: #1a1b1f; --malicious: #ff6f61;
+  --suspicious: #ffdc52; --no-threat-found: #93c4f5; --unknown: #c9b8f2; --on-tone: #17181b; } }
 * { box-sizing: border-box; }
-body { margin: 0 auto; padding: 2.5rem 1.25rem 4rem; max-width: 62rem; background: var(--page);
-  color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
-h1 { font-size: 1.15rem; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
-h2 { font-size: 1.15rem; margin: 2.75rem 0 .75rem; }
+body { margin: 0 auto; padding: 2.5rem 1.5rem 4rem; max-width: 62rem; background: var(--page);
+  color: var(--ink); font: 1rem/1.55 "Segoe UI", system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: .5rem 1rem; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 3px solid; }
+.wordmark { display: block; width: 10.75rem; }
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+h2 { font-size: 1.25rem; line-height: 1.3; margin: 2.5rem 0 .75rem; }
 h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; overflow-wrap: anywhere; }
-p { margin: .35rem 0; max-width: 44rem; }
-.soft { color: var(--soft); }
-.verdict { margin: 1.25rem 0 0; padding: 1.1rem 1.25rem; background: var(--panel);
-  border-left: .4rem solid var(--tone); }
-.verdict strong { display: block; font-size: 2.1rem; line-height: 1.2; color: var(--tone); }
+p { margin: .35rem 0; max-width: 44rem; overflow-wrap: anywhere; }
+.soft { color: var(--soft); font-size: .9rem; }
+.verdict { display: flex; align-items: center; gap: 1.4rem; margin: 1.25rem 0 0;
+  padding: 1.35rem 1.6rem; background: var(--tone); color: var(--on-tone);
+  print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.verdict svg { flex: none; height: 2.4rem; }
+.verdict strong { display: block; font-size: 2rem; line-height: 1.15; font-style: italic; }
 .malicious { --tone: var(--malicious); } .suspicious { --tone: var(--suspicious); }
 .no-threat-found { --tone: var(--no-threat-found); } .unknown { --tone: var(--unknown); }
 ol, ul { padding-left: 1.3rem; } li { margin: .45rem 0; overflow-wrap: anywhere; }
-code, pre { font: .84rem/1.5 ui-monospace, monospace; }
+code, pre { font: .8rem/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 code { overflow-wrap: anywhere; }
-pre { margin: .5rem 0 1rem; padding: .7rem .9rem; overflow-x: auto; background: var(--panel); }
+pre { margin: .5rem 0 1.25rem; padding: .75rem .9rem; overflow-x: auto; background: var(--panel); }
 .wide { overflow-x: auto; } .wide + .wide { margin-top: 1.5rem; }
-table { width: 100%; min-width: 46rem; border-collapse: collapse; font-size: .92rem; }
+table { width: 100%; min-width: 46rem; border-collapse: collapse; font-size: .85rem; }
 th, td { padding: .45rem .9rem .45rem 0; text-align: left; vertical-align: top;
   border-bottom: 1px solid var(--line); }
-th { font-weight: 600; color: var(--soft); white-space: nowrap; }
+th { white-space: nowrap; border-bottom: 2px solid var(--ink); }
 td { overflow-wrap: break-word; } td.short { white-space: nowrap; }
 .high { color: var(--malicious); font-weight: 600; } .medium { color: var(--suspicious); }
 footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-@media print { body { max-width: none; padding: 0; } h2 { break-after: avoid; }
-  tr, li, pre { break-inside: avoid; } }
+@media print { body { max-width: none; padding: 0; } h2, h3 { break-after: avoid; }
+  tr, li, pre, .verdict, .reason { break-inside: avoid; } pre { white-space: pre-wrap; }
+  .wide { overflow: visible; } table { min-width: 0; font-size: .72rem; }
+  td { overflow-wrap: anywhere; min-width: 5.5rem; } tr:first-child { break-after: avoid; }
+  td.short { overflow-wrap: break-word; white-space: normal; min-width: 0; } }
 """
 _HASH = base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
 POLICY = f"default-src 'none'; style-src 'sha256-{_HASH}'; base-uri 'none'; form-action 'none'"
@@ -115,21 +132,27 @@ def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
     yield f"<style>{STYLE}</style>"
     yield "</head>"
     yield "<body>"
+    yield f'<header>{WORDMARK}<span class="soft">Malware analysis report</span></header>'
     yield f"<h1>{title}</h1>"
     yield (
         f'<p class="soft">Opened {_date(case["created"])}, '
         f"{count} {'file' if count == 1 else 'files'}</p>"
     )
     yield (
-        f'<div class="verdict {verdict["result"]}"><strong>{result}</strong>'
-        f"{meaning} Confidence: {text(verdict['confidence'])}.</div>"
+        f'<div class="verdict {verdict["result"]}">{_sign(verdict["result"])}'
+        f"<div><strong>{result}</strong>{meaning} "
+        f"Confidence: {text(verdict['confidence'])}.</div></div>"
     )
     if view.get("notes"):
         yield "<h2>Notes of the analyst</h2>"
         yield from (f"<p>{text(line, 5000)}</p>" for line in view["notes"].splitlines() if line)
     yield from _reasons(view, read)
     if view.get("left_out"):
-        yield f"<p>The analyst left {view['left_out']} findings out of this report.</p>"
+        count = view["left_out"]
+        yield (
+            f"<p>The analyst left {count} {'finding' if count == 1 else 'findings'} "
+            "out of this report.</p>"
+        )
     yield "<h2>What was not checked</h2>"
     if verdict["not_checked"]:
         yield from _list("ul", (text(line, 400) for line in verdict["not_checked"]))
@@ -148,6 +171,14 @@ def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
     )
     yield "</body>"
     yield "</html>"
+
+
+def _sign(result: str) -> str:
+    eyes = result == "malicious"
+    return (
+        f'<svg aria-hidden="true" viewBox="0 0 {38 if eyes else 20} 20" fill="none" '
+        f'stroke="currentColor" stroke-width="{5 if eyes else 2}"><path d="{SIGNS[result]}"/></svg>'
+    )
 
 
 def _suggestions(view: dict[str, Any]) -> Iterator[str]:
@@ -210,7 +241,7 @@ def _reasons(view: dict[str, Any], read: Reader) -> Iterator[str]:
     for number in verdict["reasons_for"]:
         finding = known[number]
         yield (
-            f"<p><strong>{text(finding['claim'], 500)}</strong><br>"
+            f'<div class="reason"><p><strong>{text(finding["claim"], 500)}</strong><br>'
             f'<span class="soft">F-{number} in {text(names[finding["file"]], 100)}, severity '
             f"{finding['severity']}, confidence {finding['confidence']}</span></p>"
         )
@@ -223,6 +254,7 @@ def _reasons(view: dict[str, Any], read: Reader) -> Iterator[str]:
             yield f"<pre>{escape(event_line(event))}</pre>"
         else:
             yield f"<pre>{text(piece['kind'])} {piece['start']:#x}</pre>"
+        yield "</div>"
     if verdict["reasons_against"]:
         yield "<h2>What speaks against it</h2>"
         yield "<p>This never lowers the verdict, because malware can carry stolen signatures.</p>"
