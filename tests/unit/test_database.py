@@ -1,6 +1,7 @@
 import sqlite3
 import stat
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -160,3 +161,13 @@ def test_newer_database_is_refused(path: Path) -> None:
         pass
     with pytest.raises(DatabaseError, match="newer DeadDuck"):
         Database(path)
+
+
+def test_two_can_create_it_at_once(path: Path) -> None:
+    def create() -> int:
+        with Database(path) as db:
+            return db.version
+
+    with ThreadPoolExecutor(8) as pool:
+        found = [future.result() for future in [pool.submit(create) for _ in range(8)]]
+    assert set(found) == {len(load_migrations())}

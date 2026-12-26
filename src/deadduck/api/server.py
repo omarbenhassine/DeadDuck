@@ -100,6 +100,8 @@ class Server(ThreadingHTTPServer):
         self._code_ends = time.monotonic() + CODE_SECONDS
         self._code_lock = threading.Lock()
         self.site = load_site()
+        with opener():
+            pass  # Creates or upgrades what is needed, before several requests need it at once.
         super().__init__((HOST, port), Handler)
         self.hosts = {f"{name}:{self.server_port}" for name in (HOST, "localhost")}
         self.line = Line(opener)

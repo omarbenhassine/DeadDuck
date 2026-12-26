@@ -57,6 +57,31 @@ jobs:
       - run: uv sync
       - run: uv run pytest --cov
 
+  interface:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=moderate
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: uv sync
+      - name: Browser tests
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run e2e
+
   isolation:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -86,7 +111,7 @@ jobs:
   # One fixed name for branch protection, whatever jobs exist above.
   all-checks:
     if: always()
-    needs: [quality, tests, isolation, installer]
+    needs: [quality, tests, interface, isolation, installer]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

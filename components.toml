@@ -415,3 +415,17 @@ kind = "tool"
 licence = "Apache-2.0"
 use = "integrate"
 source = "https://github.com/trendmicro/tlsh"
+
+[[component]]
+name = "react"
+kind = "tool"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/facebook/react"
+
+[[component]]
+name = "react-dom"
+kind = "tool"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/facebook/react"

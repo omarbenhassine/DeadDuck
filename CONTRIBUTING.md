@@ -23,6 +23,19 @@ uv run python tools/check_repo_files.py
 uv run python tools/check_components.py
 ```
 
+The web interface is in `gui` and needs Node.js 22 or newer. After a change there, run this in that folder:
+
+```sh
+npm ci
+npm run check
+npm test
+npm run build
+npx playwright install chromium
+npm run e2e
+```
+
+`deadduck gui` shows what `npm run build` made. Texts from samples go through `printable` in `gui/src/text.ts`, and never into HTML.
+
 ## Adding a dependency or tool
 
 List it in `components.toml` with its licence and where you read it. Only permissive licences can be integrated. GPL, AGPL and similar tools must stay separate programs that users download themselves.

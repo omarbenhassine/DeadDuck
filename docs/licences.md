@@ -50,6 +50,8 @@ The offline installer that you build also holds a Debian base system, Python and
 | python-flirt | Apache-2.0 | yes | <https://github.com/williballenthin/lancelot> |
 | pyyaml | MIT | yes | <https://github.com/yaml/pyyaml> |
 | pyzipper | MIT | yes | <https://github.com/danifus/pyzipper> |
+| react | MIT | yes | <https://github.com/facebook/react> |
+| react-dom | MIT | yes | <https://github.com/facebook/react> |
 | rich | MIT | yes | <https://github.com/Textualize/rich> |
 | ruamel-yaml | MIT | yes | <https://sourceforge.net/projects/ruamel-yaml/> |
 | six | MIT | yes | <https://github.com/benjaminp/six> |

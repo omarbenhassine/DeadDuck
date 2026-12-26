@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>DeadDuck</title>
+  <rect width="32" height="32" rx="6" fill="#1f5f7a"/>
+  <path d="M5 20h22c0 4-4 7-9 7h-4c-5 0-9-3-9-7Z" fill="#fff"/>
+  <circle cx="11" cy="12" r="6" fill="#fff"/>
+  <path d="m8.5 9.500 4 4m0-4-4 4" stroke="#1f5f7a" stroke-width="1.600" stroke-linecap="round"/>
+  <path d="M16.500 11.500h6l-6 3Z" fill="#f0b35a"/>
+</svg>

@@ -11,3 +11,8 @@ dist/
 # Local cases and samples must never be committed.
 /cases/
 /samples/
+
+# Web interface
+node_modules/
+src/deadduck/api/site/
+gui/test-results/
