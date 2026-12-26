@@ -7,6 +7,7 @@ import json
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 import pyzipper
@@ -15,7 +16,8 @@ from deadduck.api.server import Server
 from deadduck.cli.main import main
 from deadduck.core.plugin import built_in
 from deadduck.core.workspace import Workspace
-from tests import messages
+from tests import captures, messages, sandbox
+from tests.fake_cape import TOKEN, fake_cape
 from tests.programs import program
 from tests.shortcuts import shortcut
 
@@ -91,6 +93,64 @@ def test_from_message_to_the_shortcut_in_its_locked_archive(tmp_path: Path) -> N
         evidence = ask("GET", f"/files/{hidden}/bytes?{query}")
         assert evidence.decode("utf-16-le").startswith("iwr http")
         server.shutdown()
+
+
+@pytest.mark.usefixtures("ready")
+def test_from_message_to_what_the_shortcut_does_in_a_sandbox(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The whole example of the plan, with an imitation of the sandbox."""
+    link = shortcut("C:\\Windows\\System32\\cmd.exe", arguments="/c start updater.exe")
+    attached = {"invoice.zip": archive({"invoice.pdf.lnk": link}, b"Winter2026!")}
+    message = tmp_path / "message.eml"
+    message.write_bytes(messages.eml("The password is Winter2026!\n", files=attached))
+
+    def case() -> dict[str, Any]:
+        capsys.readouterr()
+        main(["case", "1", "--json"])
+        view: dict[str, Any] = json.loads(capsys.readouterr().out)
+        return view
+
+    main(["scan", str(message)])
+    early = case()
+    assert early["verdict"]["result"] != "malicious"
+    [sha256] = [f["sha256"] for f in early["files"] if f["found"][0]["name"].endswith(".lnk")]
+
+    target = {"category": "file", "file": {"name": "invoice.pdf.lnk", "sha256": sha256}}
+    config = {"configs": [{"Example": {"C2": ["8.8.4.4:4444"]}}], "payloads": []}
+    info = {**sandbox.report()["info"], "route": "inetsim"}
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("builtins.input", lambda _: "yes")
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.setattr("deadduck.sandbox.detonate.time.sleep", lambda _: None)
+    with fake_cape() as cape:
+        settings = tmp_path / "home" / "sandbox.toml"
+        settings.touch(mode=0o600)
+        settings.write_text(f'[cape]\naddress = "{cape.address}"\ntoken = "{TOKEN}"\n')
+        report = sandbox.written(sandbox.report(target=target, CAPE=config, info=info))
+        asked, told = captures.http("/b.txt", b"nothing special")
+        for path, kind, content in (
+            ("report/7/json", "application/json", report),
+            ("pcap/7", "application/vnd.tcpdump.pcap", captures.pcap(captures.talk(asked, told))),
+            ("payloadfiles/7", "application/zip", archive({"captured": program()}, b"infected")),
+        ):
+            cape.answers[f"/apiv2/tasks/get/{path}/"] = (200, kind, content)
+        assert main(["detonate", sha256]) == 20
+        assert cape.files == [("invoice.pdf.lnk", link)]
+
+    view = case()
+    assert view["verdict"]["result"] == "malicious"
+    [run] = view["detonations"]
+    assert (run["state"], run["other_networks"]) == ("finished", [])
+    assert {record["plugin"] for record in view["behaviour"]} == {"cape", "network-capture"}
+    below = {p["name"]: f for f in view["files"] for p in f["found"] if p["parent"] == sha256}
+    assert {"sandbox-report.json", "network.pcap", "payloads.zip"} <= set(below)
+    [payload] = [f for f in view["files"] if f["found"][0]["name"] == "captured"]
+    assert payload["type"] == "windows/exe"
+    page = tmp_path / "report.html"
+    assert main(["report", "1", str(page)]) == 0
+    assert "What it did when it ran" in page.read_text()
 
 
 @pytest.mark.usefixtures("ready")
