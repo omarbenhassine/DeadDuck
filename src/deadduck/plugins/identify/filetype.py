@@ -147,6 +147,10 @@ SCRIPTS = [
     ("script/wsf", rb"<(?:job|package|scriptlet)\b[^>]*>.*<script\b"),
     ("web/html", rb"\A\s*(?:<!--.*?-->\s*)?<(?:!doctype\s+html|html|head|body)\b"),
     (
+        "web/svg",
+        rb"\A\s*(?:<\?xml[^>]*>\s*)?(?:<!--.*?-->\s*)*(?:<!doctype\s+svg[^>]*>\s*)?(?:<!--.*?-->\s*)*<svg\b",
+    ),
+    (
         "script/powershell",
         rb"\b(?:invoke-(?:expression|webrequest|command)|start-process|new-object\s|frombase64string"
         rb"|write-host|set-executionpolicy|add-type|\[system\.|\[convert\]::|param\s*\()|\biex\b"
@@ -251,7 +255,7 @@ def decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> s
         ) + (name or "unknown")
     if kind in ("web/html", "text/xml", "script/vbscript"):
         found = by_words(head)
-        if found in ("script/hta", "script/wsf"):
+        if found in ("script/hta", "script/wsf", "web/svg"):
             return found
     if (kind in UNSURE or score < 0.5) and is_text(head):
         return by_words(head) or (kind if kind.startswith("text/") else "text/plain")

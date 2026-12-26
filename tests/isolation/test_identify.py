@@ -60,6 +60,7 @@ FILES = {
     b"</script></head><body></body></html>",
     "email/eml": messages.eml(),
     "email/msg": messages.msg("Plan", "hello", {}),
+    "web/svg": b'<?xml version="1.0"?>\n<!-- made by hand -->\n<svg xmlns="http://www.w3.org/2000/svg"/>',
     "web/html": b"<html><body>Hello</body></html>",
     "document/docx": word(),
     "document/rtf": rtf("Hello"),
