@@ -15,6 +15,7 @@ from deadduck import __version__
 from deadduck.api.work import Line, Opener
 from deadduck.cli.doctor import examine
 from deadduck.core import report, stix
+from deadduck.core.code import Code, all_code
 from deadduck.core.compare import describe, related
 from deadduck.core.model import Case, JobState, Notes
 from deadduck.core.overview import as_json
@@ -86,6 +87,14 @@ def _texts(value: object, longest: int = 1000) -> list[str]:
     return value
 
 
+def _place(code: Code | None, finding: int) -> dict[str, Any] | None:
+    """Where the first function that a finding is about stands in the code."""
+    for function in code.functions if code else ():
+        if code and code.file and finding in function.findings:
+            return {"file": code.file, "start": function.start, "length": function.length}
+    return None
+
+
 class _Part:
     """The next ``size`` bytes of an upload, as a file of its own."""
 
@@ -128,6 +137,7 @@ class Service:
                     r"/cases/(?P<case>\d{1,9})/decompile/(?P<file>[0-9a-f]{64})",
                     self.decompile,
                 ),
+                ("GET", r"/cases/(?P<case>\d{1,9})/code/(?P<file>[0-9a-f]{64})", self.code),
                 ("GET", r"/cases/(?P<case>\d{1,9})/notes", self.notes),
                 ("PUT", r"/cases/(?P<case>\d{1,9})/notes", self.save_notes),
                 ("GET", r"/cases/(?P<case>\d{1,9})/report\.(?P<kind>html|json|stix)", self.report),
@@ -258,6 +268,9 @@ class Service:
             for run in view["runs"]
         ]
         view["events"] = sum(len(group["events"]) for group in view.pop("behaviour"))  # large too
+        code = all_code(workspace.db, found.id)
+        for finding in view["findings"] if code else ():
+            finding["code"] = _place(code.get(finding["file"]), finding["id"])
         return {**view, **self._progress(workspace, found)}
 
     def state(self, workspace: Workspace, request: Request, case: str) -> Any:
@@ -291,6 +304,24 @@ class Service:
             raise Problem(400, str(error)) from None
         self._line.decompile(found, file)
         return self._progress(workspace, found)
+
+    def code(self, workspace: Workspace, request: Request, case: str, file: str) -> Any:
+        """The functions of a program, if it was taken apart, or else whether it can be."""
+        found = self._case(workspace, case)
+        code = all_code(workspace.db, found.id).get(file)
+        if code:
+            return {
+                "possible": True,
+                "file": code.file or None,
+                "message": code.run.message,
+                "found": code.found,
+                "functions": [asdict(function) for function in code.functions],
+            }
+        try:
+            workspace.readable(found, file)
+        except UnfitError:
+            return {"possible": False}
+        return {"possible": True}
 
     def stop(self, workspace: Workspace, request: Request, case: str) -> Any:
         found = self._case(workspace, case)

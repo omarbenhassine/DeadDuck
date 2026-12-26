@@ -30,7 +30,6 @@ from deadduck.core.model import (
     Detonation,
     DetonationState,
     EvidenceKind,
-    How,
     JobState,
     Request,
     Result,
@@ -487,33 +486,28 @@ def _decompile(workspace: Workspace, asked: Any) -> int:
     ticker = _Ticker()
     ticker.say(f"Case {show.case_name(case.id)}: taking the program apart")
     try:
-        run = workspace.decompile(case, file, report=ticker)
+        code = workspace.decompile(case, file, report=ticker)
     finally:
         ticker.say()
-    if run is None:
+    if code is None:
         raise UsageError("this did not get its turn. Ask again to carry on")
-    code = [
-        place.artefact
-        for place in workspace.db.appearances(case.id)
-        if place.parent == file and place.how is How.DECOMPILED
-    ]
-    if code and asked.target:
+    if code.file and asked.target:
         with asked.target.open("xb") as target:
-            target.writelines(workspace.store.read(code[-1]))
+            target.writelines(workspace.store.read(code.file))
     if asked.json:
         _print_json(
             {
                 "case": case.id,
                 "file": file,
-                "code": code[-1] if code else None,
-                "functions": run.facts.get("found", 0),
-                "outcome": run.outcome.value,
-                "message": run.message,
+                "code": code.file or None,
+                "functions": code.found,
+                "outcome": code.run.outcome.value,
+                "message": code.run.message,
             }
         )
     else:
-        _print(show.decompiled(run, code[-1] if code else "", asked.target))
-    return 0 if code else 1
+        _print(show.decompiled(code, asked.target))
+    return 0 if code.file else 1
 
 
 def _report(workspace: Workspace, asked: Any) -> int:

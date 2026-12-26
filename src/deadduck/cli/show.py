@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from deadduck.core import report
-from deadduck.core.model import Run
+from deadduck.core.code import Code
 from deadduck.core.text import defanged, printable
 
 RESULTS = {name: words[0] for name, words in report.RESULTS.items()}
@@ -29,17 +29,16 @@ def size(count: int) -> str:
     return f"{amount:.1f} GB"
 
 
-def decompiled(run: Run, code: str, target: Path | None) -> Iterator[str]:
-    """What came of taking a program apart. ``code`` is the hash of the file with the code."""
-    if code:
-        found = run.facts.get("found", 0)
-        functions = "1 function" if found == 1 else f"{found} functions"
-        yield f"Took apart {functions}. The code is a file of the case now: {code[:12]}"
+def decompiled(code: Code, target: Path | None) -> Iterator[str]:
+    """What came of taking a program apart."""
+    if code.file:
+        functions = "1 function" if code.found == 1 else f"{code.found} functions"
+        yield f"Took apart {functions}. The code is a file of the case now: {code.file[:12]}"
         yield f"Wrote {target}" if target else "To read it: deadduck gui"
     else:
         yield "There is no code to read."
-    if run.message:
-        yield f"  ! {printable(run.message, 300)}"
+    if code.run.message:
+        yield f"  ! {printable(code.run.message, 300)}"
 
 
 def files(count: int) -> str:

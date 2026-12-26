@@ -27,6 +27,8 @@ A password found in an email is tried on locked archives, Office documents and P
 
 `deadduck decompile 3fa85f` turns a Windows, Linux or macOS program back into code that you can read, using Ghidra. A scan never does this by itself, because it can take up to 15 minutes. The code becomes a file of the case, `decompiled.c`, with a note above each function of what calls it and what it calls. To have it outside DeadDuck as well, name a new file: `deadduck decompile 3fa85f code.c`.
 
+In the web interface, open the program and choose "Take it apart". You then get a list of its functions, those with findings first, and a finding about a function leads to its code.
+
 The code is Ghidra's best guess, not the original source. It is there for you to read, and it changes nothing about the verdict. Programs above 30 MB are not taken apart. For .NET programs a scan already gives you the source code.
 
 ## What is not read yet

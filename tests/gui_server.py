@@ -3,6 +3,7 @@
 Usage: python -m tests.gui_server FOLDER PORT. The token is always "test".
 """
 
+import io
 import sys
 from collections.abc import Mapping
 from pathlib import Path
@@ -12,12 +13,14 @@ from deadduck.api.server import Server
 from deadduck.core.analyse import Analyser, Analysis
 from deadduck.core.model import (
     Artefact,
+    Child,
     Confidence,
     Event,
     EventKind,
     Evidence,
     EvidenceKind,
     Finding,
+    How,
     Indicator,
     Outcome,
     Run,
@@ -41,6 +44,10 @@ class Pretender(FakeAnalyser):
         at = data.find(b"evil")
         if manifest.name == "inspect" and data.startswith(b"recorded"):
             return self.recorded(manifest, artefact)
+        if manifest.name == "ghidra":
+            return self.taken_apart(manifest, artefact)
+        if manifest.name == "inspect" and data.startswith(b"program"):
+            return self.capable(manifest, artefact)
         if manifest.name != "inspect" or at < 0:
             return super().run(manifest, artefact, options)
         place = Evidence(artefact.sha256, EvidenceKind.OFFSET, at, 4)
@@ -59,6 +66,30 @@ class Pretender(FakeAnalyser):
         )
         return Analysis(run)
 
+    def capable(self, manifest: Manifest, artefact: Artefact) -> Analysis:
+        """A program with a function that does something, as capa would report it."""
+        place = Evidence(artefact.sha256, EvidenceKind.FUNCTION, 0x401100)
+        found = Finding("Injects a thread", Severity.HIGH, Confidence.HIGH, (place,))
+        return Analysis(self.finished(manifest, artefact, findings=(found,)))
+
+    def taken_apart(self, manifest: Manifest, artefact: Artefact) -> Analysis:
+        names = [f"FUN_{number}" for number in range(400)]
+        names[1] = f"inject {HOSTILE}"
+        parts = [f"// {name}\nvoid f(void)\n\n{{\n  return;\n}}\n\n".encode() for name in names]
+        listed, start = [], 0
+        for number, (name, part) in enumerate(zip(names, parts, strict=True)):
+            listed.append([0x401000 + number * 256, 64, start, len(part), name])
+            start += len(part)
+        code = self.store.add(io.BytesIO(b"".join(parts)), 10**6)
+        facts = {"functions": listed, "found": len(listed), "base": 0x400000}
+        run = self.finished(manifest, artefact, facts=facts)
+        return Analysis(run, children=(Child(code, "decompiled.c", How.DECOMPILED),))
+
+    def finished(self, manifest: Manifest, artefact: Artefact, **more: Any) -> Run:
+        settings = self.settings(manifest, None)
+        name, version = manifest.name, manifest.version
+        return Run(artefact.sha256, name, version, settings, Outcome.OK, 0.1, **more)
+
     def recorded(self, manifest: Manifest, artefact: Artefact) -> Analysis:
         """A sample that ran, as a sandbox would report it."""
         events = [
@@ -69,17 +100,7 @@ class Pretender(FakeAnalyser):
         ]
         place = Evidence(artefact.sha256, EvidenceKind.EVENT, 900)
         claim = Finding("Writes a lot", Severity.HIGH, Confidence.HIGH, (place,))
-        settings = self.settings(manifest, None)
-        run = Run(
-            artefact.sha256,
-            manifest.name,
-            manifest.version,
-            settings,
-            Outcome.OK,
-            0.1,
-            findings=(claim,),
-            events=tuple(events),
-        )
+        run = self.finished(manifest, artefact, findings=(claim,), events=tuple(events))
         return Analysis(run)
 
 

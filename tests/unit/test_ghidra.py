@@ -21,7 +21,7 @@ def test_functions_are_listed_by_address() -> None:
         "found": 3,
         "base": 4096,
         "processor": "x86:LE:64",
-        "functions": [[5, 10, 10, "main"], [9, 18, 10, "f"]],
+        "functions": [[5, 7, 10, 10, "main"], [9, 1, 18, 10, "f"]],
     }
     assert "before it had read every function" in str(result._incomplete)
 
@@ -35,7 +35,7 @@ def test_a_function_that_failed_is_counted() -> None:
 def test_a_list_that_breaks_off() -> None:
     result = Result()
     assert not collect(result, line(1, 1) + line(2, 1) + "3\t6", 13)
-    assert result.facts["functions"] == [[1, 2, 10, "f"]]
+    assert result.facts["functions"] == [[1, 1, 2, 10, "f"]]
 
 
 def test_the_largest_functions_are_kept() -> None:

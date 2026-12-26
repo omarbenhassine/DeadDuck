@@ -42,6 +42,7 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
 
   if (!view || !now) return error ? <Trouble>{error}</Trouble> : <p role="status">Opening</p>;
   const changed = () => {
+    seen.current = "asked"; // so that work that ends before the next look is not missed
     setWatching(true);
     state.again();
   };
@@ -78,14 +79,20 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
               </a>
             ))}
           </nav>
-          <Pane view={view} tab={tab} sha256={sha256} place={rest.slice(2)} />
+          <Pane view={view} tab={tab} sha256={sha256} place={rest.slice(2)} onChange={changed} />
         </div>
       </div>
     </>
   );
 }
 
-function Pane(props: { view: CaseView; tab: string; sha256: string; place: string[] }) {
+function Pane(props: {
+  view: CaseView;
+  tab: string;
+  sha256: string;
+  place: string[];
+  onChange: () => void;
+}) {
   const { view, tab, sha256 } = props;
   if (tab === "findings") return <Findings view={view} />;
   if (tab === "behaviour") {
@@ -97,7 +104,15 @@ function Pane(props: { view: CaseView; tab: string; sha256: string; place: strin
   if (tab === "checks") return <Checks view={view} />;
   if (tab === "report") return <Report view={view} />;
   if (tab === "file")
-    return <FilePanel key={sha256} view={view} sha256={sha256} place={props.place} />;
+    return (
+      <FilePanel
+        key={sha256}
+        view={view}
+        sha256={sha256}
+        place={props.place}
+        onChange={props.onChange}
+      />
+    );
   return <Reasons view={view} />;
 }
 
@@ -124,7 +139,7 @@ function Tree({ view, chosen }: { view: CaseView; chosen: string }) {
               <span className="name">{printable(place.name, 80) || "no name"}</span>
               <span className="soft">
                 {file.type ?? "not identified"}, {size(file.size)}
-                {place.how === "decoded" ? ", decoded" : ""}
+                {place.how === "decoded" || place.how === "decompiled" ? `, ${place.how}` : ""}
                 {again ? ", shown above" : ""}
               </span>
             </a>

@@ -174,3 +174,37 @@ test("an ordinary case has no behaviour to show", async ({ page }) => {
   await open(page, "nothing ran");
   await expect(page.getByRole("link", { name: "Behaviour" })).toHaveCount(0);
 });
+
+test("a program is taken apart when asked, and findings lead to its code", async ({ page }) => {
+  const name = await open(page, `program ${Math.random()}`);
+  const tree = page.getByRole("navigation", { name: "Files of the case" });
+  await tree.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: "Take it apart" }).click();
+  // The function with a finding comes first, and its hostile name is spelled out.
+  const list = page.locator(".functions");
+  await expect(list.getByRole("link").first()).toHaveText(
+    "inject <img src=x onerror=alert(1)>\\u{202e}",
+  );
+  await expect(list.getByRole("listitem").first()).toContainText("Injects a thread");
+  await expect(page.getByText("100 more. Write a part of the name")).toBeVisible();
+  await page.getByLabel("Find a function").fill("0x401200");
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await list.getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 2, name: "decompiled.c" })).toBeVisible();
+  await expect(page.locator("mark")).toContainText("FUN_2");
+
+  await page.getByRole("link", { name: "Why", exact: true }).click();
+  await page.locator(".pane").getByRole("link", { name: "Injects a thread" }).click();
+  await expect(page.locator("mark")).toContainText("// inject");
+});
+
+test("other files have no code to show", async ({ page }) => {
+  await open(page, "zip(harmless)");
+  await page
+    .getByRole("navigation", { name: "Files of the case" })
+    .getByRole("link")
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 2, name: "Contents" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Take it apart" })).toHaveCount(0);
+});
