@@ -94,7 +94,9 @@ function Functions(props: { view: CaseView; code: string; functions: CodeFunctio
         <p>No function fits.</p>
       )}
       {found.length > MAX_ROWS ? (
-        <p className="soft">{found.length - MAX_ROWS} more. Write a part of the name to see them.</p>
+        <p className="soft">
+          {found.length - MAX_ROWS} more. Write a part of the name to see them.
+        </p>
       ) : null}
     </>
   );
