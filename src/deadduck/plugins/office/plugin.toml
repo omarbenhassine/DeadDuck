@@ -1,0 +1,25 @@
+name = "office"
+version = "1.0.0"
+contract = 1
+accepts = [
+    "document/ole",
+    "document/doc*",
+    "document/xls*",
+    "document/ppt*",
+    "document/odt",
+    "document/ods",
+    "document/odp",
+    "document/rtf",
+    "document/onenote",
+]
+level = "L2"
+licence = "MIT"
+produces = ["facts", "finding", "indicator", "artefact"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.office.main"]
+
+[limits]
+seconds = 60
+memory_mb = 1024
+output_mb = 256
+files = 1000

@@ -21,20 +21,21 @@ MB = 1024 * 1024
 WORKERS = 2
 
 
-LOCKED = "password-protected"  # what the archive plugin says about an archive it cannot open
+UNLOCKING = ("archive", "office")  # plugins that take passwords
+LOCKED = "password-protected"  # what they say about a file that they cannot open
 MAX_PASSWORDS = 50
 
 
 def with_passwords(
     options: Mapping[str, Mapping[str, Any]], found: Sequence[str]
 ) -> dict[str, Mapping[str, Any]]:
-    """The options, with more passwords for the archive plugin."""
-    archive = options.get("archive", {})
-    given = archive.get("passwords", [])
-    if not found:
-        return dict(options)
-    more = [word for word in found if word not in given]
-    return {**options, "archive": {**archive, "passwords": [*given, *more]}}
+    """The options, with more passwords for the plugins that open locked files."""
+    made = dict(options)
+    for name in UNLOCKING if found else ():
+        given = made.get(name, {}).get("passwords", [])
+        more = [word for word in found if word not in given]
+        made[name] = {**made.get(name, {}), "passwords": [*given, *more]}
+    return made
 
 
 def default_home() -> Path:
@@ -93,7 +94,7 @@ class Workspace:
     ) -> Assessment:
         """Run what is left to do in a case, then judge it and save the verdict if it changed.
 
-        An archive that is locked is tried again with the passwords found elsewhere in the case.
+        A file that is locked is tried again with the passwords found elsewhere in the case.
         """
         tried = None
         while (passwords := self._found_passwords(case)) != tried:
@@ -117,10 +118,10 @@ class Workspace:
         return assessment
 
     def _found_passwords(self, case: Case) -> list[str]:
-        """Passwords that a message in the case mentions, if the case has a locked archive."""
+        """Passwords that a message in the case mentions, if the case has a locked file."""
         jobs = self.db.jobs(case.id, JobState.DONE)
         runs = [self.db.run(job.run_id) for job in jobs if job.run_id is not None]
-        if not any(run.plugin == "archive" and LOCKED in run.message for run in runs):
+        if not any(run.plugin in UNLOCKING and LOCKED in run.message for run in runs):
             return []
         found: set[str] = set()
         for run in runs:
