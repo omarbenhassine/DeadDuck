@@ -20,4 +20,4 @@ How strong a reason is depends on the finding's severity and confidence:
 - **One root cause counts once.** Findings that use the same ATT&CK technique (apart from T1059, which fits every script), make the same claim or point to the same bytes are one reason.
 - **Gaps are always listed.** They never lower a verdict, so a file cannot hide a bad sign by breaking a tool.
 - **Reassuring findings are listed too**, such as a valid signature. They change nothing, because malware can carry a stolen signature.
-- **Suggestions from AI count for nothing** until an analyst accepts them.
+- **Suggestions from AI count for nothing**, even after an analyst accepts them. An accepted one goes into the report, marked as what it is.

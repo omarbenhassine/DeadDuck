@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="308" height="24" viewBox="0 0 308 24" role="img" aria-label="Platform: Linux x86-64, Windows through WSL2">
+  <title>Platform: Linux x86-64, Windows through WSL2</title>
+  <rect width="308" height="24" rx="4" fill="#3a3d45"/>
+  <path d="M70 0h234a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H70z" fill="#1f5fa8"/>
+  <g fill="#fff" font-family="Verdana,DejaVu Sans,Geneva,sans-serif" font-size="12" text-anchor="middle">
+    <text x="35" y="16" textLength="54">Platform</text>
+    <text x="189" y="16" textLength="222">Linux x86-64, Windows through WSL2</text>
+  </g>
+</svg>

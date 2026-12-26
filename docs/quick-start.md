@@ -6,9 +6,17 @@ From nothing to a first verdict, on a computer that may be disconnected.
 
 - A 64-bit Linux computer (x86-64), or Windows with WSL2 and Docker Engine inside it. Docker Desktop, macOS and ARM are untested.
 - [Docker Engine](https://docs.docker.com/engine/install/), and a user who may use it
-- 8 GB of memory and 15 GB of free disk space
+- 8 GB of memory and 15 GB of free disk space. Building used 9 GB on one computer and 11 GB on another
 
 Use a dedicated, isolated computer for real malware, and read [Handling samples safely](safe-handling.md) first.
+
+### On Windows
+
+DeadDuck runs inside Ubuntu, which Windows runs through WSL2. This was done once on a real computer, with Ubuntu 24.04.
+
+1. Install Ubuntu 24.04 as [Microsoft's guide](https://learn.microsoft.com/windows/wsl/install) says.
+2. Inside Ubuntu, install Docker Engine as [Docker's guide for Ubuntu](https://docs.docker.com/engine/install/ubuntu/) says. Then [allow your user to run it](https://docs.docker.com/engine/install/linux-postinstall/).
+3. Run every command on this page inside Ubuntu. If no browser opens later, copy the address from the terminal into a browser on Windows.
 
 ## 1. Build the installer
 

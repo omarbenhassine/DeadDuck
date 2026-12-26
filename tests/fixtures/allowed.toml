@@ -9,3 +9,18 @@
 path = "gui/public/duck-full.webp"
 sha256 = "ccbd467a7d7f9bb25a3f78a9993798b242e0d5c71080da91c6667a15f854d2c7"
 reason = "The duck of DeadDuck's logo, shown while there are no cases. A picture, made from the project's own logo."
+
+[[file]]
+path = "docs/images/case.png"
+sha256 = "005534caee4039088d38e1aa08b2e7430592c20ab3ccc725156feae00a45a6bb"
+reason = "A case in DeadDuck's web interface, for the README. A picture of a harmless, made-up email."
+
+[[file]]
+path = "docs/images/logo-on-dark.png"
+sha256 = "700ae9f22281a614c66a485484105aa0365579a666e645cd03ccbac828b22435"
+reason = "DeadDuck's logo for a dark page, for the README. A picture, made from the project's own logo."
+
+[[file]]
+path = "docs/images/logo-on-light.png"
+sha256 = "91f60f57c6c5c8d00d928bad12bd4f86b78a4200c17d54bce247422aa1a9b9dc"
+reason = "DeadDuck's logo for a light page, for the README. A picture, made from the project's own logo."
