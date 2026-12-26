@@ -21,7 +21,7 @@ MB = 1024 * 1024
 WORKERS = 2
 
 
-UNLOCKING = ("archive", "office")  # plugins that take passwords
+UNLOCKING = ("archive", "office", "pdf")  # plugins that take passwords
 LOCKED = "password-protected"  # what they say about a file that they cannot open
 MAX_PASSWORDS = 50
 
