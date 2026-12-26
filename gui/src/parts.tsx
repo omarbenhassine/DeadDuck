@@ -29,6 +29,19 @@ export function Sign({ result, height = 18 }: { result: Result | null; height?: 
   );
 }
 
+const GLYPHS = {
+  arrow: "M4 10h12M11 5l5 5-5 5",
+  check: "m3 10.500 4.500 4.500L17 5",
+};
+
+export function Glyph({ name }: { name: keyof typeof GLYPHS }) {
+  return (
+    <svg className={`sign ${name}`} aria-hidden="true" viewBox="0 0 20 20" width="18" height="18">
+      <path d={GLYPHS[name]} />
+    </svg>
+  );
+}
+
 /** One to three bars, and the word. `quiet` leaves the word to screen readers. */
 export function SeverityMark({ level, quiet }: { level: Severity; quiet?: boolean }) {
   const filled = { high: 3, medium: 2, low: 1, info: 0 }[level];

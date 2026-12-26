@@ -1,14 +1,15 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { ask } from "./api.ts";
+import { useEffect, useRef, useState } from "react";
 import { Behaviour } from "./Behaviour.tsx";
 import { FilePanel } from "./FilePanel.tsx";
-import { useAction, useAsk, useMe, useTitle } from "./hooks.ts";
+import { useAsk, useMe, useTitle } from "./hooks.ts";
 import { People } from "./People.tsx";
-import { ProgressBar, SeverityMark, Trouble, working } from "./parts.tsx";
+import { SeverityMark, Trouble } from "./parts.tsx";
+import { Reasons } from "./Reasons.tsx";
 import { Report } from "./Report.tsx";
 import { Suggestions } from "./Suggestions.tsx";
-import { Addresses, Checks, Findings, LeftOut, Reasons, Related } from "./sections.tsx";
-import { caseName, many, moment, printable, RESULTS, size } from "./text.ts";
+import { Summary } from "./Summary.tsx";
+import { Addresses, Checks, Findings, LeftOut, Related } from "./sections.tsx";
+import { caseName, printable, size } from "./text.ts";
 import { rows } from "./tree.ts";
 import type { CaseView, Progress, Severity } from "./types.ts";
 
@@ -26,24 +27,27 @@ const TABS = [
   ["people", "People"],
 ] as const;
 
+function stepOf({ work }: Progress): string {
+  return `${work.phase} ${work.done}`;
+}
+
 export function CasePage({ id, rest }: { id: number; rest: string[] }) {
   const me = useMe();
   const { data: view, error, again } = useAsk<CaseView>(`/cases/${id}`);
   const [watching, setWatching] = useState(true);
   const state = useAsk<Progress>(`/cases/${id}/state`, watching ? 1000 : 0);
   const now = state.data ?? view;
-  const step = `${now?.work.phase} ${now?.work.done}`;
   const seen = useRef("");
   useTitle(view ? `Case ${caseName(id)}, ${printable(view.case.title, 60)}` : "");
 
   // The case itself is loaded again only when a check has finished.
   useEffect(() => {
-    if (state.data && seen.current && seen.current !== step) again();
-    if (state.data) {
-      seen.current = step;
-      setWatching(state.data.work.phase !== "idle");
-    }
-  }, [state.data, step, again]);
+    if (!state.data || !view) return;
+    const step = stepOf(state.data);
+    if ((seen.current || stepOf(view)) !== step) again();
+    seen.current = step;
+    setWatching(state.data.work.phase !== "idle");
+  }, [state.data, view, again]);
 
   if (!view || !now) return error ? <Trouble>{error}</Trouble> : <p role="status">Opening</p>;
   const changed = () => {
@@ -57,37 +61,30 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
   if (!ran) hidden.add("behaviour");
   if (!view.suggestions.length) hidden.add("suggestions");
   if (!me.name) hidden.add("people");
-  const [result, meaning] = RESULTS[view.verdict.result];
+  const counts: Record<string, number> = {
+    findings: view.findings.length,
+    addresses: view.indicators.length,
+    suggestions: view.suggestions.length,
+  };
   return (
     <>
-      <p className="soft">
-        Case {caseName(id)}, opened {moment(view.case.created)}, {many(view.files.length, "file")}
-      </p>
-      <h1>{printable(view.case.title, 200)}</h1>
       <Trouble>{error || state.error}</Trouble>
-      <section aria-label="Verdict" className={`verdict ${view.verdict.result}`}>
-        <div>
-          <strong>{result}</strong>
-          <p>
-            {meaning} Confidence: {view.verdict.confidence}.
-          </p>
-        </div>
-        <Work view={view} now={now} onChange={changed} />
-      </section>
+      <Summary view={view} now={now} full={!tab} onChange={changed} />
+      <nav className="tabs" aria-label="Parts of the case">
+        {TABS.filter(([name]) => !hidden.has(name)).map(([name, title]) => (
+          <a
+            key={name}
+            href={`#/case/${id}${name && `/${name}`}`}
+            aria-current={tab === name ? "page" : undefined}
+          >
+            {title}
+            {counts[name] ? <span className="soft"> {counts[name]}</span> : null}
+          </a>
+        ))}
+      </nav>
       <div className="case">
         <Tree view={view} chosen={tab === "file" ? sha256 : ""} />
         <div className="pane">
-          <nav className="tabs" aria-label="Parts of the case">
-            {TABS.filter(([name]) => !hidden.has(name)).map(([name, title]) => (
-              <a
-                key={name}
-                href={`#/case/${id}${name && `/${name}`}`}
-                aria-current={tab === name ? "page" : undefined}
-              >
-                {title}
-              </a>
-            ))}
-          </nav>
           <Pane
             view={view}
             tab={tab}
@@ -143,6 +140,7 @@ function Tree({ view, chosen }: { view: CaseView; chosen: string }) {
   }
   return (
     <nav className="tree" aria-label="Files of the case">
+      <h2>Files, from outside in</h2>
       <ul>
         {all.slice(0, MAX_TREE).map(({ key, file, place, depth, again }) => (
           <li key={key} style={{ paddingInlineStart: `${Math.min(depth, 10) * 1.1}rem` }}>
@@ -169,89 +167,4 @@ function Tree({ view, chosen }: { view: CaseView; chosen: string }) {
 /** How bad the worst finding in a file is. */
 function Strongest({ level }: { level: Severity | undefined }) {
   return level ? <SeverityMark level={level} quiet /> : null;
-}
-
-/** What is running, and what the analyst can do about the case. */
-function Work(props: { view: CaseView; now: Progress; onChange: () => void }) {
-  const { view, now, onChange } = props;
-  const [run, { busy, error }] = useAction();
-  const [password, setPassword] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
-  const path = `/cases/${view.case.id}`;
-  const active = now.work.phase !== "idle";
-  const edits = view.access !== "reader";
-  const locked = view.verdict.not_checked.some((line) => line.includes("password-protected"));
-  const act = (method: string, end: string, data?: unknown) =>
-    run(async () => {
-      await ask(method, path + end, data);
-      onChange();
-    });
-  const unlock = (event: FormEvent) => {
-    event.preventDefault();
-    if (password) act("POST", "/scan", { passwords: [password] }).then(() => setPassword(""));
-  };
-  return (
-    <div className="work">
-      <p role="status">{printable(working(now), 400)}</p>
-      <ProgressBar {...now} />
-      {locked && edits && !active ? (
-        <form onSubmit={unlock}>
-          <label>
-            Password for the locked file
-            <input
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
-          <button type="submit" className="main" disabled={busy || !password}>
-            Open it
-          </button>
-        </form>
-      ) : null}
-      <div className="buttons" hidden={!edits}>
-        {active ? (
-          <button type="button" disabled={busy} onClick={() => act("POST", "/stop")}>
-            Stop
-          </button>
-        ) : (
-          <>
-            <button type="button" disabled={busy} onClick={() => act("POST", "/scan", {})}>
-              {now.unfinished ? "Continue" : "Check again"}
-            </button>
-            {view.access === "owner" ? (
-              <button type="button" onClick={() => dialog.current?.showModal()}>
-                Delete case
-              </button>
-            ) : null}
-          </>
-        )}
-      </div>
-      <Trouble>{error}</Trouble>
-      <dialog ref={dialog} aria-labelledby="delete-title">
-        <h2 id="delete-title">Delete case {caseName(view.case.id)} for good?</h2>
-        <p>Its samples, findings and notes go too. Files that another case has are kept.</p>
-        <div className="buttons">
-          <button
-            type="button"
-            className="danger"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                await ask("DELETE", path);
-                location.hash = "#/";
-              }).finally(() => dialog.current?.close())
-            }
-          >
-            Delete case
-          </button>
-          <button type="button" onClick={() => dialog.current?.close()}>
-            Keep it
-          </button>
-        </div>
-      </dialog>
-    </div>
-  );
 }

@@ -29,12 +29,26 @@ async function open(page: Page, content: string): Promise<string> {
   return name;
 }
 
+// This one comes first. The tests share their cases, and an address that is in more than five of
+// them no longer relates them.
+test("search and related cases lead to earlier cases", async ({ page }) => {
+  const text = "evil and long enough to compare ".repeat(50);
+  const first = await open(page, text);
+  await page.getByRole("link", { name: "Cases", exact: true }).click();
+  await open(page, `${text}.`);
+  await page.getByRole("link", { name: "Related cases" }).click();
+  await expect(page.getByRole("link", { name: new RegExp(`Case \\d+, ${first}`) })).toBeVisible();
+  await page.getByRole("searchbox").fill("hxxp://bad[.]example");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("hxxp://bad[.]example/a").first()).toBeVisible();
+});
+
 test("a dropped file gets a verdict with its reasons", async ({ page }) => {
   await open(page, "something evil");
   await expect(page.getByRole("region", { name: "Verdict" })).toContainText("Malicious");
   // The hostile text of the finding is shown letter by letter.
   await expect(
-    page.getByRole("link", { name: "Says evil <img src=x onerror=alert(1)>\\u{202e}" }),
+    page.getByRole("button", { name: "Says evil <img src=x onerror=alert(1)>\\u{202e}" }),
   ).toBeVisible();
   await expect(page.locator("main img")).toHaveCount(0);
 });
@@ -113,21 +127,81 @@ plain("without the token there is nothing to see", async ({ page }) => {
   await expect(page.getByRole("heading")).toHaveText("Open DeadDuck from the terminal");
 });
 
-test("search and related cases lead to earlier cases", async ({ page }) => {
-  const text = "evil and long enough to compare ".repeat(50);
-  const first = await open(page, text);
-  await page.getByRole("link", { name: "Cases", exact: true }).click();
-  await open(page, `${text}.`);
-  await page.getByRole("link", { name: "Related cases" }).click();
-  await expect(page.getByRole("link", { name: new RegExp(`Case \\d+, ${first}`) })).toBeVisible();
-  await page.getByRole("searchbox").fill("hxxp://bad[.]example");
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("hxxp://bad[.]example/a").first()).toBeVisible();
+/** Shows the open case as if its checks had ended in another way. */
+async function pretend(page: Page, verdict: object, work?: object): Promise<void> {
+  await page.route(/\/cases\/\d+$/, async (route) => {
+    const view = await (await route.fetch()).json();
+    Object.assign(view.verdict, verdict);
+    Object.assign(view.work, work);
+    await route.fulfill({ json: view });
+  });
+  if (work) {
+    await page.route(/\/cases\/\d+\/state$/, async (route) => {
+      const state = await (await route.fetch()).json();
+      Object.assign(state.work, work);
+      await route.fulfill({ json: state });
+    });
+  }
+  await page.reload();
+}
+
+test("the evidence of a reason is shown next to it", async ({ page }) => {
+  await open(page, `${"harmless ".repeat(200)}something evil <script>alert(1)</script>`);
+  const evidence = page.getByRole("complementary", { name: /^Evidence for F-/ });
+  await expect(evidence.locator("mark")).toHaveText("evil");
+  await expect(evidence.locator("mark")).toBeInViewport();
+  await expect(evidence).toContainText("<script>alert(1)</script>");
+  await expect(page.getByRole("button", { name: /^Says evil/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".choices").getByRole("complementary")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("the next step is to give the password of a locked file", async ({ page }) => {
+  await open(page, "harmless");
+  await pretend(page, { next: "password", not_checked: ["a.zip: 1 file is password-protected"] });
+  const verdict = page.getByRole("region", { name: "Verdict" });
+  await expect(verdict).toContainText("1 gap in the checks");
+  const sent = page.waitForRequest(/\/scan$/);
+  await verdict.getByLabel("Password for the locked file").fill("infected");
+  await verdict.getByRole("button", { name: "Open it" }).click();
+  expect((await sent).postDataJSON()).toEqual({ passwords: ["infected"] });
+});
+
+test("there is no verdict before the quick checks are done", async ({ page }) => {
+  await open(page, "harmless");
+  const early = { result: "unknown", next: "continue", not_checked: ["a: not finished"] };
+  await pretend(page, early, { phase: "quick", done: 3, left: 4 });
+  const verdict = page.getByRole("region", { name: "Verdict" });
+  await expect(verdict).toContainText("No verdict yet");
+  await expect(verdict.getByRole("status")).toHaveText("Quick checks: 3 done, 4 left");
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+});
+
+test("checks that end while the page opens are not missed", async ({ page }) => {
+  await open(page, "something evil");
+  await expect(page.getByRole("status")).toBeEmpty();
+  const once = { times: 1 };
+  await page.route(
+    /\/cases\/\d+$/,
+    async (route) => {
+      const view = await (await route.fetch()).json();
+      Object.assign(view.verdict, { result: "unknown", reasons_for: [] });
+      Object.assign(view.work, { phase: "quick", done: 3, left: 1 });
+      await route.fulfill({ json: view });
+    },
+    once,
+  );
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Verdict" })).toContainText("Malicious");
 });
 
 test("a report holds the notes and leaves findings out", async ({ page }) => {
   await open(page, "zip(evil,b)");
-  await page.getByRole("link", { name: "Report" }).click();
+  await page.getByRole("link", { name: "Report", exact: true }).click();
   await page.getByLabel(/^Notes, which/).fill("Seen <b>before</b>");
   await page.getByRole("checkbox", { name: /Is short/ }).uncheck();
   await page.getByRole("button", { name: "Preview" }).click();
@@ -170,7 +244,7 @@ test("a deleted case is gone", async ({ page }) => {
 
 test("a finding opens the file at its evidence", async ({ page }) => {
   await open(page, `${"harmless line\n".repeat(5000)}<script>alert(1)</script> evil here`);
-  await page.getByRole("link", { name: /^Says evil/ }).click();
+  await page.getByRole("link", { name: "Open the file here" }).click();
   const content = page.getByRole("region", { name: "Contents of the file" });
   await expect(content.locator("mark")).toHaveText("evil");
   await expect(content.locator("mark")).toBeInViewport();
@@ -205,7 +279,8 @@ test("a file can be searched and paged through", async ({ page }) => {
 
 test("a finding leads to what the sample did", async ({ page }) => {
   await open(page, "recorded by a sandbox");
-  await page.getByRole("link", { name: "Writes a lot" }).click();
+  await page.getByRole("button", { name: "Writes a lot" }).click();
+  await page.getByRole("link", { name: "Open what it did" }).click();
   const marked = page.locator("tr[aria-current]");
   await expect(marked).toContainText("C:\\900.txt");
   await expect(marked).toBeInViewport();
@@ -249,7 +324,8 @@ test("a program is taken apart when asked, and findings lead to its code", async
   await expect(page.locator("mark")).toContainText("FUN_2");
 
   await page.getByRole("link", { name: "Why", exact: true }).click();
-  await page.locator(".pane").getByRole("link", { name: "Injects a thread" }).click();
+  await page.locator(".pane").getByRole("button", { name: "Injects a thread" }).click();
+  await page.getByRole("link", { name: "Open the code" }).click();
   await expect(page.locator("mark")).toContainText("// inject");
 });
 
