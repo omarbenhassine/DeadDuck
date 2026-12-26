@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAsk } from "./hooks.ts";
-import { Trouble, Verdict } from "./parts.tsx";
+import { SeverityMark, Trouble, Verdict } from "./parts.tsx";
 import { caseName, claim, defanged, kindName, many, printable, SEVERITIES } from "./text.ts";
 import { nameOf } from "./tree.ts";
 import type { CaseView, Finding, Relation, Severity } from "./types.ts";
@@ -39,8 +39,8 @@ function FindingLine({ view, finding }: { view: CaseView; finding: Finding }) {
     <>
       <a href={evidenceLink(view, finding)}>{claim(finding)}</a>
       <span className="soft">
-        F-{finding.id}, <span className={finding.severity}>{finding.severity}</span> severity,{" "}
-        {finding.confidence} confidence, in {printable(nameOf(view.files, finding.file), 60)}
+        F-{finding.id}, <SeverityMark level={finding.severity} />, {finding.confidence} confidence,
+        in {printable(nameOf(view.files, finding.file), 60)}
         {otherPlaces(finding)}
         {finding.attack.length
           ? `, ${finding.attack.map((id) => printable(id, 20)).join(", ")}`

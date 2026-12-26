@@ -7,6 +7,7 @@ import { Inbox } from "./Inbox.tsx";
 import { Trouble } from "./parts.tsx";
 import { SearchPage } from "./SearchPage.tsx";
 import type { Me, Status } from "./types.ts";
+import { Wordmark } from "./Wordmark.tsx";
 
 /** Lets people in. Somebody whose session ended gets back to the page as they left it. */
 export function App() {
@@ -81,8 +82,8 @@ function Header({ page }: { page: string }) {
   return (
     <header className="top">
       <a className="brand" href="#/">
-        <img src="/icon.svg" alt="" width="26" height="26" />
-        DeadDuck
+        <img src="/duck.svg" alt="" width="42" height="37" />
+        <Wordmark />
       </a>
       <nav aria-label="Pages">
         <a href="#/" aria-current={page === "" ? "page" : undefined}>

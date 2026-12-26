@@ -24,6 +24,7 @@ APPROVED_LICENCES = frozenset(
         "MIT",
         "MIT-0",
         "MPL-2.0",
+        "OFL-1.1",  # only for fonts
         "PSF-2.0",
         "Python-2.0",
         "Unlicense",
