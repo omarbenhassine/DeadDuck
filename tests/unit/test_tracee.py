@@ -117,12 +117,33 @@ def test_what_each_event_says(read: Any, row: dict[str, Any], claim: str, severi
     assert [(item["claim"], item["severity"]) for item in result["findings"]] == [(claim, severity)]
 
 
+def test_a_copied_program_and_a_script_count_as_written(read: Any) -> None:
+    """Tracee says what was written only if it was written in the ordinary way."""
+    rows = [
+        about(),
+        program(0, 20, "/usr/bin/bash", "/home/a.sh", cmdpath="/home/a.sh"),
+        line("file_modification", 1, 20, file_path="/home/b"),
+        line("security_inode_rename", 2, 20, old_path="/home/b", new_path="/home/c"),
+        program(3, 21, "/home/c"),
+        line("file_modification", 4, 20, file_path="/home/d.py"),
+        program(5, 22, "/usr/bin/python3", "/home/d.py"),
+        line("security_inode_unlink", 6, 20, pathname="/home/a.sh"),
+    ]
+    assert claims(read(rows)) == {
+        "Runs a program that it wrote itself": [
+            *("/home/c", "/home/c", "/home/d.py", "/usr/bin/python3 /home/d.py"),
+        ],
+        "Deletes its own file": ["/home/a.sh"],
+    }
+
+
 def test_harmless_things_give_no_finding(read: Any) -> None:
     rows = [
         about(),
         program(0, 20, "/home/a"),
         program(1, 21, "/usr/bin/bash", "-c", "ls", stdin_type="S_IFIFO"),
         line("security_socket_connect", 1, 20, remote_addr={"sa_family": "AF_UNIX"}),
+        line("security_socket_connect", 1, 20, remote_addr=remote("127.0.0.53", 53)),
         line("security_socket_listen", 1, 20, local_addr=remote("127.0.0.1", 80)),
         line("process_vm_writev", 1, 20, pid=99, returned=-1),
         line("file_modification", 1, 20, file_path="/dev/null"),

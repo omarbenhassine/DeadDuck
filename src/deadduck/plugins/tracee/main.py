@@ -86,7 +86,7 @@ class Recording:
         self.damaged = 0
         self.dropped = 0
         self.sample: set[str] = set()  # the paths of the first program
-        self.programs: dict[str, Act] = {}  # what the sample wrote that can run
+        self.written: dict[str, Act] = {}  # the last event that made each file
         self.found: dict[str, tuple[str, str, str, list[Act]]] = {}
         self.indicators: set[tuple[str, str]] = set()
 
@@ -182,7 +182,7 @@ class Recording:
         self.acts.append(act)
         if path.startswith(IN_MEMORY):
             self.claim(act, "Runs a program that exists only in memory", "high", "medium", "T1620")
-        elif written := self.programs.get(path):
+        elif written := next((self.written[p] for p in (path, *words) if p in self.written), None):
             said = "Runs a program that it wrote itself"
             self.claim(written, said, "medium", "medium")
             self.claim(act, said, "medium", "medium")
@@ -226,7 +226,7 @@ class Recording:
         act = self.note(event, "file", "write", path)
         if program:
             act.detail["content"] = "a program"
-            self.programs[path] = act
+        self.written[path] = act
         self.starter(act, path)
 
     def starter(self, act: Act, path: str) -> None:
@@ -250,8 +250,8 @@ class Recording:
     def on_security_inode_rename(self, event: "_Event") -> None:
         old, new = event.text("old_path"), event.text("new_path")
         act = self.note(event, "file", "move", new, **{"from": old[:1000]})
-        if old in self.programs:
-            self.programs[new] = act
+        if old in self.written:
+            self.written[new] = act
         self.starter(act, new)
 
     def on_symlink(self, event: "_Event") -> None:
@@ -266,8 +266,8 @@ class Recording:
 
     def on_security_socket_connect(self, event: "_Event") -> None:
         address, port = event.address("remote_addr")
-        if not address:
-            return
+        if not address or (is_loopback(address) and port == "53"):
+            return  # the guest's own resolver; the names it is asked for are events themselves
         self.note(event, "network", "connect", with_port(address, port))
         if is_public(address):
             self.indicator("ip", address, "contacted in the sandbox")
