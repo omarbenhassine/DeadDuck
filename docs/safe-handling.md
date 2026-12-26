@@ -37,5 +37,5 @@ Some actions can do harm outside DeadDuck, above all running a sample in a sandb
 
 - **An approval is for one file and one exact plan.** Another network mode or another sandbox needs a new one.
 - **It works once, and for one hour.** A request that nobody answers lapses after a day.
-- **Only a person at a terminal can approve.** `deadduck approve 3` shows the plan and asks. There is no option to skip the question. For a run with real internet access, you type `live` instead of `yes`.
+- **Only a person at a terminal can approve.** `deadduck approve 3` shows the plan, asks, and then carries it out. There is no option to skip the question. For a run with real internet access, you type `live` instead of `yes`.
 - **Everything stays on record.** `deadduck approvals` lists each request with who asked, who decided and when. The record holds the file's SHA-256, and never its name. It stays when you purge the case, so that you can still say what was run.

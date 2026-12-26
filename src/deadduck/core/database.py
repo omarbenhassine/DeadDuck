@@ -17,6 +17,8 @@ from deadduck.core.model import (
     Case,
     Child,
     Confidence,
+    Detonation,
+    DetonationState,
     Event,
     EventKind,
     Evidence,
@@ -364,6 +366,40 @@ class Database:
         """Every request there ever was, the newest first."""
         rows = self._db.execute("SELECT * FROM requests ORDER BY id DESC").fetchall()
         return [self._request(row) for row in rows]
+
+    def save_detonation(self, detonation: Detonation) -> None:
+        with self._change():
+            self._db.execute(
+                "INSERT INTO detonations (request_id, case_id, artefact, tasks, plan, state,"
+                " message) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (request_id) DO UPDATE SET"
+                " state = excluded.state, message = excluded.message",
+                (
+                    detonation.request_id,
+                    detonation.case_id,
+                    detonation.artefact,
+                    json.dumps(detonation.tasks),
+                    json.dumps(detonation.plan),
+                    detonation.state,
+                    detonation.message,
+                ),
+            )
+
+    def detonations(self, case_id: int) -> list[Detonation]:
+        rows = self._db.execute(
+            "SELECT * FROM detonations WHERE case_id = ? ORDER BY request_id", (case_id,)
+        )
+        return [
+            Detonation(
+                request_id=row["request_id"],
+                case_id=row["case_id"],
+                artefact=row["artefact"],
+                tasks=tuple(json.loads(row["tasks"])),
+                plan=json.loads(row["plan"]),
+                state=DetonationState(row["state"]),
+                message=row["message"],
+            )
+            for row in rows
+        ]
 
     def _request(self, row: sqlite3.Row) -> Request:
         steps = self._db.execute(

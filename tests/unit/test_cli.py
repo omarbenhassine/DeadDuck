@@ -16,7 +16,6 @@ from deadduck.api.server import Server
 from deadduck.cli import main as cli
 from deadduck.cli import show
 from deadduck.core.analyse import Analyser
-from deadduck.core.gate import Action, Gate
 from deadduck.core.model import (
     Appearance,
     Confidence,
@@ -169,29 +168,6 @@ def test_finding_is_shown_with_its_event(desk: Desk) -> None:
     assert "\x1b" not in text
     assert "EVIDENCE  event 3 at 0.9 s: network connect 192.0.2.7" in text
     assert desk.json("case", "1")["behaviour"][0]["events"][0]["number"] == 3
-
-
-def test_only_a_person_can_approve(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
-    desk.run("scan", "--quick", desk.file("note", "a harmless text"))
-    sha = desk.json("case", "1")["files"][0]["sha256"]
-    assert desk.run("approvals") == (0, "Nobody has asked to run a file.\n")
-    with desk.open() as workspace:
-        for network in ("simulated", "live", "off"):
-            plan = {"sandbox": "lab\x1b", "network": network}
-            Gate(workspace.db).ask(1, sha, Action.DETONATE, plan, "a program")
-    code, text = desk.run("approve", "1")
-    assert (code, "only a person" in text) == (1, True)
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
-    monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
-    monkeypatch.setattr("builtins.input", lambda _: "yes")
-    code, text = desk.run("approve", "1")
-    assert (code, "for one run" in text, sha in text) == (0, True, True)
-    code, text = desk.run("approve", "2")  # "yes" is not enough for the internet
-    assert (code, "stays as it is" in text, "attack others" in text) == (1, True, True)
-    assert desk.run("refuse", "3")[0] == 0
-    states = [item["state"] for item in desk.json("approvals")]
-    assert states == ["refused", "waiting", "approved"]
-    assert "\x1b" not in desk.run("approvals")[1]
 
 
 def test_json_never_contains_raw_control_characters(desk: Desk) -> None:

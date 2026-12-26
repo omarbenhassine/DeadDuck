@@ -67,6 +67,7 @@ class How(StrEnum):
     DROPPED = "dropped"
     DOWNLOADED = "downloaded"
     UNPACKED = "unpacked"
+    REPORTED = "reported"  # what a sandbox recorded about it
 
 
 class Outcome(StrEnum):
@@ -272,6 +273,25 @@ class Request:
     action: str
     plan: dict[str, str]  # everything the analyst has to know to decide
     steps: tuple[Step, ...]
+
+
+class DetonationState(StrEnum):
+    RUNNING = "running"
+    FINISHED = "finished"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True)
+class Detonation:
+    """A file that was sent to a sandbox."""
+
+    request_id: int
+    case_id: int
+    artefact: str
+    tasks: tuple[int, ...]  # the sandbox's own numbers
+    plan: dict[str, str]
+    state: DetonationState = DetonationState.RUNNING
+    message: str = ""
 
 
 @dataclass(frozen=True)

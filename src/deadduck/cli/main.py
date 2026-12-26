@@ -24,8 +24,16 @@ from deadduck.cli.doctor import examine
 from deadduck.core import report
 from deadduck.core.compare import describe, related
 from deadduck.core.database import DatabaseError
-from deadduck.core.gate import Gate, RefusedError
-from deadduck.core.model import Case, EvidenceKind, JobState, Request, Result
+from deadduck.core.gate import Action, Gate, RefusedError, State
+from deadduck.core.model import (
+    Case,
+    Detonation,
+    DetonationState,
+    EvidenceKind,
+    JobState,
+    Request,
+    Result,
+)
 from deadduck.core.overview import describe_event, describe_finding, describe_request
 from deadduck.core.plugin import ManifestError
 from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
@@ -33,6 +41,9 @@ from deadduck.core.store import StoreError
 from deadduck.core.text import printable, refanged
 from deadduck.core.worker import WorkerError
 from deadduck.core.workspace import Workspace, default_home, with_passwords
+from deadduck.sandbox.cape import Cape
+from deadduck.sandbox.detonate import Detonator, plan
+from deadduck.sandbox.settings import MODES, WORD, SandboxError, load
 
 EXIT = {
     Result.NO_THREAT_FOUND.value: 0,
@@ -122,8 +133,16 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="new file ending in .html or .json (default: deadduck-case-NUMBER.html)",
     )
+    run = add_work("detonate", "Run a file in your sandbox, after you approve it")
+    run.add_argument("file", help="the start of the file's SHA-256")
+    run.add_argument("--network", choices=MODES, default=MODES[0], help="(default: simulated)")
+    run.add_argument("--seconds", type=_count, default=200, help="how long to watch it")
+    run.add_argument("--machine", type=_word, help="(default: the sandbox chooses)")
+    collect = add_work("collect", "Fetch sandbox results that were not ready before")
+    collect.add_argument("case")
     add("approvals", "List every request to run a file, and what became of it")
-    add("approve", "Read a request and answer it").add_argument("request", type=_count)
+    approve = add_work("approve", "Read a request, and carry it out if you agree")
+    approve.add_argument("request", type=_count)
     add("refuse", "Turn a request down").add_argument("request", type=_count)
     purge = add("purge", "Delete a case and its samples for good")
     purge.add_argument("case")
@@ -140,6 +159,12 @@ def _port(text: str) -> int:
     if not (text.isascii() and text.isdigit() and int(text) < 65536):
         raise argparse.ArgumentTypeError("must be a number up to 65535")
     return int(text)
+
+
+def _word(text: str) -> str:
+    if not WORD.fullmatch(text):
+        raise argparse.ArgumentTypeError("must be a plain name")
+    return text
 
 
 def _count(text: str) -> int:
@@ -171,6 +196,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ManifestError,
         OSError,
         RefusedError,
+        SandboxError,
         StoreError,
         UsageError,
         WorkerError,
@@ -483,6 +509,63 @@ def _purge(workspace: Workspace, asked: Any) -> int:
     return 0
 
 
+def _detonate(workspace: Workspace, asked: Any) -> int:
+    file = _file(workspace, asked.file)
+    made = plan(load(workspace.home), asked.network, asked.seconds, asked.machine or "")
+    _require_person()
+    case = workspace.db.cases_with(file)[-1]
+    gate = Gate(workspace.db)
+    request = gate.ask(case, file, Action.DETONATE, made, _who())
+    code = _answer(workspace, request, asked)
+    if gate.state(gate.request(request.id)) is State.WAITING:
+        gate.decide(request.id, approve=False, who=_who())  # the one who asked said no
+    return code
+
+
+def _collect(workspace: Workspace, asked: Any) -> int:
+    case = _case(workspace, asked.case)
+    _require_tools(workspace)
+    waiting = [d for d in workspace.db.detonations(case.id) if d.state is DetonationState.RUNNING]
+    if not waiting:
+        raise UsageError(f"no sandbox run of case {asked.case} is waiting")
+    cape = Cape(load(workspace.home))
+    detonator = Detonator(workspace, cape, Gate(workspace.db), _who())
+    return _results(workspace, detonator, waiting, asked)
+
+
+def _results(
+    workspace: Workspace, detonator: Detonator, started: Sequence[Detonation], asked: Any
+) -> int:
+    ticker = _Ticker()
+    problems = []
+    for detonation in started:
+        try:
+            outcome = detonator.wait(detonation, ticker.say)
+        except SandboxError as error:
+            ticker.say()
+            problems.append(str(error))
+            continue
+        except KeyboardInterrupt:
+            ticker.say()
+            number = show.case_name(detonation.case_id)
+            print(
+                f"The sandbox carries on. To fetch the results: deadduck collect {number}",
+                file=sys.stderr,
+            )
+            raise
+        ticker.say()
+        if outcome.detonation.state is DetonationState.FAILED:
+            problems.append(f"the run failed in the sandbox: {outcome.detonation.message}")
+        for missing in outcome.missing:
+            print(f"The sandbox gave no {printable(missing, 300)}", file=sys.stderr)
+    if len(problems) == len(started):
+        raise SandboxError("; ".join(problems))
+    for problem in problems:
+        print(f"One run gave nothing: {printable(problem, 300)}", file=sys.stderr)
+    case = _case(workspace, str(started[0].case_id))
+    return _work(workspace, case, asked)
+
+
 def _approvals(workspace: Workspace, asked: Any) -> int:
     gate = Gate(workspace.db)
     listed = [
@@ -497,20 +580,27 @@ def _approvals(workspace: Workspace, asked: Any) -> int:
 
 
 def _approve(workspace: Workspace, asked: Any) -> int:
+    return _answer(workspace, Gate(workspace.db).request(asked.request), asked)
+
+
+def _answer(workspace: Workspace, request: Request, asked: Any) -> int:
+    """Ask the analyst about a request, and carry it out if the answer is yes."""
     gate = Gate(workspace.db)
-    request = gate.request(asked.request)
+    settings = load(workspace.home)
+    _require_tools(workspace)
     if not _confirmed(workspace, gate, request):
-        print("It stays as it is.")
+        print("Nothing was sent.")
         return 1
-    gate.decide(request.id, approve=True, who=_who())
-    print(f"Request {request.id} is approved for one hour, and for one run.")
-    return 0
+    cape = Cape(settings)
+    cape.check()  # so that an approval is not used up for nothing
+    approved = gate.decide(request.id, approve=True, who=_who())
+    detonator = Detonator(workspace, cape, gate, _who())
+    return _results(workspace, detonator, [detonator.start(approved)], asked)
 
 
 def _confirmed(workspace: Workspace, gate: Gate, request: Request) -> bool:
     """Show the analyst what will happen, and ask. Only a person at a terminal can answer."""
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        raise UsageError("only a person can approve this. Run it in a terminal, without a pipe")
+    _require_person()
     names = [
         a.name for a in workspace.db.appearances(request.case_id) if a.artefact == request.artefact
     ]
@@ -518,6 +608,11 @@ def _confirmed(workspace: Workspace, gate: Gate, request: Request) -> bool:
     _print(show.request({**describe_request(request), "state": state}, names))
     word = "live" if request.plan.get("network") == "live" else "yes"
     return input(f"Type {word} to approve: ").strip() == word
+
+
+def _require_person() -> None:
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise UsageError("only a person can approve this. Run it in a terminal, without a pipe")
 
 
 def _refuse(workspace: Workspace, asked: Any) -> int:
@@ -604,6 +699,8 @@ COMMANDS = {
     "search": _search,
     "export": _export,
     "report": _report,
+    "detonate": _detonate,
+    "collect": _collect,
     "approvals": _approvals,
     "approve": _approve,
     "refuse": _refuse,

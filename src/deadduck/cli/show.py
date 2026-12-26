@@ -59,9 +59,27 @@ def summary(view: dict[str, Any], *, colour: bool, seconds: float | None = None)
         yield ""
         yield "NOT CHECKED"
         yield from (f"  ! {printable(line, 300)}" for line in verdict["not_checked"])
+    if view["detonations"]:
+        yield ""
+        yield "SANDBOX"
+        yield from sandbox(view)
     if step := next_step(view):
         yield ""
         yield f"NEXT  {step}"
+
+
+def sandbox(view: dict[str, Any]) -> Iterator[str]:
+    case = case_name(view["case"]["id"])
+    for item in view["detonations"]:
+        plan = item["plan"]
+        state = {
+            "running": f"not fetched yet, run: deadduck collect {case}",
+            "failed": f"failed: {printable(item['message'], 100)}",
+        }.get(item["state"], "finished")
+        yield f"  {item['file'][:12]}  {plan['seconds']} s, network {plan['network']}, {state}"
+        if item["other_networks"]:
+            networks = printable(", ".join(item["other_networks"]), 100)
+            yield f"  ! The report names a network that nobody approved: {networks}"
 
 
 def next_step(view: dict[str, Any]) -> str:
