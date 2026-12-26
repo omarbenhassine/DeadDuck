@@ -34,6 +34,7 @@ class Manifest:
     command: tuple[str, ...]
     limits: Limits = field(default_factory=Limits)
     slow: bool = False  # runs after the first verdict
+    on_request: bool = False  # runs only on files that the analyst names, and is not a check
 
     @property
     def image(self) -> str:
@@ -73,7 +74,7 @@ def parse_manifest(text: str) -> Manifest:
     known = {item.name for item in fields(Manifest)} | {"network"}
     if unknown := sorted(set(table) - known):
         raise ManifestError(f"unknown setting: {', '.join(unknown)}")
-    if missing := sorted(known - set(table) - {"limits", "slow"}):
+    if missing := sorted(known - set(table) - {"limits", "slow", "on_request"}):
         raise ManifestError(f"missing setting: {', '.join(missing)}")
 
     contract = _typed(table, "contract", int)
@@ -102,6 +103,7 @@ def parse_manifest(text: str) -> Manifest:
         command=_texts(table, "command"),
         limits=_limits(_typed(table, "limits", dict) if "limits" in table else {}),
         slow=_typed(table, "slow", bool) if "slow" in table else False,
+        on_request=_typed(table, "on_request", bool) if "on_request" in table else False,
     )
 
 

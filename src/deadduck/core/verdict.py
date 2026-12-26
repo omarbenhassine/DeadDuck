@@ -23,6 +23,7 @@ from deadduck.core.model import (
     Confidence,
     EvidenceKind,
     Finding,
+    How,
     Job,
     JobState,
     Origin,
@@ -173,13 +174,16 @@ def judge(findings: Sequence[Finding], gaps: Sequence[str]) -> Verdict:
 def assess(db: Database, case_id: int, plugins: Iterable[Manifest]) -> Assessment:
     """Judge everything known about a case so far. This does not save the verdict."""
     known = {plugin.name: plugin for plugin in plugins}
-    latest = latest_jobs(db, case_id)
+    on_request = {plugin.name for plugin in known.values() if plugin.on_request}
+    latest = [job for job in latest_jobs(db, case_id) if job.plugin not in on_request]
     names: dict[str, str] = {}
     for appearance in db.appearances(case_id):
         names.setdefault(appearance.artefact, _name(appearance))
     runs = {job: db.run(job.run_id) for job in latest if job.run_id is not None}
     gaps = [gap for job in latest if (gap := _gap(job, runs.get(job), known.get(job.plugin)))]
-    gaps += _without_checks(db, names, known.values(), latest)
+    derived = db.files_only(case_id, How.DECOMPILED)
+    others = {sha256: name for sha256, name in names.items() if sha256 not in derived}
+    gaps += _without_checks(db, others, known.values(), latest)
     # What a sandbox saw another file do says nothing about the files of this case.
     foreign = {run.artefact for run in runs.values() if _about(run) not in names}
     gaps += [Gap(sha256, FOREIGN, Next.NONE) for sha256 in names if sha256 in foreign]
@@ -233,7 +237,7 @@ def _without_checks(
     db: Database, names: Mapping[str, str], plugins: Iterable[Manifest], jobs: Iterable[Job]
 ) -> list[Gap]:
     """Files whose type is known, but which only general plugins can look at."""
-    detailed = [plugin for plugin in plugins if "*" not in plugin.accepts]
+    detailed = [plugin for plugin in plugins if "*" not in plugin.accepts and not plugin.on_request]
     planned = {job.artefact for job in jobs}
     gaps = []
     for sha256 in names:

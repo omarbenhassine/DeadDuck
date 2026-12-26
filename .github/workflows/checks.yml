@@ -89,7 +89,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: ["tests/isolation/test_scan.py", "--ignore=tests/isolation/test_scan.py"]
+        tests:
+          # Whole scans need every image, so the plugin that takes longest to build goes with them.
+          - tests/isolation/test_scan.py tests/isolation/test_ghidra.py
+          - --ignore=tests/isolation/test_scan.py --ignore=tests/isolation/test_ghidra.py
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

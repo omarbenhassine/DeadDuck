@@ -101,10 +101,10 @@ def page(components: list[dict[str, Any]]) -> str:
         "DeadDuck itself is under the MIT licence. `components.toml` lists everything it builds on,"
         " and this page is made from it by `tools/check_components.py --write`.",
         "",
-        "The offline installer that you build also holds a Debian base system, Python and 7-Zip."
-        " Some of these have conditions for passing copies on, such as offering source code. You"
-        " may use the installer inside your own organisation. Check the licences before you give it"
-        " to anyone else. Each image keeps the licences of its Debian packages in"
+        "The offline installer that you build also holds a Debian base system, Python, Java and"
+        " 7-Zip. Some of these have conditions for passing copies on, such as offering source"
+        " code. You may use the installer inside your own organisation. Check the licences before"
+        " you give it to anyone else. Each image keeps the licences of its Debian packages in"
         " `/usr/share/doc`.",
         "",
         "| Component | Licence | Part of DeadDuck | Source |",

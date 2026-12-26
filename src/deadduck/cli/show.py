@@ -2,9 +2,11 @@
 
 import json
 from collections.abc import Iterable, Iterator
+from pathlib import Path
 from typing import Any
 
 from deadduck.core import report
+from deadduck.core.model import Run
 from deadduck.core.text import defanged, printable
 
 RESULTS = {name: words[0] for name, words in report.RESULTS.items()}
@@ -25,6 +27,19 @@ def size(count: int) -> str:
             return f"{amount:.0f} {unit}" if unit == "bytes" else f"{amount:.1f} {unit}"
         amount /= 1024
     return f"{amount:.1f} GB"
+
+
+def decompiled(run: Run, code: str, target: Path | None) -> Iterator[str]:
+    """What came of taking a program apart. ``code`` is the hash of the file with the code."""
+    if code:
+        found = run.facts.get("found", 0)
+        functions = "1 function" if found == 1 else f"{found} functions"
+        yield f"Took apart {functions}. The code is a file of the case now: {code[:12]}"
+        yield f"Wrote {target}" if target else "To read it: deadduck gui"
+    else:
+        yield "There is no code to read."
+    if run.message:
+        yield f"  ! {printable(run.message, 300)}"
 
 
 def files(count: int) -> str:

@@ -2,7 +2,7 @@
 
 DeadDuck itself is under the MIT licence. `components.toml` lists everything it builds on, and this page is made from it by `tools/check_components.py --write`.
 
-The offline installer that you build also holds a Debian base system, Python and 7-Zip. Some of these have conditions for passing copies on, such as offering source code. You may use the installer inside your own organisation. Check the licences before you give it to anyone else. Each image keeps the licences of its Debian packages in `/usr/share/doc`.
+The offline installer that you build also holds a Debian base system, Python, Java and 7-Zip. Some of these have conditions for passing copies on, such as offering source code. You may use the installer inside your own organisation. Check the licences before you give it to anyone else. Each image keeps the licences of its Debian packages in `/usr/share/doc`.
 
 | Component | Licence | Part of DeadDuck | Source |
 |---|---|---|---|
@@ -21,6 +21,7 @@ The offline installer that you build also holds a Debian base system, Python and
 | flare-floss | Apache-2.0 | yes | <https://github.com/mandiant/flare-floss> |
 | flatbuffers | Apache-2.0 | yes | <https://github.com/google/flatbuffers> |
 | funcy | BSD-3-Clause | yes | <https://github.com/Suor/funcy> |
+| ghidra | Apache-2.0 | yes | <https://github.com/NationalSecurityAgency/ghidra> |
 | gvisor | Apache-2.0 | yes | <https://github.com/google/gvisor> |
 | humanize | MIT | yes | <https://github.com/python-humanize/humanize> |
 | ilspycmd | MIT | yes | <https://github.com/icsharpcode/ILSpy> |
@@ -57,6 +58,7 @@ The offline installer that you build also holds a Debian base system, Python and
 | six | MIT | yes | <https://github.com/benjaminp/six> |
 | sortedcontainers | Apache-2.0 | yes | <https://github.com/grantjenks/python-sortedcontainers> |
 | tabulate | MIT | yes | <https://github.com/astanin/python-tabulate> |
+| temurin | GPL-2.0-only WITH Classpath-exception-2.0 | no, downloaded from its own site | <https://github.com/adoptium/temurin-build> |
 | tlsh | Apache-2.0 | yes | <https://github.com/trendmicro/tlsh> |
 | tqdm | MPL-2.0 AND MIT | yes | <https://github.com/tqdm/tqdm> |
 | typing-extensions | PSF-2.0 | yes | <https://github.com/python/typing_extensions> |

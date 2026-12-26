@@ -25,6 +25,7 @@ produces = ["finding", "artefact"]  # also: "type", "facts", "indicator", "event
 network = "none"                  # nothing else is allowed
 command = ["python", "-I", "/plugin/example.py"]
 slow = false                      # optional: run after the first verdict
+on_request = false                # optional: run only on a file that the analyst names
 
 [limits]                          # optional: these are the defaults
 seconds = 60

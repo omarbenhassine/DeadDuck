@@ -19,12 +19,12 @@ from deadduck.core.analyse import Analyser, Analysis
 from deadduck.core.database import Database
 from deadduck.core.model import Appearance, Artefact, Case, Child, How, JobState, Outcome, Run
 from deadduck.core.plugin import Manifest
-from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress, Scheduler
+from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress, Scheduler, StoppedError
 from deadduck.core.store import Store
 from deadduck.core.worker import WorkerError
 
 
-def plugin(name: str, *accepts: str, produces: str = "finding", slow: bool = False) -> Manifest:
+def plugin(name: str, *accepts: str, produces: str = "finding", **more: Any) -> Manifest:
     return Manifest(
         name=name,
         version="1.0.0",
@@ -34,7 +34,7 @@ def plugin(name: str, *accepts: str, produces: str = "finding", slow: bool = Fal
         licence="MIT",
         produces=frozenset({produces}),
         command=("run",),
-        slow=slow,
+        **more,
     )
 
 
@@ -42,7 +42,8 @@ IDENTIFY = plugin("identify", "*", produces="type")
 UNPACK = plugin("unpack", "archive/*", produces="artefact")
 INSPECT = plugin("inspect", "text/*")
 DEEP = plugin("deep", "text/*", slow=True)
-ALL = [DEEP, INSPECT, UNPACK, IDENTIFY]
+DECOMPILE = plugin("ghidra", "text/*", produces="artefact", slow=True, on_request=True)
+ALL = [DEEP, DECOMPILE, INSPECT, UNPACK, IDENTIFY]
 
 
 def split(text: str) -> list[str]:
@@ -97,6 +98,9 @@ class FakeAnalyser:
                     for part in split(text[4:-1])
                 ),
             )
+        if manifest.name == "ghidra" and outcome is Outcome.OK:
+            code = self.store.add(io.BytesIO(f"code of {text}".encode()), 1000)
+            return Analysis(run, children=(Child(code, "decompiled.c", How.DECOMPILED),))
         return Analysis(run)
 
 
@@ -154,6 +158,34 @@ def test_slow_plugins_run_in_their_own_pass(bench: Bench) -> None:
     scheduler.run(case, slow=True)
     assert bench.analyser.calls.count(("deep", "a")) == 1
     assert bench.counts(case) == {"done": 3}
+
+
+def test_a_plugin_on_request_runs_only_when_asked_and_alone(bench: Bench) -> None:
+    case = bench.case("zip(a,b)")
+    bench.scheduler().run(case)
+    before = len(bench.analyser.calls)
+    [a] = [file for file in bench.db.appearances(case.id) if file.name == "a"]
+    artefact = bench.db.artefact(a.artefact)
+    assert artefact is not None
+    for _ in range(2):  # the second time, the answer is there already
+        assert bench.scheduler().run_one(case, artefact, "ghidra")
+    assert bench.analyser.calls[before:] == [("ghidra", "a"), ("identify", "code of a")]
+    bench.scheduler().run(case, slow=True)
+    # Neither the other file nor the code is taken apart, and the code gets no checks.
+    assert bench.analyser.calls[before + 2 :] == [("deep", "a"), ("deep", "b")]
+    assert not bench.db.count_jobs(case.id, JobState.WAITING)
+
+
+def test_a_request_that_was_stopped_can_be_made_again(bench: Bench) -> None:
+    case = bench.case("a")
+    bench.scheduler().run(case)
+    artefact = bench.db.artefact(bench.db.appearances(case.id)[0].artefact)
+    assert artefact is not None
+    with pytest.raises(StoppedError):
+        bench.scheduler(stopped=lambda: True).run_one(case, artefact, "ghidra")
+    bench.scheduler().cancel(case)
+    assert bench.scheduler().run_one(case, artefact, "ghidra")
+    assert ("ghidra", "a") in bench.analyser.calls
 
 
 def test_known_files_are_not_analysed_again(bench: Bench) -> None:

@@ -30,6 +30,7 @@ from deadduck.core.model import (
     Detonation,
     DetonationState,
     EvidenceKind,
+    How,
     JobState,
     Request,
     Result,
@@ -40,7 +41,7 @@ from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
 from deadduck.core.store import StoreError
 from deadduck.core.text import printable, refanged
 from deadduck.core.worker import WorkerError
-from deadduck.core.workspace import Workspace, default_home, with_passwords
+from deadduck.core.workspace import UnfitError, Workspace, default_home, with_passwords
 from deadduck.sandbox.cape import Cape
 from deadduck.sandbox.detonate import Detonator, plan
 from deadduck.sandbox.settings import MODES, WORD, SandboxError, load
@@ -125,6 +126,9 @@ def build_parser() -> argparse.ArgumentParser:
     export = add("export", "Write a sample to a ZIP with the password: infected")
     export.add_argument("file", help="the start of the file's SHA-256")
     export.add_argument("target", type=Path, help="the new ZIP file")
+    apart = add("decompile", "Turn a program back into readable code, which can take many minutes")
+    apart.add_argument("file", help="the start of the file's SHA-256")
+    apart.add_argument("target", nargs="?", type=Path, help="also write the code to this new file")
     written = add("report", "Write a report that opens without a network")
     written.add_argument("case")
     written.add_argument(
@@ -198,6 +202,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         RefusedError,
         SandboxError,
         StoreError,
+        UnfitError,
         UsageError,
         WorkerError,
         sqlite3.Error,
@@ -472,6 +477,45 @@ def _export(workspace: Workspace, asked: Any) -> int:
     return 0
 
 
+def _decompile(workspace: Workspace, asked: Any) -> int:
+    file = _file(workspace, asked.file)
+    case = _case(workspace, str(workspace.db.cases_with(file)[-1]))
+    if asked.target and asked.target.exists():
+        raise UsageError(f"{asked.target} exists already")
+    _require_tools(workspace)
+    workspace.readable(case, file)
+    ticker = _Ticker()
+    ticker.say(f"Case {show.case_name(case.id)}: taking the program apart")
+    try:
+        run = workspace.decompile(case, file, report=ticker)
+    finally:
+        ticker.say()
+    if run is None:
+        raise UsageError("this did not get its turn. Ask again to carry on")
+    code = [
+        place.artefact
+        for place in workspace.db.appearances(case.id)
+        if place.parent == file and place.how is How.DECOMPILED
+    ]
+    if code and asked.target:
+        with asked.target.open("xb") as target:
+            target.writelines(workspace.store.read(code[-1]))
+    if asked.json:
+        _print_json(
+            {
+                "case": case.id,
+                "file": file,
+                "code": code[-1] if code else None,
+                "functions": run.facts.get("found", 0),
+                "outcome": run.outcome.value,
+                "message": run.message,
+            }
+        )
+    else:
+        _print(show.decompiled(run, code[-1] if code else "", asked.target))
+    return 0 if code else 1
+
+
 def _report(workspace: Workspace, asked: Any) -> int:
     case = _case(workspace, asked.case)
     target = asked.target or Path(f"deadduck-case-{show.case_name(case.id)}.html")
@@ -655,6 +699,7 @@ def _plugins(workspace: Workspace, asked: Any) -> int:
             "version": plugin.version,
             "accepts": list(plugin.accepts),
             "slow": plugin.slow,
+            "on_request": plugin.on_request,
             "licence": plugin.licence,
         }
         for plugin in workspace.plugins
@@ -664,6 +709,8 @@ def _plugins(workspace: Workspace, asked: Any) -> int:
     else:
         for plugin in workspace.plugins:
             slow = "  (slower check)" if plugin.slow else ""
+            if plugin.on_request:
+                slow = "  (only when asked)"
             print(f"{plugin.name:16} {plugin.version:8} {', '.join(plugin.accepts)}{slow}")
     return 0
 
@@ -698,6 +745,7 @@ COMMANDS = {
     "compare": _compare,
     "search": _search,
     "export": _export,
+    "decompile": _decompile,
     "report": _report,
     "detonate": _detonate,
     "collect": _collect,

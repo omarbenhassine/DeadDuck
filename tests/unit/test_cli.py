@@ -261,6 +261,38 @@ def test_interruption_shows_what_is_known(desk: Desk, monkeypatch: pytest.Monkey
     assert "VERDICT  Unknown" in text
 
 
+def test_a_program_is_taken_apart_only_when_asked(desk: Desk) -> None:
+    desk.run("scan", desk.file("top.zip", "zip(a,b)"))
+    before = desk.json("case", "1")
+    [sha256] = [f["sha256"] for f in before["files"] if f["found"][0]["name"] == "a"]
+    target = desk.folder / "code.c"
+    code, text = desk.run("decompile", sha256[:12], str(target))
+    assert (code, target.read_text()) == (0, "code of a")
+    assert f"Wrote {target}" in text
+    after = desk.json("case", "1")
+    [made] = [f for f in after["files"] if f["found"][0]["name"] == "decompiled.c"]
+    assert made["found"][0]["how"] == "decompiled"
+    assert after["verdict"] == before["verdict"]
+    code, text = desk.run("decompile", sha256[:12], str(target))
+    assert code == 1
+    assert "exists already" in text
+    assert desk.json("decompile", sha256[:12])["code"] == made["sha256"]
+    [top] = [f["sha256"] for f in before["files"] if f["found"][0]["name"] == "top.zip"]
+    code, text = desk.run("decompile", top[:12])
+    assert code == 1
+    assert "only programs can be taken apart" in text
+
+
+def test_a_program_that_cannot_be_taken_apart(desk: Desk) -> None:
+    desk.outcomes["ghidra", "a"] = Outcome.TIMED_OUT
+    code, text = desk.run("scan", desk.file("a", "a"))
+    assert code == 0
+    code, text = desk.run("decompile", desk.json("case", "1")["files"][0]["sha256"][:12])
+    assert code == 1
+    assert "There is no code to read" in text
+    assert desk.json("case", "1")["verdict"]["result"] == "no-threat-found"
+
+
 def test_tree_with_a_file_inside_itself() -> None:
     loop = {
         "sha256": "a" * 64,
