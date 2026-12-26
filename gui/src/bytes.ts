@@ -96,6 +96,33 @@ export function pageStart(mark: number, page: number, size: number): number {
   return Math.floor(start / 16) * 16;
 }
 
+/** How many bytes are shown next to a reason. */
+export const LOOK = 512;
+
+export interface Excerpt {
+  start: number;
+  mark: Span;
+  data: Uint8Array;
+  encoding?: Encoding; // only if it reads as text
+}
+
+export function excerptStart(mark: number): number {
+  return Math.floor(Math.max(mark - 48, 0) / 16) * 16;
+}
+
+/** A few bytes from the middle of a file, as text if they look like it. */
+export function excerpt(data: Uint8Array, start: number, mark: Span): Excerpt {
+  if (!looksLikeText(data)) return { start, mark, data };
+  // The first bytes can be the rest of a letter that began earlier.
+  let skip = 0;
+  while (start && skip < 3 && ((data[skip] ?? 0) & 0xc0) === 0x80) skip += 1;
+  const rest = data.subarray(skip);
+  if (skip && encodingOf(rest) === "utf-8" && start + skip <= mark.start) {
+    return { start: start + skip, mark, data: rest, encoding: "utf-8" };
+  }
+  return { start, mark, data, encoding: encodingOf(data) };
+}
+
 /** A place as somebody writes it: 1024 or 0x400. */
 export function placeOf(text: string): number | undefined {
   const clean = text.trim();

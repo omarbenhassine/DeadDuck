@@ -8,13 +8,16 @@ import type { CaseView, Finding, Relation, Severity } from "./types.ts";
 const MAX_ROWS = 1000;
 
 /** Leads to the place in the file, the event or the function that a finding is about. */
-export function evidenceLink(view: CaseView, finding: Finding): string {
+export function evidenceLink(
+  view: CaseView,
+  finding: Finding,
+  place = finding.evidence.find((piece) => piece.kind === "offset"),
+): string {
   const event = finding.evidence.find((piece) => piece.kind === "event");
   if (event) {
     const { file, plugin } = finding;
     return `#/case/${view.case.id}/behaviour/${file}/${encodeURIComponent(plugin)}/${event.start}`;
   }
-  const place = finding.evidence.find((piece) => piece.kind === "offset");
   if (finding.code && !place) {
     const { file, start, length } = finding.code;
     return `#/case/${view.case.id}/file/${file}/${start}/${length}`;
@@ -34,70 +37,29 @@ function otherPlaces(finding: Finding): string {
     .join("");
 }
 
+/** How bad and how sure a finding is, and where it is. */
+export function About({ view, finding }: { view: CaseView; finding: Finding }) {
+  return (
+    <span className="meta">
+      <span className="number">F-{finding.id}</span>
+      <SeverityMark level={finding.severity} />
+      <span>{finding.confidence} confidence</span>
+      <span>
+        in {printable(nameOf(view.files, finding.file), 60)}
+        {otherPlaces(finding)}
+      </span>
+      {finding.attack.length ? (
+        <span className="number">{finding.attack.map((id) => printable(id, 20)).join(", ")}</span>
+      ) : null}
+    </span>
+  );
+}
+
 function FindingLine({ view, finding }: { view: CaseView; finding: Finding }) {
   return (
     <>
       <a href={evidenceLink(view, finding)}>{claim(finding)}</a>
-      <span className="soft">
-        F-{finding.id}, <SeverityMark level={finding.severity} />, {finding.confidence} confidence,
-        in {printable(nameOf(view.files, finding.file), 60)}
-        {otherPlaces(finding)}
-        {finding.attack.length
-          ? `, ${finding.attack.map((id) => printable(id, 20)).join(", ")}`
-          : ""}
-      </span>
-    </>
-  );
-}
-
-export function Reasons({ view }: { view: CaseView }) {
-  const known = new Map(view.findings.map((finding) => [finding.id, finding]));
-  const pick = (numbers: number[]) =>
-    numbers.map((id) => known.get(id)).filter((finding) => finding !== undefined);
-  const { reasons_for, reasons_against, not_checked } = view.verdict;
-  return (
-    <>
-      <section>
-        <h2>Why</h2>
-        {reasons_for.length ? (
-          <ul className="reasons">
-            {pick(reasons_for).map((finding) => (
-              <li key={finding.id}>
-                <FindingLine view={view} finding={finding} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>No finding was strong enough to count as a reason.</p>
-        )}
-      </section>
-      {reasons_against.length ? (
-        <section>
-          <h2>What speaks against it</h2>
-          <p className="soft">
-            This never lowers the verdict, because malware can carry stolen signatures.
-          </p>
-          <ul className="reasons">
-            {pick(reasons_against).map((finding) => (
-              <li key={finding.id}>
-                <FindingLine view={view} finding={finding} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      <section>
-        <h2>What was not checked</h2>
-        {not_checked.length ? (
-          <ul className="gaps">
-            {not_checked.map((line) => (
-              <li key={line}>{printable(line, 400)}</li>
-            ))}
-          </ul>
-        ) : (
-          <p>Every check that applies to these files ran to the end.</p>
-        )}
-      </section>
+      <About view={view} finding={finding} />
     </>
   );
 }

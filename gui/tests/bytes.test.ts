@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import {
   encodingOf,
+  excerpt,
+  excerptStart,
   hexRows,
   looksLikeText,
   pageStart,
@@ -60,4 +62,18 @@ test("places", () => {
     undefined,
     undefined,
   ]);
+});
+
+test("an excerpt does not begin with the rest of a letter", () => {
+  const text = "é".repeat(20);
+  const cut = excerpt(bytes(text).subarray(1), 1, { start: 6, length: 2 });
+  expect([cut.start, cut.encoding]).toEqual([2, "utf-8"]);
+  expect(textParts(cut.data, cut.start, cut.mark, "utf-8")).toEqual(["éé", "é", "é".repeat(16)]);
+});
+
+test("an excerpt of a program stays as bytes", () => {
+  const data = new Uint8Array([0x80, 0, 1, 2, 3, 4, 5, 6]);
+  expect(excerpt(data, 16, { start: 18, length: 1 })).toMatchObject({ start: 16, data });
+  expect(excerpt(data, 16, { start: 18, length: 1 }).encoding).toBeUndefined();
+  expect([excerptStart(10), excerptStart(1000)]).toEqual([0, 944]);
 });

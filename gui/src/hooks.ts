@@ -117,6 +117,19 @@ export function useChoice<T extends string>(
   return [choice, choose];
 }
 
+const WIDE = "(min-width: 68rem)"; // as in style.css
+
+function onWidth(call: () => void): () => void {
+  const wide = window.matchMedia(WIDE);
+  wide.addEventListener("change", call);
+  return () => wide.removeEventListener("change", call);
+}
+
+/** Whether there is room for two things next to each other. */
+export function useWide(): boolean {
+  return useSyncExternalStore(onWidth, () => window.matchMedia(WIDE).matches);
+}
+
 const MeContext = createContext<Me>({ name: "", role: "analyst" });
 export const MeProvider = MeContext.Provider;
 export const useMe = () => useContext(MeContext);

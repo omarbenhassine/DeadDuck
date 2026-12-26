@@ -47,7 +47,7 @@ test("two analysts share a case with separate rights", async ({ browser }) => {
   await bob.getByRole("link", { name: "AI suggestions" }).click();
   await expect(bob.getByText("AI suggestion, unconfirmed")).toBeVisible();
   await expect(bob.getByRole("button", { name: "Accept" })).toHaveCount(0);
-  await bob.getByRole("link", { name: "Report" }).click();
+  await bob.getByRole("link", { name: "Report", exact: true }).click();
   await expect(bob.getByRole("textbox", { name: "Notes" })).not.toBeEditable();
   await bob.getByRole("button", { name: "Preview" }).click();
   await expect(bob.locator("iframe")).toBeVisible();
@@ -59,7 +59,7 @@ test("two analysts share a case with separate rights", async ({ browser }) => {
   await expect(bob.getByRole("button", { name: "Delete case" })).toHaveCount(0);
 
   // Notes of two people at once do not overwrite each other.
-  await alice.getByRole("link", { name: "Report" }).click();
+  await alice.getByRole("link", { name: "Report", exact: true }).click();
   await alice.getByRole("textbox", { name: "Notes" }).fill("alice was here");
   await bob.getByRole("textbox", { name: "Notes" }).fill("bob was here");
   await bob.getByRole("button", { name: "Save notes" }).click();
@@ -106,7 +106,7 @@ test("a wrong password, a code and a new password", async ({ browser }) => {
 test("a session that ends takes no work along", async ({ browser }) => {
   const page = await enter(browser, "alice");
   await open(page, "something evil");
-  await page.getByRole("link", { name: "Report" }).click();
+  await page.getByRole("link", { name: "Report", exact: true }).click();
   await page.getByRole("textbox", { name: "Notes" }).fill("not saved yet");
   await page.evaluate(() => sessionStorage.setItem("deadduck-token", "ended"));
   await page.getByRole("button", { name: "Save notes" }).click();

@@ -183,7 +183,7 @@ function Page(props: Props & { mode: "text" | "hex"; encoding: Encoding }) {
   );
 }
 
-function Text(props: { start: number; mark: Span; data: Uint8Array; encoding: Encoding }) {
+export function Text(props: { start: number; mark: Span; data: Uint8Array; encoding: Encoding }) {
   const [before, marked, after] = textParts(props.data, props.start, props.mark, props.encoding);
   return (
     <pre>
@@ -194,7 +194,7 @@ function Text(props: { start: number; mark: Span; data: Uint8Array; encoding: En
   );
 }
 
-function Hex({ start, mark, data }: { start: number; mark: Span; data: Uint8Array }) {
+export function Hex({ start, mark, data }: { start: number; mark: Span; data: Uint8Array }) {
   return (
     <pre className="hex">
       {hexRows(data, start, mark).map((row) => (
