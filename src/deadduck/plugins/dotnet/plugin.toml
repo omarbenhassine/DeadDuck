@@ -1,0 +1,15 @@
+name = "dotnet"
+version = "1.0.0"
+contract = 1
+accepts = ["windows/exe", "windows/dll"]
+level = "L2"
+licence = "MIT"
+produces = ["facts", "finding", "indicator", "artefact"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.dotnet.main"]
+
+[limits]
+seconds = 60
+memory_mb = 1536
+output_mb = 256
+files = 100
