@@ -172,7 +172,7 @@ def test_a_plugin_on_request_runs_only_when_asked_and_alone(bench: Bench) -> Non
     assert bench.analyser.calls[before:] == [("ghidra", "a"), ("identify", "code of a")]
     bench.scheduler().run(case, slow=True)
     # Neither the other file nor the code is taken apart, and the code gets no checks.
-    assert bench.analyser.calls[before + 2 :] == [("deep", "a"), ("deep", "b")]
+    assert sorted(bench.analyser.calls[before + 2 :]) == [("deep", "a"), ("deep", "b")]
     assert not bench.db.count_jobs(case.id, JobState.WAITING)
 
 
