@@ -2,18 +2,23 @@
 
 import re
 
+from deadduck_marshal import DamagedError, code_of
 from deadduck_plugin import SAMPLE, Result, offset, request
 from deadduck_text import Source
 
-from deadduck.plugins.script.behaviour import BEHAVIOURS, FETCH_AND_RUN
-from deadduck.plugins.script.blobs import find
+from deadduck.plugins.script.behaviour import FETCH_AND_RUN
+from deadduck.plugins.script.blobs import SHORTEST, find, peel, understand
+from deadduck.plugins.script.bytecode import listing
 from deadduck.plugins.script.simplify import LARGEST, simplify
+from deadduck.plugins.script.unix import rules_for
 
 ENDINGS = {
     "script/powershell": "ps1",
     "script/javascript": "js",
     "script/vbscript": "vbs",
     "script/batch": "bat",
+    "script/shell": "sh",
+    "script/python": "py",
 }
 MAX_CHILDREN = 100
 MAX_PLACES = 10
@@ -62,11 +67,11 @@ class Script:
 
     def behaviours(self, simple: str) -> None:
         seen: dict[str, dict[str, object]] = {}
-        for behaviour in BEHAVIOURS:
-            original = [m.span() for m in behaviour.pattern.finditer(self.source.text)]
+        for behaviour in rules_for(self.kind):
+            original = behaviour.places(self.source.text)
             if original:
                 places = [self.source.at(*span) for span in original[:MAX_PLACES]]
-            elif behaviour.pattern.search(simple):
+            elif behaviour.places(simple):
                 places = [self.everything()]  # Visible only once the script is made readable.
             else:
                 continue
@@ -81,7 +86,11 @@ class Script:
                 behaviour.attack,
             )
         fetch, runs = FETCH_AND_RUN
-        if fetch in seen and (run := next((claim for claim in runs if claim in seen), None)):
+        if (
+            self.kind != "script/python"
+            and fetch in seen
+            and (run := next((claim for claim in runs if claim in seen), None))
+        ):
             self.result.finding(
                 "Downloads something and can run it",
                 "medium",
@@ -112,7 +121,8 @@ class Script:
                     ("T1027.013", "T1140"),
                 )
                 ending = {"program": "exe", "text": "txt", "data": "bin"}.get(blob.kind, blob.kind)
-                self.child(f"decoded-{self.children + 1}.{ending}", blob.content)
+                content = peel(blob.content) if blob.kind == "text" else blob.content
+                self.child(f"decoded-{self.children + 1}.{ending}", content)
 
     def readable(self, simple: str) -> None:
         """Keep the readable version if it differs, and say so if the difference hid something."""
@@ -138,6 +148,35 @@ class Script:
             self.result.new_file(name, "decoded").write_bytes(content)
 
 
+def compiled(data: bytes, result: Result) -> None:
+    """Compiled Python code. It is read, never loaded."""
+    try:
+        code, version = code_of(data)
+    except DamagedError as error:
+        result.incomplete(f"the compiled code could not be read: {error}")
+        return
+    result.facts["python"] = ".".join(map(str, version))
+    result.facts["source_name"] = code.file[:300]
+    source, complete = listing(code)
+    if not complete:
+        result.incomplete("only the first part of the code was listed")
+    script = Script(source, "script/python", len(data), result)
+    script.behaviours(source.text)
+    script.blobs(source.text)
+    for item in code.everything():
+        for value in item.constants:
+            # Packed data can be there as it is, without any letters to hide it in.
+            if isinstance(value, bytes) and len(value) >= SHORTEST * 4:
+                found = understand(value, [])
+                if found and (found[1] or found[0] != "text"):
+                    place = offset(item.start, max(1, item.end - item.start))
+                    claim = f"Carries a hidden {found[0]}{found[1]} in its code"
+                    severity = "high" if found[0] == "program" else "low"
+                    result.finding(claim, severity, "medium", [place], ("T1027.009",))
+                    script.child(f"hidden-{script.children + 1}.{found[0]}", peel(found[2]))
+    script.child("names-and-texts.txt", source.save(source.text))
+
+
 def main() -> None:
     result = Result()
     size = SAMPLE.stat().st_size
@@ -147,7 +186,10 @@ def main() -> None:
         data = file.read(LARGEST)
     if data:
         kind = request()["type"] or "script/unknown"
-        Script(Source.read(data), kind, len(data), result).run()
+        if kind == "script/python-bytecode":
+            compiled(data, result)
+        else:
+            Script(Source.read(data), kind, len(data), result).run()
     result.save()
 
 

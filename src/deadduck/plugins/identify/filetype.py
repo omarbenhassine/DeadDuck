@@ -148,6 +148,8 @@ ZIP_PARTS = [
 SCRIPTS = [
     ("script/hta", rb"<hta:application\b"),
     ("script/wsf", rb"<(?:job|package|scriptlet)\b[^>]*>.*<script\b"),
+    ("script/shell", rb"\A#![^\n]*\b(?:ba|da|z|k|a)?sh\b"),
+    ("script/python", rb"\A#![^\n]*\bpython"),
     ("web/html", rb"\A\s*(?:<!--.*?-->\s*)?<(?:!doctype\s+html|html|head|body)\b"),
     (
         "web/svg",
@@ -172,6 +174,16 @@ SCRIPTS = [
         "script/javascript",
         rb"\bnew\s+activexobject\b|\b(?:var|let|const)\s+\w+\s*=|\bfunction\s*\w*\s*\(|\beval\s*\("
         rb"|\bdocument\.write\b|string\.fromcharcode",
+    ),
+    (
+        "script/python",
+        rb"^(?:import\s+[\w.]+(?:\s*,\s*[\w.]+)*|from\s+[\w.]+\s+import\b[^\n]*)\s*(?:$|;)"
+        rb"|\bexec\s*\(\s*\(?_+\)?\s*\(|\b__import__\s*\(",
+    ),
+    (
+        "script/shell",
+        rb"^\s*(?:cd\s+/\w+\s*(?:\|\||&&|;)|(?:curl|wget)\s[^\n]*\|\s*(?:ba)?sh\b|chmod\s+[+\d]"
+        rb"|export\s+\w+=|nohup\s|crontab\s)|/dev/tcp/|\bbase64\s+-(?:d|-decode)\b",
     ),
     ("script/batch", rb"^\s*(?:powershell|cmd|certutil|mshta|rundll32|regsvr32|curl)(?:\.exe)?\s"),
 ]
