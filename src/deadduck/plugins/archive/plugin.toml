@@ -1,7 +1,7 @@
 name = "archive"
 version = "1.0.0"
 contract = 1
-accepts = ["archive/*", "linux/deb", "linux/rpm", "macos/dmg", "macos/pkg"]
+accepts = ["archive/*", "windows/msix", "linux/deb", "linux/rpm", "macos/dmg", "macos/pkg"]
 level = "L2"
 licence = "MIT"
 produces = ["facts", "finding", "artefact"]

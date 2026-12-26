@@ -1,0 +1,15 @@
+name = "installer"
+version = "1.0.0"
+contract = 1
+accepts = ["windows/msi", "windows/msix", "windows/exe", "linux/elf"]
+level = "L2"
+licence = "MIT"
+produces = ["facts", "finding", "indicator", "artefact"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.installer.main"]
+
+[limits]
+seconds = 120
+memory_mb = 1536
+output_mb = 1024
+files = 3000
