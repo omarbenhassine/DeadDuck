@@ -4,12 +4,12 @@ Texts in it come from samples. Whoever shows them must make them safe first.
 """
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from deadduck import __version__
 from deadduck.core.database import Database
-from deadduck.core.model import Case, Event, Evidence, Finding, Request, Run
+from deadduck.core.model import Case, Detonation, Event, Evidence, Finding, Request, Run
 from deadduck.core.plugin import Manifest
 from deadduck.core.verdict import assess, latest_jobs
 
@@ -37,6 +37,7 @@ def overview(db: Database, case: Case, plugins: Iterable[Manifest]) -> dict[str,
         "findings": [describe_finding(finding, run) for run in runs for finding in run.findings],
         "indicators": _indicators(runs),
         "runs": [describe_run(run) for run in runs],
+        "detonations": _detonations(db.detonations(case.id), runs),
         "behaviour": [
             {
                 "file": run.artefact,
@@ -89,6 +90,31 @@ def describe_request(request: Request) -> dict[str, Any]:
             for step in request.steps
         ],
     }
+
+
+def _detonations(sent: Sequence[Detonation], runs: Iterable[Run]) -> list[dict[str, Any]]:
+    """``other_networks`` are ones that a report says were used, but that nobody approved."""
+    used: dict[str, set[str]] = {}
+    for run in runs:
+        network = run.facts.get("network")
+        if isinstance(network, str) and network:
+            used.setdefault(str(run.facts.get("report_on")), set()).add(network)
+    approved: dict[str, set[str]] = {}
+    for detonation in sent:
+        approved.setdefault(detonation.artefact, set()).add(detonation.plan["route"])
+    return [
+        {
+            "request": detonation.request_id,
+            "file": detonation.artefact,
+            "plan": detonation.plan,
+            "state": detonation.state.value,
+            "message": detonation.message,
+            "other_networks": sorted(
+                used.get(detonation.artefact, set()) - approved[detonation.artefact]
+            ),
+        }
+        for detonation in sent
+    ]
 
 
 def describe_run(run: Run) -> dict[str, Any]:

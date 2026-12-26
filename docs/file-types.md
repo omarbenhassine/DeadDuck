@@ -36,7 +36,7 @@ DeadDuck lists what it could not check under every verdict. If that matters for 
 
 ## Reports from a sandbox
 
-DeadDuck does not run samples. Behaviour that shows only when a program runs can stay hidden. If you have a CAPE sandbox, give DeadDuck the sample and the report together:
+DeadDuck does not run samples itself. Behaviour that shows only when a program runs can stay hidden. DeadDuck can [send a file to your own CAPE sandbox](sandbox.md) after you approve it. If you already have a report, give DeadDuck the sample and the report together:
 
 ```
 deadduck scan invoice.exe report.json

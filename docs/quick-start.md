@@ -76,6 +76,7 @@ If DeadDuck runs on another computer, for example an isolated one, reach it thro
 | Find earlier cases that are related | `deadduck compare 1` |
 | Find a name, address or hash in every case | `deadduck search bad.example` |
 | Write a report | `deadduck report 1` |
+| Run a file in [your own sandbox](sandbox.md) | `deadduck detonate 3fa85f` |
 | Delete a case and its samples | `deadduck purge 1` |
 
 [What DeadDuck can read](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/file-types.md) lists the kinds of files and what is looked at in each. [How DeadDuck reaches a verdict](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/verdicts.md) explains the result. "No threat found" never means that a file is safe.
