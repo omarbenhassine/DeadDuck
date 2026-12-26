@@ -21,6 +21,7 @@ DeadDuck decides what a file is by its contents, not by its name. Every file the
 | Network captures (PCAP and PCAPNG) | Names looked up, connections, web requests, JA4 fingerprints, regular calls home, data hidden in names, open command lines, disguised programs | Files sent over HTTP, mail sent without encryption |
 | Reports of a CAPE sandbox (`report.json`) | What the sample did, in order. CAPE's signatures, malware names and configurations. Addresses contacted | |
 | Recordings of a Linux program by Tracee | What the program did, in order, and what stands out: programs run from memory, changed start-up files, command lines tied to the network | |
+| Results of Volatility 3 for a Windows [memory capture](memory.md) | Processes and what started them, hidden code, replaced and hidden programs, connections | Command lines that start scripts |
 
 A password found in an email is tried on locked archives, Office documents and PDFs in the same case. You can also give one.
 
@@ -39,7 +40,8 @@ The code is Ghidra's best guess, not the original source. It is there for you to
 - Microsoft's encoded scripts (`.vbe`, `.jse`), which are reported but not decoded
 - Password-protected files without their password
 - Encrypted connections in a network capture. DeadDuck says how many there were, and gives the server's name and the JA4 fingerprint
-- Captures over 512 MB, and files sent over SMB or FTP
+- Memory captures themselves. [Volatility 3 reads them](memory.md), and DeadDuck reads its results
+- Network captures over 512 MB, and files sent over SMB or FTP
 
 DeadDuck lists what it could not check under every verdict. If that matters for the answer, the verdict is "Unknown", and never "No threat found".
 

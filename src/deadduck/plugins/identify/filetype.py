@@ -53,6 +53,9 @@ SIGNATURES = [
     (0, b"\x4d\x3c\xb2\xa1", "capture/pcap"),
     (0, b"\xa1\xb2\x3c\x4d", "capture/pcap"),
     (0, b"\x0a\x0d\x0d\x0a", "capture/pcapng"),
+    (0, b"PAGEDU64", "memory/windows-crash-dump"),
+    (0, b"PAGEDUMP", "memory/windows-crash-dump"),
+    (0, b"EMiL", "memory/lime"),
     (0, b"SQLite format 3\x00", "data/sqlite"),
     (0, b"\x89PNG\r\n\x1a\n", "image/png"),
     (0, b"\xff\xd8\xff", "image/jpeg"),
@@ -285,6 +288,8 @@ def decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> s
         return "sandbox/cape"
     if is_recording(head):
         return "sandbox/tracee"
+    if head.startswith(b'{"volatility":'):
+        return "memory/volatility"
     if guess in ZIP or guess in OLE or guess in ("pebin", "elf", "zip", "pdf", "rtf", "lnk"):
         return "unknown"  # The model saw a likeness, but the file lacks what it needs to work.
     kind = MAGIKA.get(guess)
