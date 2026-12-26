@@ -16,12 +16,14 @@ The offline installer that you build also holds a Debian base system, Python and
 | cxxfilt | BSD-2-Clause | yes | <https://github.com/afq984/python-cxxfilt> |
 | dncil | Apache-2.0 | yes | <https://github.com/mandiant/dncil> |
 | dnfile | MIT | yes | <https://github.com/malwarefrank/dnfile> |
+| dotnet-runtime | MIT | yes | <https://github.com/dotnet/runtime> |
 | flare-capa | Apache-2.0 | yes | <https://github.com/mandiant/capa> |
 | flare-floss | Apache-2.0 | yes | <https://github.com/mandiant/flare-floss> |
 | flatbuffers | Apache-2.0 | yes | <https://github.com/google/flatbuffers> |
 | funcy | BSD-3-Clause | yes | <https://github.com/Suor/funcy> |
 | gvisor | Apache-2.0 | yes | <https://github.com/google/gvisor> |
 | humanize | MIT | yes | <https://github.com/python-humanize/humanize> |
+| ilspycmd | MIT | yes | <https://github.com/icsharpcode/ILSpy> |
 | intervaltree | Apache-2.0 | yes | <https://github.com/chaimleib/intervaltree> |
 | lief | Apache-2.0 | yes | <https://github.com/lief-project/LIEF> |
 | magika | Apache-2.0 | yes | <https://github.com/google/magika> |

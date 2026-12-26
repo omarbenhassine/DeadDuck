@@ -3,14 +3,13 @@
 from typing import Any
 
 import lief
+from deadduck_bytes import embedded_kind, entropy
 from deadduck_plugin import SAMPLE, Result, offset
 
 from deadduck.plugins.windows_program.rules import (
     FIND_AT_RUN_TIME,
     LOAD_AT_RUN_TIME,
     behaviours,
-    embedded_kind,
-    entropy,
     packer,
 )
 

@@ -1,7 +1,5 @@
 """What combinations of Windows functions, section names and contents suggest."""
 
-import math
-from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -99,16 +97,6 @@ PACKERS = {
     "FSG": ("FSG!",),
     "NsPack": (".nsp0", ".nsp1", "nsp0", "nsp1"),
 }
-EMBEDDED = [
-    (b"MZ", "exe"),
-    (b"PK\x03\x04", "zip"),
-    (b"7z\xbc\xaf\x27\x1c", "7z"),
-    (b"Rar!\x1a\x07", "rar"),
-    (b"MSCF\x00\x00\x00\x00", "cab"),
-    (b"\x1f\x8b\x08", "gz"),
-    (b"%PDF-", "pdf"),
-    (b"\xd0\xcf\x11\xe0", "ole"),
-]
 
 
 def behaviours(functions: set[str]) -> Iterator[tuple[Behaviour, list[str]]]:
@@ -121,16 +109,3 @@ def behaviours(functions: set[str]) -> Iterator[tuple[Behaviour, list[str]]]:
 
 def packer(section: str) -> str | None:
     return next((name for name, sections in PACKERS.items() if section in sections), None)
-
-
-def embedded_kind(content: bytes) -> str | None:
-    if content[:2] == b"MZ" and b"PE\x00\x00" not in content[:4096]:
-        return None
-    return next((kind for start, kind in EMBEDDED if content.startswith(start)), None)
-
-
-def entropy(content: bytes) -> float:
-    if not content:
-        return 0.0
-    shares = [count / len(content) for count in Counter(content).values()]
-    return round(abs(sum(share * math.log2(share) for share in shares)), 2)

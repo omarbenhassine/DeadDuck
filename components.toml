@@ -394,3 +394,17 @@ kind = "python"
 licence = "MIT"
 use = "integrate"
 source = "https://github.com/nolze/msoffcrypto-tool"
+
+[[component]]
+name = "ilspycmd"
+kind = "tool"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/icsharpcode/ILSpy"
+
+[[component]]
+name = "dotnet-runtime"
+kind = "tool"
+licence = "MIT"
+use = "integrate"
+source = "https://github.com/dotnet/runtime"
