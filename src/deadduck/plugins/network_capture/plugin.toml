@@ -1,0 +1,15 @@
+name = "network-capture"
+version = "1.0.0"
+contract = 1
+accepts = ["capture/*"]
+level = "L2"
+licence = "MIT"
+produces = ["facts", "finding", "indicator", "artefact", "event"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.network_capture.main"]
+
+[limits]
+seconds = 180
+memory_mb = 2048
+output_mb = 512
+files = 250

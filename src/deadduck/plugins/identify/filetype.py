@@ -50,6 +50,8 @@ SIGNATURES = [
     (0, b"xar!", "macos/pkg"),
     (0, b"\xd4\xc3\xb2\xa1", "capture/pcap"),
     (0, b"\xa1\xb2\xc3\xd4", "capture/pcap"),
+    (0, b"\x4d\x3c\xb2\xa1", "capture/pcap"),
+    (0, b"\xa1\xb2\x3c\x4d", "capture/pcap"),
     (0, b"\x0a\x0d\x0d\x0a", "capture/pcapng"),
     (0, b"SQLite format 3\x00", "data/sqlite"),
     (0, b"\x89PNG\r\n\x1a\n", "image/png"),
