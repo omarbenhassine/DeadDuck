@@ -25,6 +25,8 @@ MAX_NAME = 4096
 MAX_LOG = 64 * 1024
 FRAME = struct.Struct(">cQ")
 APPARMOR_PROFILE = "deadduck-worker"
+GRACE = 10
+"""How many seconds later than here the time limit ends a worker that nobody watches any more."""
 
 type Keep = Callable[[BinaryIO, int], Artefact]
 """Stores one extracted file: given its bytes and the largest size allowed."""
@@ -134,6 +136,7 @@ class Runner:
             *("--rm", "--interactive", "--name", name, "--label", "deadduck=worker"),
             *("--pull", "never", "--log-driver", "none"),
             *("--env", f"DEADDUCK_SAMPLE_SIZE={sample_size}"),
+            *("--env", f"DEADDUCK_SECONDS={limits.seconds + GRACE}"),
             *("--network", "none", "--read-only"),
             *("--user", "1000:1000", "--cap-drop", "ALL", "--cap-add", "SYS_CHROOT"),
             *("--security-opt", "no-new-privileges", "--security-opt", f"seccomp={seccomp}"),
@@ -221,7 +224,9 @@ class _Session:
             self._finished.set()
             if limit or broken or not clean or self._timed_out:
                 self._kill()
-            assert self._process.stdout is not None
+            assert self._process.stdin is not None and self._process.stdout is not None
+            with suppress(BrokenPipeError):
+                self._process.stdin.close()
             self._process.stdout.close()
             self._process.wait()
             for helper in helpers:
@@ -277,9 +282,11 @@ class _Session:
     def _send(self, sample: Iterable[bytes]) -> None:
         assert self._process.stdin is not None
         # A worker that dies early closes the pipe. Reading its output then explains why.
-        with suppress(BrokenPipeError), self._process.stdin as stream:
+        # The pipe stays open, because its end tells the worker that DeadDuck is gone.
+        with suppress(BrokenPipeError):
             for chunk in sample:
-                stream.write(chunk)
+                self._process.stdin.write(chunk)
+            self._process.stdin.flush()
 
     def _receive(self, keep: Keep) -> None:
         assert self._process.stdout is not None

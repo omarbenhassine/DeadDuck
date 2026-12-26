@@ -4,6 +4,9 @@ The sample arrives on standard input, and results leave on standard output, so n
 to the computer's disk. The command sees the sample at /in/sample, and may write /out/result.json
 and any extracted files under /out/files.
 
+The input stays open for as long as DeadDuck wants the answer. If it ends, or if the time is up, the
+worker stops by itself, so none stays behind when DeadDuck is killed.
+
 Results are sent as frames: one type byte, an eight-byte length, then the data.
 
     J  result.json          N  name of the next file      D  that file's bytes
@@ -17,6 +20,7 @@ import stat
 import struct
 import subprocess
 import sys
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import BinaryIO
@@ -112,11 +116,27 @@ def take_sample(source: BinaryIO) -> None:
             left -= len(piece)
 
 
+def stop_when_unwanted(source: int, seconds: float) -> None:
+    """End this program, and with it the container, once the input ends or the time is up."""
+
+    def wait_for_the_end() -> None:
+        while os.read(source, 1024):
+            pass
+        os._exit(1)
+
+    # A signal would not do: Linux ignores most of them for the first program of a container.
+    clock = threading.Timer(seconds, os._exit, [1])
+    for watch in (clock, threading.Thread(target=wait_for_the_end)):
+        watch.daemon = True
+        watch.start()
+
+
 def main() -> None:
     for folder in (WORK, OUT, BUNDLE):
         folder.mkdir()
     take_sample(sys.stdin.buffer)
     SAMPLE.chmod(0o444)
+    stop_when_unwanted(sys.stdin.fileno(), float(os.environ["DEADDUCK_SECONDS"]))
 
     code, log = run(sys.argv[1:])
 
