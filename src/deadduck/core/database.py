@@ -17,6 +17,8 @@ from deadduck.core.model import (
     Case,
     Child,
     Confidence,
+    Event,
+    EventKind,
     Evidence,
     EvidenceKind,
     Finding,
@@ -371,6 +373,24 @@ class Database:
                 indicator.value,
                 indicator.context,
             )
+        self._db.executemany(
+            "INSERT INTO events (run_id, number, kind, action, target, time, process, parent,"
+            " detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                (
+                    run_id,
+                    e.number,
+                    e.kind,
+                    e.action,
+                    e.target,
+                    e.time,
+                    e.process,
+                    e.parent,
+                    json.dumps(e.detail),
+                )
+                for e in run.events
+            ),
+        )
         for kind, value in sorted(set(traits(run))):
             if value:
                 self._insert(
@@ -583,6 +603,9 @@ class Database:
         indicators = self._db.execute(
             "SELECT * FROM indicators WHERE run_id = ? ORDER BY id", (row["id"],)
         )
+        events = self._db.execute(
+            "SELECT * FROM events WHERE run_id = ? ORDER BY number", (row["id"],)
+        )
         return Run(
             id=row["id"],
             artefact=row["artefact"],
@@ -596,6 +619,7 @@ class Database:
             facts=json.loads(row["facts"]),
             findings=tuple(self._finding(finding) for finding in findings),
             indicators=tuple(Indicator(i["kind"], i["value"], i["context"]) for i in indicators),
+            events=tuple(_event(event) for event in events),
         )
 
     def _verdict(self, row: sqlite3.Row) -> Verdict:
@@ -616,6 +640,19 @@ class Database:
 def _appearance(row: sqlite3.Row) -> Appearance:
     how = How(row["how"]) if row["how"] else None
     return Appearance(row["artefact"], row["name"], row["parent"], how)
+
+
+def _event(row: sqlite3.Row) -> Event:
+    return Event(
+        number=row["number"],
+        kind=EventKind(row["kind"]),
+        action=row["action"],
+        target=row["target"],
+        time=row["time"],
+        process=row["process"],
+        parent=row["parent"],
+        detail=json.loads(row["detail"]),
+    )
 
 
 def _job(row: sqlite3.Row) -> Job:

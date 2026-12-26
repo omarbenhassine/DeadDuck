@@ -21,7 +21,7 @@ contract = 1                      # the version of the rules on this page
 accepts = ["windows/exe", "text/*"]
 level = "L1"                      # L0 identify, L1 inspect, L2 extract, L4 deep dive
 licence = "MIT"
-produces = ["finding", "artefact"]  # also: "type", "facts", "indicator"
+produces = ["finding", "artefact"]  # also: "type", "facts", "indicator", "event"
 network = "none"                  # nothing else is allowed
 command = ["python", "-I", "/plugin/example.py"]
 slow = false                      # optional: run after the first verdict
@@ -68,10 +68,27 @@ Only `contract` is required.
 ```
 
 - **Severity** is `info`, `low`, `medium` or `high`. **Confidence** is `low`, `medium` or `high`. A finding with both at `high` makes the whole case malicious, so keep that for what no ordinary file contains.
-- **Evidence** is an `offset` with a length, a `line` counted from 1, or a `function` address.
+- **Evidence** is an `offset` with a length, a `line` counted from 1, a `function` address, or an `event` in the same result, counted from 0.
 - **`rule`**, optional in a finding, names the detection rule behind it.
 - **`reassuring`**, optional in a finding of severity `info`, marks something that speaks against the file being malicious, such as a valid signature. It is shown beside the verdict, but never lowers it.
 - **`files`** gives an extracted file its real name and says how it was obtained: `extracted`, `decoded` or `unpacked`. Write the file itself under a name you choose, because a name from a sample may be hostile.
+
+A plugin that reads what a sample did, such as a sandbox report, can also return `events`:
+
+```json
+"events": [
+  {"kind": "process", "action": "start", "target": "powershell -w hidden", "time": 120,
+   "process": 2, "parent": 1, "detail": {"image": "powershell.exe"}},
+  {"kind": "network", "action": "connect", "target": "192.0.2.7:443", "time": 900, "process": 2}
+]
+```
+
+- **`kind`** is `process`, `file`, `registry`, `network` or `system`.
+- **`time`** counts milliseconds since the sample started.
+- **`process`** is a number the plugin gives each process, not the number the system gave it, because systems use those again. Every `start` needs one.
+- A result holds up to 10,000 events. If there were more, keep the telling ones and say so in `incomplete`.
+
+If the file is a report about another file, put the SHA-256 of that file in the facts as `report_on`. When no such file is in the case, the findings are shown but do not count in the verdict.
 
 DeadDuck refuses a result with the wrong shape. It drops any claim whose evidence lies outside the file, and says so.
 

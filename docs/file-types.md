@@ -18,6 +18,8 @@ DeadDuck decides what a file is by its contents, not by its name. Every file the
 | Scripts: PowerShell, JavaScript, VBScript, batch, HTA, WSF, shell, Python and compiled Python | Hiding tricks, downloads, starting programs, turned-off protection | Decoded content |
 | Web pages and SVG | Hidden downloads, login forms that send data elsewhere, redirects | Scripts, files built into the page |
 | Archives and disk images: ZIP, 7z, RAR, tar, ISO, DEB, RPM, DMG and others | Misleading names, oversized contents | All contents |
+| Network captures (PCAP and PCAPNG) | Names looked up, connections, web requests, JA4 fingerprints, regular calls home, data hidden in names, open command lines, disguised programs | Files sent over HTTP, mail sent without encryption |
+| Reports of a CAPE sandbox (`report.json`) | What the sample did, in order. CAPE's signatures, malware names and configurations. Addresses contacted | |
 
 A password found in an email is tried on locked archives, Office documents and PDFs in the same case. You can also give one.
 
@@ -27,7 +29,21 @@ A password found in an email is tried on locked archives, Office documents and P
 - Installers made with Inno Setup, which are recognised but not unpacked. The same goes for NSIS installers packed with bzip2
 - Microsoft's encoded scripts (`.vbe`, `.jse`), which are reported but not decoded
 - Password-protected files without their password
+- Encrypted connections in a network capture. DeadDuck says how many there were, and gives the server's name and the JA4 fingerprint
+- Captures over 512 MB, and files sent over SMB or FTP
 
 DeadDuck lists what it could not check under every verdict. If that matters for the answer, the verdict is "Unknown", and never "No threat found".
 
-DeadDuck does not run samples. Behaviour that shows only when a program runs can stay hidden.
+## Reports from a sandbox
+
+DeadDuck does not run samples. Behaviour that shows only when a program runs can stay hidden. If you have a CAPE sandbox, give DeadDuck the sample and the report together:
+
+```
+deadduck scan invoice.exe report.json
+```
+
+- **The report must be about a file in the case.** DeadDuck compares the SHA-256. If it is about another file, its findings are shown, but do not count.
+- **CAPE's signatures count for less than DeadDuck's own findings,** because they also fire on ordinary installers. A malware configuration that CAPE read out of the sample counts fully.
+- **Times count from the start of the first process.** CAPE's network list has no process, so that traffic has no time.
+- Files that CAPE collected are listed with their hashes. The report does not contain the files. Scan them on their own if you need them.
+- Reports up to 256 MB are read.

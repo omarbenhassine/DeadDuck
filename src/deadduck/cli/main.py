@@ -25,7 +25,7 @@ from deadduck.core import report
 from deadduck.core.compare import describe, related
 from deadduck.core.database import DatabaseError
 from deadduck.core.model import Case, EvidenceKind, JobState, Result
-from deadduck.core.overview import describe_finding
+from deadduck.core.overview import describe_event, describe_finding
 from deadduck.core.plugin import ManifestError
 from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
 from deadduck.core.store import StoreError
@@ -364,6 +364,9 @@ def _show_finding(workspace: Workspace, number: int, asked: Any) -> int:
             pieces.append((f"offset {start:#x}, {length} bytes{more}", start, data))
         elif piece["kind"] == EvidenceKind.FUNCTION:
             pieces.append((f"function at {start:#x}", start, b""))
+        elif piece["kind"] == EvidenceKind.EVENT:
+            event = next(event for event in run.events if event.number == start)
+            pieces.append((report.event_line(describe_event(event)), start, b""))
         else:
             pieces.append((f"{piece['kind']} {start}", start, b""))
     _print(show.finding(item, name, pieces))

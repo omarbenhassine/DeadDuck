@@ -19,6 +19,8 @@ from deadduck.core.analyse import Analyser
 from deadduck.core.model import (
     Appearance,
     Confidence,
+    Event,
+    EventKind,
     Evidence,
     EvidenceKind,
     Finding,
@@ -82,6 +84,7 @@ class Desk:
                 Outcome.OK,
                 1.0,
                 findings=(finding,),
+                events=(Event(3, EventKind.NETWORK, "connect", "192.0.2.7\x1b:443", 900),),
                 indicators=(place,),
             )
             workspace.db.finish_job(old, run, None, [])
@@ -154,6 +157,17 @@ def test_finding_is_shown_with_its_bytes(desk: Desk) -> None:
     assert "http://bad.example.com/a" in desk.run("iocs", "1", "--raw")[1]
     code, text = desk.run("show", sha[:8])
     assert (code, "FINDINGS" in text) == (0, True)
+
+
+def test_finding_is_shown_with_its_event(desk: Desk) -> None:
+    desk.run("scan", "--quick", desk.file("note", "a harmless text"))
+    sha = desk.json("case", "1")["files"][0]["sha256"]
+    desk.add_finding(Evidence(sha, EvidenceKind.EVENT, 3), Severity.HIGH, "Calls home")
+    code, text = desk.run("show", "F-1")
+    assert code == 0
+    assert "\x1b" not in text
+    assert "EVIDENCE  event 3 at 0.9 s: network connect 192.0.2.7" in text
+    assert desk.json("case", "1")["behaviour"][0]["events"][0]["number"] == 3
 
 
 def test_json_never_contains_raw_control_characters(desk: Desk) -> None:

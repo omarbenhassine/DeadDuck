@@ -45,8 +45,18 @@ class EvidenceKind(StrEnum):
 
     OFFSET = "offset"  # bytes from the start of the artefact
     FUNCTION = "function"  # virtual address
-    EVENT = "event"  # sandbox event number
+    EVENT = "event"  # number of an event in the run that made the finding
     LINE = "line"  # line number, counted from 1
+
+
+class EventKind(StrEnum):
+    """What a sample touched while it ran."""
+
+    PROCESS = "process"
+    FILE = "file"
+    REGISTRY = "registry"
+    NETWORK = "network"
+    SYSTEM = "system"  # services, tasks, mutexes and other parts of the operating system
 
 
 class How(StrEnum):
@@ -164,6 +174,30 @@ class Indicator:
 
 
 @dataclass(frozen=True)
+class Event:
+    """One thing a sample did. Processes are numbered within the run, as systems reuse their IDs."""
+
+    number: int
+    kind: EventKind
+    action: str  # such as "start", "write" or "connect"
+    target: str  # command, path, key or address: hostile text
+    time: int | None = None  # milliseconds since the sample started
+    process: int | None = None  # who did it; for a process that starts, its own number
+    parent: int | None = None  # only for a process that starts
+    detail: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        numbers = (self.number, self.time, self.process, self.parent)
+        if any(value is not None and value < 0 for value in numbers):
+            raise ValueError("an event has a negative number")
+        starts = self.kind is EventKind.PROCESS and self.action == "start"
+        if starts and self.process is None:
+            raise ValueError("a process that starts needs a number")
+        if self.parent is not None and (not starts or self.parent == self.process):
+            raise ValueError("only a process that starts has a parent, and never itself")
+
+
+@dataclass(frozen=True)
 class Run:
     """One plugin run on one artefact, with everything needed to repeat it."""
 
@@ -177,6 +211,7 @@ class Run:
     findings: tuple[Finding, ...] = ()
     indicators: tuple[Indicator, ...] = ()
     facts: dict[str, Any] = field(default_factory=dict)  # such as sections or hashes
+    events: tuple[Event, ...] = ()
     started: datetime = field(default_factory=now)
     id: int | None = None  # set when saved
 

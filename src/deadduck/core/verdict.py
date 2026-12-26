@@ -21,6 +21,7 @@ from deadduck.core.database import Database
 from deadduck.core.model import (
     Appearance,
     Confidence,
+    EvidenceKind,
     Finding,
     Job,
     JobState,
@@ -38,6 +39,7 @@ RULES_VERSION = "1"
 MANY_STRONG = 3
 # Every script "uses an interpreter", so sharing only that does not make two findings one.
 TOO_BROAD = {"T1059"}
+FOREIGN = "a report about a file that is not in this case, so its findings do not count"
 MAX_GAPS = 50
 MAX_CLAIMS = 300  # different claims to compare with each other
 MAX_PLACES = 10  # pieces of evidence to compare for each
@@ -105,9 +107,11 @@ def strength(finding: Finding) -> Strength:
 
 
 def same_place(one: Finding, other: Finding) -> bool:
-    """Whether evidence of both is at least half the same bytes."""
+    """Whether evidence of both is the same event, or at least half the same bytes."""
     for a in one.evidence[:MAX_PLACES]:
         for b in other.evidence[:MAX_PLACES]:
+            if a.kind is EvidenceKind.EVENT and a == b:
+                return True
             if a.artefact != b.artefact or not a.length or not b.length:
                 continue
             shared = min(a.start + a.length, b.start + b.length) - max(a.start, b.start)
@@ -176,7 +180,10 @@ def assess(db: Database, case_id: int, plugins: Iterable[Manifest]) -> Assessmen
     runs = {job: db.run(job.run_id) for job in latest if job.run_id is not None}
     gaps = [gap for job in latest if (gap := _gap(job, runs.get(job), known.get(job.plugin)))]
     gaps += _without_checks(db, names, known.values(), latest)
-    findings = [finding for run in runs.values() for finding in run.findings]
+    # What a sandbox saw another file do says nothing about the files of this case.
+    foreign = {run.artefact for run in runs.values() if _about(run) not in names}
+    gaps += [Gap(sha256, FOREIGN, Next.NONE) for sha256 in names if sha256 in foreign]
+    findings = [f for run in runs.values() if run.artefact not in foreign for f in run.findings]
     verdict = judge(findings, _describe(gaps, names))
     return Assessment(verdict, _advice(verdict, gaps))
 
@@ -187,6 +194,12 @@ def latest_jobs(db: Database, case_id: int) -> list[Job]:
     A plugin that runs again, for example with a password, replaces its earlier result.
     """
     return list({(job.artefact, job.plugin): job for job in db.jobs(case_id)}.values())
+
+
+def _about(run: Run) -> str:
+    """The file that a run says something about: its own, unless that one is a report."""
+    other = run.facts.get("report_on")
+    return other if isinstance(other, str) else run.artefact
 
 
 def _name(appearance: Appearance) -> str:
