@@ -48,7 +48,7 @@ def add(
     """A file in a case, with one run for each plugin in ``facts``."""
     case = case or db.create_case(f"case of {name}")
     sha256 = hashlib.sha256((content or name).encode()).hexdigest()
-    db.add_artefact(case.id, Artefact(sha256, size, "windows/pe-exe"), Appearance(sha256, name))
+    db.add_artefact(case.id, Artefact(sha256, size, "windows/exe"), Appearance(sha256, name))
     runs = facts or {"identify": {}}
     for plugin, noted in runs.items():
         finding = Finding(

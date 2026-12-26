@@ -147,7 +147,7 @@ def test_from_message_to_what_the_shortcut_does_in_a_sandbox(
     below = {p["name"]: f for f in view["files"] for p in f["found"] if p["parent"] == sha256}
     assert {"sandbox-report.json", "network.pcap", "payloads.zip"} <= set(below)
     [payload] = [f for f in view["files"] if f["found"][0]["name"] == "captured"]
-    assert payload["type"] == "windows/pe-exe"
+    assert payload["type"] == "windows/exe"
     page = tmp_path / "report.html"
     assert main(["report", "1", str(page)]) == 0
     assert "What it did when it ran" in page.read_text()
