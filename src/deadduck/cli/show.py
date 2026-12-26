@@ -148,6 +148,8 @@ SHARED = {
     "debug-path": "built as",
     "module-id": "same .NET build",
     "signer": "signed by",
+    "mutex": "made the mutex",
+    "service": "installed the service",
 }
 
 

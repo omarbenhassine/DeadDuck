@@ -166,7 +166,7 @@ def test_finding_is_shown_with_its_event(desk: Desk) -> None:
     code, text = desk.run("show", "F-1")
     assert code == 0
     assert "\x1b" not in text
-    assert "EVIDENCE  event 3 at 0.9 s: network connect 192.0.2.7" in text
+    assert "EVIDENCE  event 3 at 0.9 s: network connect 192[.]0[.]2[.]7" in text
     assert desk.json("case", "1")["behaviour"][0]["events"][0]["number"] == 3
 
 

@@ -16,6 +16,7 @@ SMALLEST = 1024  # bytes; the fingerprints of smaller files are too often close 
 CLOSE, NEAR = 30, 70  # differences between two TLSH fingerprints
 # Indicators that lead to somebody. A path or a Windows setting is often the same by chance.
 TELLING = ("url", "domain", "ip", "email", "network-path", "computer")
+BEHAVIOUR = ("mutex", "service")  # names that a sample gave to things while it ran
 FEW_CAPABILITIES = 8
 SAME_CAPABILITIES = 0.7  # of all that either of the two files has
 
@@ -47,7 +48,11 @@ class Relation:
 
     @property
     def strength(self) -> Strength:
-        counts = {level: sum(1 for link in self.links if link.strength is level) for level in ORDER}
+        counts = dict.fromkeys(ORDER, 0)
+        for link in self.links:
+            counts[link.strength] += link.kind not in BEHAVIOUR
+        # Two programs that use the same library can share several of these names.
+        counts[Strength.MODERATE] += any(link.kind in BEHAVIOUR for link in self.links)
         if counts[Strength.STRONG] or counts[Strength.MODERATE] >= 2:
             return Strength.STRONG
         return Strength.MODERATE if counts[Strength.MODERATE] else Strength.WEAK
@@ -96,6 +101,8 @@ def _same_traits(db: Database, case: Case) -> dict[Any, dict[int, Link]]:
         "debug-path": Strength.STRONG,
         "module-id": Strength.STRONG,
         "signer": Strength.WEAK,
+        "mutex": Strength.MODERATE,
+        "service": Strength.MODERATE,
     }
     groups: dict[Any, dict[int, Link]] = defaultdict(dict)
     for kind, value, mine, theirs, other in db.shared_traits(case.id, tuple(levels)):

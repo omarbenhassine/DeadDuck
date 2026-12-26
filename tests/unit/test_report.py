@@ -71,7 +71,13 @@ def case(count: int = 1, result: str = "suspicious") -> dict[str, Any]:
             }
         ],
         "behaviour": [],
+        "detonations": [],
     }
+
+
+def event(number: int, kind: str, action: str, target: str, **more: Any) -> dict[str, Any]:
+    empty: dict[str, Any] = {"time": None, "process": None, "parent": None, "detail": {}}
+    return {"number": number, "kind": kind, "action": action, "target": target, **empty, **more}
 
 
 def sample(sha256: str, start: int, length: int) -> bytes:
@@ -105,12 +111,60 @@ def test_a_hostile_case_stays_plain_text() -> None:
 def test_an_event_is_told_as_a_reason() -> None:
     view = case()
     view["findings"][0]["evidence"] = [{"kind": "event", "start": 4}]
-    event = {"number": 4, "time": 1250, "kind": "process", "action": "start", "target": ATTACK}
-    view["behaviour"] = [{"file": SHA, "plugin": ATTACK, "events": [event]}]
+    start = event(4, "process", "start", ATTACK, time=1250, process=1)
+    view["behaviour"] = [{"file": SHA, "plugin": ATTACK, "events": [start]}]
     page = html(view, sample)
     assert "event 4 at 1.2 s: process start" in page
     assert Page(page).tags.isdisjoint({"script", "img"})
     assert "\x1b" not in page
+
+
+def test_what_a_sample_did_when_it_ran() -> None:
+    view = case()
+    plan = {"seconds": "60", "network": "simulated"}
+    run = {"file": SHA, "plan": plan, "state": "finished", "other_networks": [ATTACK]}
+    view["detonations"] = [run]
+    events = [
+        event(
+            1,
+            "process",
+            "start",
+            "one /a http://bad.example.com",
+            time=0,
+            process=1,
+            detail={"name": "one.exe"},
+        ),
+        event(2, "process", "start", ATTACK, time=9, process=2, parent=1),
+        event(3, "process", "start", "circle", process=3, parent=4),
+        event(4, "process", "start", "of two", process=4, parent=3),
+        event(5, "network", "request", "GET http://bad.example.com/a", process=2, time=9900),
+        *(event(n, "file", "write", f"C:\\{n}", process=1) for n in range(6, 600)),
+    ]
+    view["behaviour"] = [{"file": SHA, "plugin": ATTACK, "events": events}]
+    page = html(view, sample)
+    found = Page(page)
+    assert found.tags.isdisjoint({"script", "img", "a"})
+    assert "http://bad" not in page
+    for part in (
+        "GET hxxp://bad[.]example[.]com/a",
+        "nobody approved",
+        "9.9 s",
+        "circle",
+        "of two",
+    ):
+        assert part in page
+    assert "295 more are left out here" in page
+    assert page.count("one /a") == 1
+
+
+def test_a_deep_or_large_record_is_no_problem() -> None:
+    view = case()
+    events = [
+        event(n, "process", "start", f"p{n}", process=n, parent=n - 1 or None)
+        for n in range(1, 10_000)
+    ]
+    view["behaviour"] = [{"file": SHA, "plugin": "x", "events": events}]
+    assert "9,699 more are left out here" in html(view, sample)
 
 
 def test_every_part_is_there() -> None:

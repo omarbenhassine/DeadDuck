@@ -5,8 +5,10 @@ contains addresses too. Only files of a malicious case become indicators.
 """
 
 import json
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from ipaddress import ip_address
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 
@@ -16,12 +18,15 @@ OBSERVABLES = UUID("00abedb4-aa42-466c-9c01-fed23315a9b7")  # the standard's own
 RESULTS = {"malicious": "malicious", "suspicious": "suspicious"}  # anything else is "unknown"
 SEEN = {"url": "url", "domain": "domain-name", "ip": "ipv4-addr", "email": "email-addr"}
 MAX_CLAIMS = 200
+MAX_ACTS = 500  # of one record
 
 
 def bundle(view: dict[str, Any]) -> dict[str, Any]:
     """The bundle for a case, given its overview."""
     files = {item["sha256"]: _file(item) for item in view["files"]}
     seen = list(_addresses(view))
+    acts = {item["id"]: item for run in view["behaviour"] for item in _acts(run["events"])}
+    seen = list({item["id"]: item for item in [*seen, *acts.values()]}.values())
     analyses = list(_analyses(view, files, seen))
     techniques = list(_techniques(view))
     indicators = list(_indicators(view)) if view["verdict"]["result"] == "malicious" else []
@@ -78,6 +83,48 @@ def _addresses(view: dict[str, Any]) -> Iterator[dict[str, Any]]:
             if kind == "ipv4-addr" and ":" in item["value"]:
                 kind = "ipv6-addr"
             yield _observed(kind, {"value": printable(item["value"], 5000)})
+
+
+def _acts(events: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
+    """What a sample did when it ran, as far as the standard has words for it."""
+    processes: dict[int, str] = {}
+    made = 0
+    for event in events:
+        for item in _act(event, processes):
+            yield item
+            made += 1
+        if made >= MAX_ACTS:
+            return
+
+
+def _act(event: dict[str, Any], processes: dict[int, str]) -> Iterator[dict[str, Any]]:
+    kind, target, detail = event["action"], printable(event["target"], 5000), event["detail"]
+    if (event["kind"], kind) == ("process", "start"):
+        number = f"process--{uuid4()}"  # the standard gives processes no lasting identity
+        item = {"type": "process", "spec_version": "2.1", "id": number, "command_line": target}
+        if event["parent"] in processes:
+            item["parent_ref"] = processes[event["parent"]]
+        processes[event["process"]] = number
+        yield item
+    elif kind == "create-mutex":
+        yield _observed("mutex", {"name": target})
+    elif (event["kind"], kind) == ("registry", "write"):
+        key, _, name = target.rpartition("\\")
+        value = {"name": name, "data": printable(detail.get("data", ""), 5000)}
+        yield _observed("windows-registry-key", {"key": key or target, "values": [value]})
+    elif (event["kind"], kind) == ("network", "connect"):
+        host, _, port = event["target"].rpartition(":")
+        try:
+            address = ip_address(host.strip("[]"))
+        except ValueError:
+            return
+        other = _observed(f"ipv{address.version}-addr", {"value": str(address)})
+        protocol = "udp" if detail.get("protocol") == "udp" else "tcp"
+        traffic: dict[str, Any] = {"dst_ref": other["id"], "protocols": [protocol]}
+        if re.fullmatch(r"\d{1,5}", port, re.ASCII) and int(port) < 65536:
+            traffic["dst_port"] = int(port)
+        yield other
+        yield _observed("network-traffic", traffic)
 
 
 def _analyses(

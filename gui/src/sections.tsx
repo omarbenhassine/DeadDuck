@@ -216,6 +216,8 @@ const SHARED: Record<string, string> = {
   "debug-path": "Built in the same folder",
   "module-id": "Same .NET build",
   signer: "Signed by the same name",
+  mutex: "Made the same mutex when it ran",
+  service: "Installed the same service when it ran",
 };
 
 export function Related({ view }: { view: CaseView }) {
