@@ -27,6 +27,13 @@ PYTHON = "3.13.14"
 ROOT = Path(__file__).resolve().parent.parent
 WORKER = Path(next(iter(deadduck.worker_image.__path__)))
 CHUNK = 1024 * 1024
+PAGES = [
+    "LICENSE",
+    "docs/quick-start.md",
+    "docs/file-types.md",
+    "docs/licences.md",
+    "docs/safe-handling.md",
+]
 
 
 def run(*command: str) -> None:
@@ -55,6 +62,14 @@ def save_images(images: list[str], target: Path) -> None:
         shutil.copyfileobj(process.stdout, file, CHUNK)
     if process.wait() != 0:
         raise SystemExit("docker save failed")
+
+
+def build_interface() -> None:
+    if shutil.which("npm") is None:
+        raise SystemExit("Node.js 22 or newer is needed to build the web interface: nodejs.org")
+    # Packages get no chance to run anything of their own while they are installed.
+    run("npm", "--prefix", "gui", "ci", "--ignore-scripts", "--no-fund", "--loglevel=error")
+    run("npm", "--prefix", "gui", "run", "--silent", "build", "--", "--logLevel=error")
 
 
 def add_program(folder: Path) -> None:
@@ -97,10 +112,11 @@ def main() -> int:
         print("Building the analysis tools. The first time takes several minutes.", flush=True)
         save_images(build_images(), folder / "images.tar.gz")
         print("Packing the program.", flush=True)
+        build_interface()
         add_program(folder)
         shutil.copy(WORKER / "apparmor.profile", folder)
         shutil.copy(ROOT / "tools/installer/install.sh", folder)
-        for page in ("LICENSE", "docs/quick-start.md", "docs/licences.md", "docs/safe-handling.md"):
+        for page in PAGES:
             shutil.copy(ROOT / page, folder)
         (folder / "VERSION").write_text(__version__ + "\n", encoding="utf-8")
         write_sums(folder)
