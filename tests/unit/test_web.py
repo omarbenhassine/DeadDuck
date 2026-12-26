@@ -122,7 +122,8 @@ def test_what_a_page_hides_comes_out(bench: Bench) -> None:
 
 
 def test_evidence_in_other_encodings(bench: Bench) -> None:
-    page = "\ufeff<p>\u4f60\u597d \U0001f600</p><form action='https://bad.example/'><input type=password>"
+    page = "\ufeff<p>\u4f60\u597d \U0001f600</p>"
+    page += "<form action='https://bad.example/'><input type=password>"
     [finding] = bench.run(page.encode("utf-16-le"), HTML).raw["findings"]
     [place] = finding["evidence"]
     found = page.encode("utf-16-le")[place["start"] :][: place["length"]]
