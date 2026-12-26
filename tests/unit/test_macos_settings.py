@@ -43,9 +43,12 @@ def test_a_start_up_entry_that_pretends(bench: Bench) -> None:
 
 
 def test_applescript_in_a_start_up_entry(bench: Bench) -> None:
-    words = ["/usr/bin/osascript", "-e", 'do shell script "id"']
+    words = ["/usr/bin/osascript", "-e", 'set a to "id"', "-e", "do shell script a"]
     report = read(bench, {"Label": "a", "ProgramArguments": words})
-    assert report.files == {"command.applescript": b'do shell script "id"\n'}
+    assert report.files == {"command.applescript": b'set a to "id"\ndo shell script a\n'}
+    words = ["/bin/bash", "-lc", "id", "-c", "none"]
+    report = read(bench, {"Label": "a", "ProgramArguments": words})
+    assert report.files == {"command.sh": b"#!/bin/sh\nid\n"}
 
 
 def test_an_app(bench: Bench) -> None:

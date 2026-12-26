@@ -84,10 +84,14 @@ class Settings:
 
     def command(self, program: str, words: list[str]) -> None:
         """What the entry tells a shell to do gets the checks for scripts."""
-        flag = "-e" if program.endswith("osascript") else "-c" if SHELL.search(program) else ""
-        code = next((after for word, after in pairwise(words) if flag and flag in word), "")
-        if code:
-            ending, first = ("applescript", "") if flag == "-e" else ("sh", "#!/bin/sh\n")
+        apple = program.endswith("osascript")
+        if not apple and not SHELL.search(program):
+            return
+        flag = re.compile(r"-e" if apple else r"-\w*c")
+        lines = [after for word, after in pairwise(words) if flag.fullmatch(word)]
+        # AppleScript takes one line from each "-e". A shell runs only the first command.
+        if code := "\n".join(lines if apple else lines[:1]):
+            ending, first = ("applescript", "") if apple else ("sh", "#!/bin/sh\n")
             self.result.new_file(f"command.{ending}", "decoded").write_text(
                 f"{first}{code}\n", encoding="utf-8", errors="replace"
             )
