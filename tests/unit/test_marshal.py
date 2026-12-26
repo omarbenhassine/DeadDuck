@@ -10,7 +10,8 @@ HEADER = importlib.util.MAGIC_NUMBER + bytes(12)
 SOURCE = '''
 """Text."""
 import os
-NUMBERS = (1, -5, 1180591620717411303424, -1180591620717411303424, 1.5, 2j, None, True, ..., b"bytes",
+NUMBERS = (1, -5, 1180591620717411303424, -1180591620717411303424,
+    1.5, 2j, None, True, ..., b"bytes",
     "\\u4f60\\u597d")
 class Thing:
     def go(self, a, *b, c=1, **d):
