@@ -14,6 +14,7 @@ from deadduck.plugins.identify.tlsh import tlsh
 
 MB = 1024 * 1024
 TEXT_LIMIT = 64 * MB
+TAIL = 4 * MB
 MAX_STRINGS = 5000
 MAX_STRING_BYTES = 400_000
 MAX_INDICATORS = 1000
@@ -48,9 +49,11 @@ def main() -> None:
 
         guess = Magika().identify_path(SAMPLE)
         label = str(guess.output.label)
-        result.type = decide(
-            data[:HEAD], data[:TEXT_LIMIT], label, guess.output.group, float(guess.score)
-        )
+        # What tells a kind of file apart can be at its very end, as in a ZIP or a sandbox report.
+        whole = data[:TEXT_LIMIT]
+        if size > TEXT_LIMIT:
+            whole += data[max(size - TAIL, TEXT_LIMIT) :]
+        result.type = decide(data[:HEAD], whole, label, guess.output.group, float(guess.score))
         result.facts = {
             "size": size,
             "hashes": {name: digest.hexdigest() for name, digest in hashes.items()},
@@ -69,6 +72,9 @@ def main() -> None:
             if len(kept) < MAX_STRINGS and used < MAX_STRING_BYTES:
                 kept.append([start, encoding, value[:300]])
                 used += len(value[:300]) + 30
+            # A report is full of the sandbox's own addresses. Its plugin knows which ones matter.
+            if result.type == "sandbox/cape":
+                continue
             for kind, indicator in text.indicators(value):
                 found += 1
                 if found <= MAX_INDICATORS:

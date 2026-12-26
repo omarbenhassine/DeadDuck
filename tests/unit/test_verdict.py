@@ -1,3 +1,5 @@
+import hashlib
+import io
 import time
 from collections.abc import Iterator
 from dataclasses import replace
@@ -6,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from deadduck.core.model import (
+    Appearance,
     Confidence,
     Evidence,
     EvidenceKind,
@@ -209,3 +212,34 @@ def test_a_missing_password_is_the_first_thing_to_ask_for(bench: Bench) -> None:
     # Running it again with the right password closes the gap.
     bench.scheduler(plugins=QUICK).run(case)
     assert assess(bench.db, case.id, QUICK).verdict.result is Result.NO_THREAT_FOUND
+
+
+@pytest.mark.parametrize(
+    ("about", "result"),
+    [("the sample", Result.MALICIOUS), ("another file", Result.UNKNOWN), ("", Result.UNKNOWN)],
+)
+def test_a_report_counts_only_for_files_in_the_case(
+    bench: Bench, about: str, result: Result
+) -> None:
+    case = bench.case("the sample")
+    report = bench.store.add(io.BytesIO(b"report"), 100)
+    bench.db.add_artefact(case.id, report, Appearance(report.sha256, "report.json"))
+    bench.scheduler().run(case, slow=True)
+    job = next(
+        job
+        for job in bench.db.jobs(case.id)
+        if (job.artefact, job.plugin) == (report.sha256, "inspect")
+    )
+    place = Evidence(report.sha256, EvidenceKind.OFFSET, 0, 1)
+    bad = Finding("Bad", Severity.HIGH, Confidence.HIGH, (place,))
+    sha256 = hashlib.sha256(about.encode()).hexdigest() if about else ""
+    facts = {"report_on": sha256}
+    run = Run(
+        report.sha256, "inspect", "2", job.settings, Outcome.OK, 1, findings=(bad,), facts=facts
+    )
+    bench.db.finish_job(job, run, None, [])
+    verdict = assess(bench.db, case.id, ALL).verdict
+    assert verdict.result is result
+    assert any("not in this case" in gap for gap in verdict.not_checked) is (
+        result is Result.UNKNOWN
+    )

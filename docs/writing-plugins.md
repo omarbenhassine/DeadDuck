@@ -88,6 +88,8 @@ A plugin that reads what a sample did, such as a sandbox report, can also return
 - **`process`** is a number the plugin gives each process, not the number the system gave it, because systems use those again. Every `start` needs one.
 - A result holds up to 10,000 events. If there were more, keep the telling ones and say so in `incomplete`.
 
+If the file is a report about another file, put the SHA-256 of that file in the facts as `report_on`. When no such file is in the case, the findings are shown but do not count in the verdict.
+
 DeadDuck refuses a result with the wrong shape. It drops any claim whose evidence lies outside the file, and says so.
 
 ## Rules every plugin must keep

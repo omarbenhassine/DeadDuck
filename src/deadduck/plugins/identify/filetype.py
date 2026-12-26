@@ -144,6 +144,9 @@ ZIP_PARTS = [
     ("document/odp", (b"mimetypeapplication/vnd.oasis.opendocument.presentation",)),
 ]
 
+# What the report of a CAPE sandbox always has. Its size and order differ between versions.
+CAPE = (b'"info"', b'"target"', b'"signatures"', b'"malscore"')
+
 # Short scripts look like plain text to the model, so obvious ones are recognised by their words.
 SCRIPTS = [
     ("script/hta", rb"<hta:application\b"),
@@ -246,6 +249,12 @@ def by_signature(head: bytes, whole: bytes, guess: str) -> str | None:
     return None
 
 
+def is_cape(head: bytes, whole: bytes) -> bool:
+    # No script can begin like this, so a script cannot pass for a report.
+    begins = re.match(rb"(?:\xef\xbb\xbf)?\s*\{\s*\"\w+\"\s*:", head)
+    return begins is not None and all(part in whole for part in CAPE)
+
+
 def by_words(head: bytes) -> str | None:
     text = as_text(head)
     if MESSAGE.match(text):
@@ -262,6 +271,8 @@ def decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> s
         return "empty"
     if kind := by_signature(head, whole, guess):
         return kind
+    if is_cape(head, whole):
+        return "sandbox/cape"
     if guess in ZIP or guess in OLE or guess in ("pebin", "elf", "zip", "pdf", "rtf", "lnk"):
         return "unknown"  # The model saw a likeness, but the file lacks what it needs to work.
     kind = MAGIKA.get(guess)
