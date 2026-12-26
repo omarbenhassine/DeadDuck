@@ -99,11 +99,23 @@ def send_file(output: BinaryIO, kind: bytes, path: Path) -> None:
         shutil.copyfileobj(file, output, 1024 * 1024)
 
 
+def take_sample(source: BinaryIO) -> None:
+    """Save the sample. Its size is known, so nothing waits for the end of the input, which Docker
+    sometimes fails to pass on when it comes before the container has started."""
+    left = int(os.environ["DEADDUCK_SAMPLE_SIZE"])
+    with SAMPLE.open("wb") as file:
+        while left:
+            piece = source.read(min(left, 1024 * 1024))
+            if not piece:
+                raise SystemExit("the sample was cut off")
+            file.write(piece)
+            left -= len(piece)
+
+
 def main() -> None:
     for folder in (WORK, OUT, BUNDLE):
         folder.mkdir()
-    with SAMPLE.open("wb") as file:
-        shutil.copyfileobj(sys.stdin.buffer, file, 1024 * 1024)
+    take_sample(sys.stdin.buffer)
     SAMPLE.chmod(0o444)
 
     code, log = run(sys.argv[1:])
