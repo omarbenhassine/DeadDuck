@@ -10,7 +10,7 @@ from deadduck.plugins.script.apple import COMPILED, texts
 from deadduck.plugins.script.behaviour import FETCH_AND_RUN
 from deadduck.plugins.script.blobs import SHORTEST, find, peel, understand
 from deadduck.plugins.script.bytecode import listing
-from deadduck.plugins.script.simplify import LARGEST, simplify
+from deadduck.plugins.script.simplify import LARGEST, simplify, use_names
 from deadduck.plugins.script.unix import rules_for
 
 ENDINGS = {
@@ -69,6 +69,7 @@ class Script:
 
     def behaviours(self, simple: str) -> None:
         seen: dict[str, dict[str, object]] = {}
+        named = use_names(self.source.text, self.kind)
         for behaviour in rules_for(self.kind):
             original = behaviour.places(self.source.text)
             if original:
@@ -78,10 +79,11 @@ class Script:
             else:
                 continue
             seen[behaviour.claim] = places[0]
-            hidden = "" if original else " (hidden in the script)"
-            self.hidden = self.hidden or not original
+            # Giving a command a name and then using the name is good style, and hides nothing.
+            hidden = not original and not behaviour.places(named)
+            self.hidden = self.hidden or hidden
             self.result.finding(
-                behaviour.claim + hidden,
+                behaviour.claim + (" (hidden in the script)" if hidden else ""),
                 behaviour.severity,
                 behaviour.confidence,
                 places,

@@ -106,6 +106,11 @@ def constants(name: str, assign: str) -> Step:
     return step
 
 
+POWERSHELL_NAMES = constants(r"\$[a-z_]\w*", r"")
+JAVASCRIPT_NAMES = constants(r"[a-z_$][\w$]*", r"(?:var|let|const)\s+")
+VBSCRIPT_NAMES = constants(r"[a-z]\w*", r"")
+
+
 # PowerShell
 
 
@@ -171,7 +176,7 @@ POWERSHELL: list[Step] = [
     ),
     joined(r"\+"),
     replace(rf"(?<![\w\]])\(\s*(?P<text>{TEXT})\s*\)(?!\s*[\[.])", lambda m: m["text"]),
-    constants(r"\$[a-z_]\w*", r""),
+    POWERSHELL_NAMES,
 ]
 
 
@@ -214,7 +219,7 @@ JAVASCRIPT: list[Step] = [
     ),
     joined(r"\+"),
     replace(rf"(?<![\w\])$])\(\s*(?P<text>{TEXT})\s*\)(?!\s*[\[.])", lambda m: m["text"]),
-    constants(r"[a-z_$][\w$]*", r"(?:var|let|const)\s+"),
+    JAVASCRIPT_NAMES,
 ]
 
 
@@ -241,7 +246,7 @@ VBSCRIPT: list[Step] = [
         rf"{TWO}(?:\s*[&+]\s*{TWO})+",
         lambda m: quote("".join(inner(piece) for piece in re.findall(TWO, m.group())), '"'),
     ),
-    constants(r"[a-z]\w*", r""),
+    VBSCRIPT_NAMES,
 ]
 
 
@@ -250,6 +255,23 @@ VBSCRIPT: list[Step] = [
 
 def batch(text: str) -> str:
     """Take out ``^`` and put in the values of variables, in the order the lines run."""
+    return set_values(re.sub(r"\^\r?\n", "", text), BATCH_VARIABLE, carets=True)
+
+
+BATCH_VARIABLE = re.compile(
+    r"[%!](?P<name>[^%!:=\r\n]+)"
+    r"(?::~(?P<start>-?\d+)(?:,(?P<length>-?\d+))?|:(?P<old>[^=%!\r\n]+)=(?P<new>[^%!\r\n]*))?[%!]"
+)
+# A whole variable that stands by itself, so no word is put together from parts. The groups after
+# its name never match, because taking a piece of a value is a trick.
+BATCH_NAME = re.compile(
+    r"(?<![\w%!^])[%!](?P<name>[^%!:=\r\n]+)(?P<start>(?!))?(?P<length>(?!))?(?P<old>(?!))?[%!]"
+    r"(?![\w%!^])"
+)
+
+
+def set_values(text: str, variable: re.Pattern[str], *, carets: bool) -> str:
+    """Put in the values of variables line by line, and take out ``^`` too if ``carets`` is set."""
     variables: dict[str, str] = {}
     size = 0
     lines = []
@@ -270,14 +292,10 @@ def batch(text: str) -> str:
         size += len(found)
         return found if size < LARGEST else match.group()
 
-    variable = re.compile(
-        r"[%!](?P<name>[^%!:=\r\n]+)"
-        r"(?::~(?P<start>-?\d+)(?:,(?P<length>-?\d+))?|:(?P<old>[^=%!\r\n]+)=(?P<new>[^%!\r\n]*))?[%!]"
-    )
-    for line in re.sub(r"\^\r?\n", "", text).splitlines(keepends=True):
-        # Inside quotes ^ is an ordinary letter.
+    for line in text.splitlines(keepends=True):
         parts = line.split('"')
-        parts[::2] = [re.sub(r"\^(.)", r"\1", part) for part in parts[::2]]
+        if carets:  # Inside quotes ^ is an ordinary letter.
+            parts[::2] = [re.sub(r"\^(.)", r"\1", part) for part in parts[::2]]
         made = variable.sub(value, '"'.join(parts))
         for command in re.split(r"&&?", made):
             if found := re.match(
@@ -344,6 +362,19 @@ STEPS: dict[str, list[Step]] = {
     "script/shell": SHELL,
     "script/python": PYTHON,
 }
+
+
+NAMES: dict[str, Step] = {
+    "script/powershell": POWERSHELL_NAMES,
+    "script/javascript": JAVASCRIPT_NAMES,
+    "script/vbscript": VBSCRIPT_NAMES,
+    "script/batch": lambda text: set_values(text, BATCH_NAME, carets=False),
+}
+
+
+def use_names(text: str, kind: str) -> str:
+    """Only put the text of a variable where the variable is used, and undo no trick."""
+    return NAMES[kind](text) if kind in NAMES else text
 
 
 def simplify(text: str, kind: str) -> str:
