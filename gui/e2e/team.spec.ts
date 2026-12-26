@@ -13,6 +13,7 @@ async function enter(browser: Browser, name: string, password = PASSWORD): Promi
 
 async function signIn(page: Page, name: string, password: string): Promise<void> {
   await expect(page.getByRole("heading", { name: "Sign in to DeadDuck" })).toBeVisible();
+  await expect(page.getByText("Malware analysis tool")).toBeVisible();
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();

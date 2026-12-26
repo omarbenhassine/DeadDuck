@@ -27,7 +27,7 @@ export function People({ view, again }: { view: CaseView; again: () => void }) {
     <section>
       <h2>People</h2>
       <Trouble>{error || members.error}</Trouble>
-      <table>
+      <table className="people">
         <thead>
           <tr>
             <th>Name</th>
@@ -100,7 +100,7 @@ function Add(props: {
     }
   };
   return (
-    <form className="share" onSubmit={add}>
+    <form className="share card" onSubmit={add}>
       <label>
         Share with
         <select value={chosen ? name : ""} onChange={(event) => setName(event.target.value)}>

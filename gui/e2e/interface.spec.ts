@@ -41,6 +41,7 @@ test("search and related cases lead to earlier cases", async ({ page }) => {
   await page.getByRole("searchbox").fill("hxxp://bad[.]example");
   await page.keyboard.press("Enter");
   await expect(page.getByText("hxxp://bad[.]example/a").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp(`Case \\d+, ${first}`) })).toBeVisible();
 });
 
 test("a dropped file gets a verdict with its reasons", async ({ page }) => {

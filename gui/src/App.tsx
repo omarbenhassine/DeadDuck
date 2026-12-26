@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { Account, SignIn } from "./Account.tsx";
 import { CasePage } from "./CasePage.tsx";
 import { Computer } from "./Computer.tsx";
+import { Front } from "./Front.tsx";
 import { MeProvider, useAsk, useMe, useRoute, useSignedOut } from "./hooks.ts";
 import { Inbox } from "./Inbox.tsx";
 import { Trouble } from "./parts.tsx";
@@ -115,12 +116,12 @@ function Header({ page }: { page: string }) {
 
 function SignedOut() {
   return (
-    <main className="signed-out">
+    <Front>
       <h1>Open DeadDuck from the terminal</h1>
       <p>
         This page works only with the address that <code>deadduck gui</code> shows, because that
         address holds the key to your cases. Copy it from the terminal and open it here.
       </p>
-    </main>
+    </Front>
   );
 }

@@ -273,7 +273,17 @@ class Service:
         rows = workspace.db.search(text, MAX_FOUND + 1, among)
         names = ("kind", "value", "file", "case")
         found = [dict(zip(names, row, strict=True)) for row in rows[:MAX_FOUND]]
-        return {"found": found, "more": len(rows) > MAX_FOUND}
+        named = []
+        for number in dict.fromkeys(row[3] for row in rows[:MAX_FOUND]):
+            verdicts = workspace.db.verdicts(number)
+            named.append(
+                {
+                    "id": number,
+                    "title": self._case(workspace, str(number)).title,
+                    "verdict": verdicts[-1].result.value if verdicts else None,
+                }
+            )
+        return {"found": found, "cases": named, "more": len(rows) > MAX_FOUND}
 
     # Cases
 

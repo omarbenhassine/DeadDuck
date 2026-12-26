@@ -196,6 +196,7 @@ export interface Notes {
 
 export interface Found {
   found: { kind: string; value: string; file: string; case: number }[];
+  cases: { id: number; title: string; verdict: Result | null }[];
   more: boolean;
 }
 

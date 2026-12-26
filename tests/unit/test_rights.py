@@ -142,8 +142,9 @@ def test_lists_and_searches_show_only_your_own(office: Office) -> None:
     for name, own in (("alice", [first]), ("bob", [second]), ("rita", [])):
         assert [case["id"] for case in office.ask(name, "GET", "/cases")] == own
         for text in ("common", "note", "secret", sample(office, "alice", first, "common")):
-            found = office.ask(name, "GET", "/search", text=text)["found"]
-            assert {row["case"] for row in found} <= set(own), (name, text)
+            answer = office.ask(name, "GET", "/search", text=text)
+            assert {row["case"] for row in answer["found"]} <= set(own), (name, text)
+            assert {case["id"] for case in answer["cases"]} <= set(own), (name, text)
     assert office.ask("alice", "GET", "/search", text="note")["found"]
 
 
