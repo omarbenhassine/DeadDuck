@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ask } from "./api.ts";
+import { Behaviour } from "./Behaviour.tsx";
 import { FilePanel } from "./FilePanel.tsx";
 import { useAction, useAsk, useTitle } from "./hooks.ts";
 import { ProgressBar, Trouble, working } from "./parts.tsx";
@@ -14,6 +15,7 @@ const MAX_TREE = 2000;
 const TABS = [
   ["", "Why"],
   ["findings", "Findings"],
+  ["behaviour", "Behaviour"],
   ["addresses", "Addresses"],
   ["related", "Related cases"],
   ["checks", "Checks"],
@@ -44,6 +46,7 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
     state.again();
   };
   const [tab = "", sha256 = ""] = rest;
+  const ran = view.events > 0 || view.detonations.length > 0;
   const [result, meaning] = RESULTS[view.verdict.result];
   return (
     <>
@@ -65,7 +68,7 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
         <Tree view={view} chosen={tab === "file" ? sha256 : ""} />
         <div className="pane">
           <nav className="tabs" aria-label="Parts of the case">
-            {TABS.map(([name, title]) => (
+            {TABS.filter(([name]) => name !== "behaviour" || ran).map(([name, title]) => (
               <a
                 key={name}
                 href={`#/case/${id}${name && `/${name}`}`}
@@ -85,6 +88,10 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
 function Pane(props: { view: CaseView; tab: string; sha256: string; place: string[] }) {
   const { view, tab, sha256 } = props;
   if (tab === "findings") return <Findings view={view} />;
+  if (tab === "behaviour") {
+    const place = [sha256, ...props.place];
+    return <Behaviour key={place.join()} view={view} place={place} />;
+  }
   if (tab === "addresses") return <Addresses view={view} />;
   if (tab === "related") return <Related view={view} />;
   if (tab === "checks") return <Checks view={view} />;

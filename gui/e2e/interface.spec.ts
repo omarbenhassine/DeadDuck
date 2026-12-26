@@ -147,3 +147,30 @@ test("a file can be searched and paged through", async ({ page }) => {
   await page.goBack();
   await expect(content.locator("mark")).toHaveText("N");
 });
+
+test("a finding leads to what the sample did", async ({ page }) => {
+  await open(page, "recorded by a sandbox");
+  await page.getByRole("link", { name: "Writes a lot" }).click();
+  const marked = page.locator("tr[aria-current]");
+  await expect(marked).toContainText("C:\\900.txt");
+  await expect(marked).toBeInViewport();
+  await page.getByRole("link", { name: "Behaviour" }).click();
+  await expect(marked).toHaveCount(0);
+  await expect(page.getByText("999 events", { exact: true })).toBeVisible();
+  await expect(page.locator("tbody tr")).toHaveCount(300);
+  await page.getByRole("button", { name: "Show more" }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(600);
+  await page.getByRole("radio", { name: "network" }).check();
+  await expect(page.locator("tbody tr")).toHaveText(/bad\[\.\]example:443url: hxxp:\/\/bad/);
+  await page.getByRole("radio", { name: "all" }).check();
+  await page.getByRole("button", { name: /^cmd\.exe/ }).click();
+  await expect(page.getByText("1 event of cmd.exe")).toBeVisible();
+  await page.getByRole("button", { name: /^cmd\.exe/ }).click();
+  await page.getByRole("textbox", { name: "Filter events" }).fill("c:\\77.TXT");
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+});
+
+test("an ordinary case has no behaviour to show", async ({ page }) => {
+  await open(page, "nothing ran");
+  await expect(page.getByRole("link", { name: "Behaviour" })).toHaveCount(0);
+});
