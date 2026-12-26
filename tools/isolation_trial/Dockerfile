@@ -18,7 +18,10 @@ RUN --mount=type=secret,id=ca \
     pip install --no-cache-dir --quiet --disable-pip-version-check --require-hashes --only-binary :all: -r /tmp/requirements.txt \
     || pip install --no-cache-dir --quiet --disable-pip-version-check --require-hashes -r /tmp/requirements.txt
 ADD https://github.com/mandiant/capa-rules.git#4442536bae7ba9887f793083bf99a0abeb172a2e /opt/capa-rules
-ADD https://github.com/mandiant/capa.git#85813ebc5b99ccdbe43147e46796d0bd6700f30a:sigs /opt/capa-sigs
+# One file at a time: capa's whole repository would bring its test collection, with live malware.
+ADD --checksum=sha256:e0042918fa80d432a1914680816996ac397afc30b05d3161192f29de63e66e79 https://raw.githubusercontent.com/mandiant/capa/85813ebc5b99ccdbe43147e46796d0bd6700f30a/sigs/1_flare_msvc_rtf_32_64.sig /opt/capa-sigs/
+ADD --checksum=sha256:c6f6084f1553f3a4a515bcefe7a72fe2b3564c8338c01fa9add1166276bf09f1 https://raw.githubusercontent.com/mandiant/capa/85813ebc5b99ccdbe43147e46796d0bd6700f30a/sigs/2_flare_msvc_atlmfc_32_64.sig /opt/capa-sigs/
+ADD --checksum=sha256:6fa7dda3ffb523d2f555348db47c67b9820a40153bfacd543c9ea02a1ecd83a8 https://raw.githubusercontent.com/mandiant/capa/85813ebc5b99ccdbe43147e46796d0bd6700f30a/sigs/3_flare_common_libs.sig /opt/capa-sigs/
 COPY --from=downloads /dl/gvisor/usr/bin/ /usr/bin/
 COPY --from=downloads /dl/7z/7zzs /usr/local/bin/7zz
 COPY --from=downloads /dl/samples /samples
