@@ -4,7 +4,6 @@ The work list lives in the database, so a scan that is stopped or crashes carrie
 Only this thread uses the database. Plugins run in helper threads that just wait for their workers.
 """
 
-import fcntl
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
@@ -268,9 +267,7 @@ class Scheduler:
 @contextmanager
 def only_one(db: Database, case_id: int) -> Iterator[None]:
     """Hold a case's lock, which disappears with this process, however it ends."""
-    with db.path.with_name(f"case-{case_id}.lock").open("w") as file:
-        try:
-            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise CaseBusyError("another DeadDuck is already working on this case") from None
+    with db.only_one(case_id) as mine:
+        if not mine:
+            raise CaseBusyError("another DeadDuck is already working on this case")
         yield

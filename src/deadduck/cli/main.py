@@ -51,8 +51,9 @@ from deadduck.core.overview import (
     describe_user,
 )
 from deadduck.core.plugin import ManifestError
+from deadduck.core.postgres import SETTINGS, address_in, move, owner_of
 from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
-from deadduck.core.store import StoreError
+from deadduck.core.store import StoreError, load_key
 from deadduck.core.team import Team, TeamError, given
 from deadduck.core.text import printable, refanged
 from deadduck.core.worker import WorkerError
@@ -246,6 +247,10 @@ def _add_team(team: argparse.ArgumentParser) -> None:
     take = add("take", "Stop letting somebody see a case")
     take.add_argument("name")
     take.add_argument("case", nargs="+")
+    postgres = add(
+        "postgres", "Move the cases into a PostgreSQL database, and use that from now on"
+    )
+    postgres.add_argument("address", help="such as postgresql://deadduck@db.example/deadduck")
     serve = add("serve", "Serve the cases to the team, over an encrypted connection")
     serve.add_argument(
         "--name", required=True, help="what people type after https://, such as deadduck.example"
@@ -943,6 +948,8 @@ def _team(workspace: Workspace, asked: Any) -> int:
     action: str = asked.team
     if action == "serve":
         return _serve(workspace, asked)
+    if action == "postgres":
+        return _postgres(workspace, asked)
     if action == "journal":
         entries = [describe_entry(entry) for entry in workspace.db.journal(asked.last)]
         _print_json(entries) if asked.json else _print(show.journal(entries))
@@ -985,6 +992,18 @@ def _team(workspace: Workspace, asked: Any) -> int:
     if code:
         print(f"\nCode to choose a password with, for one day and one time:\n\n    {code}\n")
         print("Give it to them in a way that nobody else can read.")
+    return 0
+
+
+def _postgres(workspace: Workspace, asked: Any) -> int:
+    if address_in(workspace.home):
+        raise UsageError(f"the cases are in PostgreSQL already. See {workspace.home / SETTINGS}")
+    workspace.db.close()
+    cases = move(workspace.home, asked.address, owner_of(load_key(workspace.home / "key")))
+    print(f"Moved {cases} cases. DeadDuck uses PostgreSQL from now on.")
+    print("Start every DeadDuck that is still running again, or it will not see new cases.")
+    print(f"The old file is now {workspace.home / 'cases-before-postgres.db'}. Delete it once")
+    print("everything works, because it still holds what you delete from now on.")
     return 0
 
 

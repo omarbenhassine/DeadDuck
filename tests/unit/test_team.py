@@ -154,6 +154,7 @@ def test_sessions_end(office: Office) -> None:
         office.team.who(token)
 
 
+@pytest.mark.sqlite
 def test_nothing_secret_is_in_the_database(office: Office) -> None:
     _, code = office.team.add("alice", Role.ANALYST)
     _, token = office.team.join(code, GOOD, HERE)

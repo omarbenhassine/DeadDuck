@@ -8,7 +8,8 @@ from typing import Any
 import pytest
 
 from deadduck.core.compare import Relation, Strength, describe, related
-from deadduck.core.database import Database, load_migrations
+from deadduck.core.connection import load_migrations
+from deadduck.core.database import Database
 from deadduck.core.model import (
     Appearance,
     Artefact,
@@ -240,6 +241,7 @@ def test_search_by_hash(db: Database) -> None:
     assert db.search(sha256[1:12], 5) == []
 
 
+@pytest.mark.sqlite
 def test_upgrade_reads_what_was_noted_before(tmp_path: Path) -> None:
     path = tmp_path / "old.db"
     with Database(path, load_migrations()[:4]) as old:

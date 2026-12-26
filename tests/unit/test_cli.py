@@ -236,6 +236,7 @@ def test_standard_input(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "standard input" in desk.run("scan", "-")[1]
 
 
+@pytest.mark.sqlite
 def test_purge_removes_only_what_no_other_case_has(desk: Desk) -> None:
     desk.run("scan", desk.file("one", "zip(a,b)"))
     desk.run("scan", desk.file("two", "zip(b,c)"))

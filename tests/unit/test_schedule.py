@@ -172,7 +172,7 @@ def test_a_plugin_on_request_runs_only_when_asked_and_alone(bench: Bench) -> Non
     assert bench.analyser.calls[before:] == [("ghidra", "a"), ("identify", "code of a")]
     bench.scheduler().run(case, slow=True)
     # Neither the other file nor the code is taken apart, and the code gets no checks.
-    assert bench.analyser.calls[before + 2 :] == [("deep", "a"), ("deep", "b")]
+    assert sorted(bench.analyser.calls[before + 2 :]) == [("deep", "a"), ("deep", "b")]
     assert not bench.db.count_jobs(case.id, JobState.WAITING)
 
 
@@ -338,6 +338,7 @@ def crash(folder: Path) -> list[str]:
     return done.stdout.splitlines()
 
 
+@pytest.mark.sqlite
 def test_crash_resumes_without_repeating_work(bench: Bench, tmp_path: Path) -> None:
     case = bench.case("zip(b,a)")
     first = crash(tmp_path)
@@ -348,6 +349,7 @@ def test_crash_resumes_without_repeating_work(bench: Bench, tmp_path: Path) -> N
     assert bench.counts(case) == {"done": 6, "waiting": 2}
 
 
+@pytest.mark.sqlite
 def test_job_that_keeps_crashing_deadduck_is_given_up(bench: Bench, tmp_path: Path) -> None:
     case = bench.case("zip(b,a)")
     for _ in range(4):

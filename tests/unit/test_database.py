@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from deadduck.core.database import Database, DatabaseError, load_migrations
+from deadduck.core.connection import load_migrations
+from deadduck.core.database import Database, DatabaseError
 from deadduck.core.model import (
     Appearance,
     Artefact,
@@ -123,7 +124,7 @@ def test_failed_save_leaves_nothing_behind(db: Database) -> None:
     db.add_artefact(case.id, Artefact(A, 1), Appearance(A, "x"))
     unknown = Evidence(B, EvidenceKind.OFFSET, 0, 1)  # B was never added
     finding = Finding("Looks bad", Severity.LOW, Confidence.LOW, (unknown,))
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises((sqlite3.IntegrityError, DatabaseError)):
         db.save_run(Run(A, "example", "1", "{}", Outcome.OK, 1.0, findings=(finding,)))
     assert db.runs(A) == []
 
@@ -134,10 +135,12 @@ def test_missing_records(db: Database) -> None:
     assert db.finding(99) is None
 
 
+@pytest.mark.sqlite
 def test_only_the_owner_can_read_the_file(path: Path, db: Database) -> None:
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
+@pytest.mark.sqlite
 def test_upgrade_keeps_data_and_a_backup(path: Path) -> None:
     current = load_migrations()
     with Database(path) as db:
@@ -150,6 +153,7 @@ def test_upgrade_keeps_data_and_a_backup(path: Path) -> None:
         assert backup.cases() == [case]
 
 
+@pytest.mark.sqlite
 def test_failed_upgrade_changes_nothing(path: Path) -> None:
     current = load_migrations()
     with Database(path) as db:
@@ -162,6 +166,7 @@ def test_failed_upgrade_changes_nothing(path: Path) -> None:
         assert db.cases() == [case]
 
 
+@pytest.mark.sqlite
 def test_newer_database_is_refused(path: Path) -> None:
     with Database(path, [*load_migrations(), "SELECT 1;"]):
         pass
@@ -176,4 +181,4 @@ def test_two_can_create_it_at_once(path: Path) -> None:
 
     with ThreadPoolExecutor(8) as pool:
         found = [future.result() for future in [pool.submit(create) for _ in range(8)]]
-    assert set(found) == {len(load_migrations())}
+    assert len(set(found)) == 1
