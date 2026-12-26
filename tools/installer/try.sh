@@ -20,10 +20,22 @@ code=0
 cd "${WORK}"
 "${WORK}/local/bin/deadduck" report 1
 grep -q "EICAR test file" deadduck-case-0001.html
+
+"${WORK}/local/bin/deadduck" gui --no-browser --json > "${WORK}/address" &
+gui=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "${WORK}/address" ] && break; sleep 1; done
+address=$(sed 's/.*"\(http[^"]*\)".*/\1/' "${WORK}/address")
+curl --silent --show-error --fail "${address%%#*}" | grep -q 'src="/assets/'
+curl --silent --show-error --fail --header "Authorization: Bearer ${address##*token=}" \
+    "${address%%#*}api/cases" | grep -q '"malicious"'
+kill "${gui}"
+wait "${gui}" || { echo "the web interface did not stop cleanly" >&2; exit 1; }
+
 "${WORK}"/deadduck-*/install.sh --prefix "${WORK}/local" >/dev/null  # an update keeps the cases
 "${WORK}/local/bin/deadduck" case | grep -q "Malicious"
 echo "The bundle works without a network."
 END
-sudo --preserve-env=DEADDUCK_ALLOW_ROOT unshare --net sudo --user "$(id -un)" \
-    --preserve-env=DEADDUCK_ALLOW_ROOT env WORK="${work}" \
+sudo --preserve-env=DEADDUCK_ALLOW_ROOT unshare --net \
+    sh -c 'ip link set lo up && exec "$@"' - \
+    sudo --user "$(id -un)" --preserve-env=DEADDUCK_ALLOW_ROOT env WORK="${work}" \
     DEADDUCK_HOME="${work}/home" sh "${work}/steps.sh"

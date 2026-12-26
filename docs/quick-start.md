@@ -6,13 +6,13 @@ From nothing to a first verdict, on a computer that may be disconnected.
 
 - A 64-bit Linux computer (x86-64), or Windows with WSL2 and Docker Engine inside it. Docker Desktop, macOS and ARM are untested.
 - [Docker Engine](https://docs.docker.com/engine/install/), and a user who may use it
-- 8 GB of memory and 10 GB of free disk space
+- 8 GB of memory and 15 GB of free disk space
 
 Use a dedicated, isolated computer for real malware, and read [Handling samples safely](safe-handling.md) first.
 
 ## 1. Build the installer
 
-Do this once, on a computer with a network, Docker, Git and [uv](https://docs.astral.sh/uv/):
+Do this once, on a computer with a network, Docker, Git, [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 22 or newer:
 
 ```sh
 git clone https://github.com/omarbenhassine/DeadDuck.git
@@ -47,7 +47,24 @@ deadduck scan eicar.txt
 
 DeadDuck answers "Malicious", with the matching rule as the reason. Look at the bytes behind it with the command after `NEXT`.
 
-## 4. Work with a case
+## 4. Open the web interface
+
+```sh
+deadduck gui
+```
+
+A browser opens. If none does, copy the address from the terminal. Then:
+
+1. Drop files on the page. Each becomes a case of its own, unless you choose to keep them together.
+2. Watch the verdict appear. Quick checks answer first, and slower ones may change the answer.
+3. Click a reason to see the bytes behind it.
+4. Open **Report** to write notes, choose the findings, and save the result as HTML, PDF, JSON or STIX.
+
+Only this computer can reach the page, and only with the address from the terminal. Keep that address to yourself. Press Ctrl-C in the terminal to stop.
+
+If DeadDuck runs on another computer, for example an isolated one, reach it through SSH: start `deadduck gui --no-browser --port 8765` there, run `ssh -L 8765:127.0.0.1:8765 THAT-COMPUTER` here, and open the address that it printed.
+
+## 5. Work with a case in the terminal
 
 | To do this | Run |
 |---|---|
@@ -61,7 +78,7 @@ DeadDuck answers "Malicious", with the matching rule as the reason. Look at the 
 | Write a report | `deadduck report 1` |
 | Delete a case and its samples | `deadduck purge 1` |
 
-[How DeadDuck reaches a verdict](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/verdicts.md) explains the result. "No threat found" never means that a file is safe.
+[What DeadDuck can read](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/file-types.md) lists the kinds of files and what is looked at in each. [How DeadDuck reaches a verdict](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/verdicts.md) explains the result. "No threat found" never means that a file is safe.
 
 ## Update or remove DeadDuck
 

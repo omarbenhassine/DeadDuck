@@ -2,7 +2,9 @@
 
 DeadDuck is a private malware analysis workspace for blue teams. The goal is to take any suspicious file, follow every stage hidden inside it, and give a verdict in which each finding links to evidence you can check.
 
-**Status: early development.** DeadDuck can scan files from the command line, but its accuracy has not been measured on real malware. See the [phase 1 review](docs/reviews/phase-1.md). Do not rely on its verdicts.
+**Status: early development.** DeadDuck can scan files in the browser and from the command line, but how much real malware it catches has not been measured. See the [phase 1 review](docs/reviews/phase-1.md). Do not rely on its verdicts.
+
+It reads programs for Windows and Linux, .NET, Office and PDF documents, email, shortcuts, scripts, web pages, installers and archives. [What DeadDuck can read](docs/file-types.md) has the details.
 
 ```console
 $ deadduck scan invoice.zip
@@ -18,6 +20,8 @@ NOT CHECKED
 
 NEXT  deadduck show F-1
 ```
+
+`deadduck gui` opens the same in a browser: drop files, follow the checks, click a reason to see the bytes behind it, compare with earlier cases, and write a report.
 
 The [quick start](docs/quick-start.md) installs DeadDuck, also on a computer without a network. [How DeadDuck reaches a verdict](docs/verdicts.md) explains the rules. `deadduck --help` lists all commands, and every command offers `--json`.
 
@@ -36,6 +40,7 @@ You need Git and [uv](https://docs.astral.sh/uv/). uv installs a suitable Python
 ```sh
 uv sync
 uv run deadduck --version
+npm --prefix gui ci && npm --prefix gui run build   # the web interface, needs Node.js 22
 uv run pytest
 ```
 

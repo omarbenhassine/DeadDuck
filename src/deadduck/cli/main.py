@@ -5,6 +5,7 @@ import getpass
 import json
 import os
 import re
+import signal
 import sqlite3
 import stat
 import sys
@@ -485,6 +486,8 @@ def _gui(workspace: Workspace, asked: Any) -> int:
             print("Press Ctrl-C here to stop.", flush=True)
         if not asked.no_browser:
             threading.Thread(target=webbrowser.open, args=[server.first_address()]).start()
+        # A plain "kill" stops it as cleanly as Ctrl-C does.
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
