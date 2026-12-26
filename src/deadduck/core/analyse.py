@@ -1,7 +1,7 @@
 """Runs one plugin on one stored file, and turns what comes back into checked records."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -9,7 +9,7 @@ from deadduck.core.model import Artefact, Child, How, Outcome, Run, now
 from deadduck.core.plugin import Manifest
 from deadduck.core.results import ChildNote, ResultError, check_result
 from deadduck.core.store import Store
-from deadduck.core.worker import CEILING, Limits, Runner
+from deadduck.core.worker import CEILING, Limits, Runner, WorkerError
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,13 @@ class Analyser:
         if name not in self._images:
             self._images[name] = self.runner.image_id(name)
         return self._images[name]
+
+    def image_id(self, name: str, plugins: Iterable[Manifest]) -> str:
+        """The image of one of these plugins, for work that is not a run on a stored file."""
+        for plugin in plugins:
+            if plugin.name == name:
+                return self._image_id(plugin.image)
+        raise WorkerError(f"the {name} plugin is not installed")
 
     def settings(self, manifest: Manifest, options: Mapping[str, Any] | None = None) -> str:
         """Everything that decides a plugin's result besides the file, as canonical JSON."""

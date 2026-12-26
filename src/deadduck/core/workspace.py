@@ -10,13 +10,16 @@ from typing import Any, BinaryIO, Self
 from deadduck.core.analyse import Analyser
 from deadduck.core.code import DECOMPILER, Code, all_code
 from deadduck.core.database import Database
-from deadduck.core.model import Appearance, Artefact, Case, JobState
+from deadduck.core.model import Appearance, Artefact, Case, JobState, Run
 from deadduck.core.overview import overview
 from deadduck.core.plugin import Manifest, built_in
 from deadduck.core.schedule import UNKNOWN, CaseLimits, Progress, Scheduler, only_one
+from deadduck.core.sigma_draft import SigmaDraft
+from deadduck.core.sigma_draft import draft as draft_rules
 from deadduck.core.store import Store, StoreError, load_key
-from deadduck.core.verdict import Assessment, assess
+from deadduck.core.verdict import Assessment, assess, latest_jobs
 from deadduck.core.worker import Runner, WorkerError
+from deadduck.core.yara_draft import Drafter, YaraDraft
 
 MB = 1024 * 1024
 WORKERS = 2
@@ -148,6 +151,25 @@ class Workspace:
         )
         scheduler.run_one(case, artefact, DECOMPILER)
         return all_code(self.db, case.id).get(sha256)
+
+    def draft_yara(
+        self,
+        artefact: Artefact,
+        harmless: Sequence[Path] = (),
+        report: Callable[[str], None] | None = None,
+    ) -> YaraDraft:
+        """A YARA rule for this file, tried on harmless files. Raises DraftError if none fits."""
+        image = self.analyser.image_id("yara", self.plugins)
+        return Drafter(self.analyser.runner, self.store, image, report).draft(artefact, harmless)
+
+    def draft_sigma(self, case: Case, harmless: Sequence[Case] = ()) -> SigmaDraft:
+        """Sigma rules for what was seen in this case, tried on what harmless programs did."""
+        ordinary = [run for other in harmless for run in self._runs(other)]
+        return draft_rules(self._runs(case), ordinary, f"DeadDuck case {case.id}")
+
+    def _runs(self, case: Case) -> list[Run]:
+        jobs = latest_jobs(self.db, case.id)
+        return [self.db.run(job.run_id) for job in jobs if job.run_id is not None]
 
     def missing_tool(self) -> str:
         """Why DeadDuck cannot analyse anything yet, or an empty text."""
