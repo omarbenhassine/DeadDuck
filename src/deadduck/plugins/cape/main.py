@@ -27,6 +27,8 @@ MAX_LISTED = 200
 MAX_INDICATORS = 2_000
 MAX_FAMILIES = 20
 LARGEST_LIST = 8 * MB  # how far to look for a signature in the list of them
+# How the names of CAPE's signatures begin when a sample looks for a sandbox or avoids one.
+EVASIVE = ("antivm_", "antisandbox_", "antidebug_", "antiemu_", "antianalysis_", "stealth_timeout")
 FIRST = ("process", "network", "system", "registry", "file")  # what to keep if there is too much
 # CAPE's signatures also fire on ordinary installers, so not even three serious ones are proof.
 WEIGHTS = {0: ("info", "medium"), 1: ("low", "low"), 2: ("medium", "low")}
@@ -70,6 +72,7 @@ class Found:
     time: int | None
     event: dict[str, Any]
     places: list[tuple[str, int]] = field(default_factory=list)  # CAPE's process and call numbers
+    number: int = -1
 
 
 class Report:
@@ -80,6 +83,7 @@ class Report:
         self.start: datetime | None = None
         self.numbers: dict[str, int] = {}  # the last process that had each system number
         self.cited: dict[tuple[str, int], int] = {}  # events by CAPE's process and call number
+        self.acts: list[Found] = []
         self.traffic: set[tuple[str, str]] = set()
         self.indicators: set[tuple[str, str]] = set()
         # Where the signatures are, to show the reader the right place.
@@ -91,6 +95,7 @@ class Report:
         self.families()
         self.signatures()
         self.network()
+        self.evasion()
 
     # What the report is about
 
@@ -216,8 +221,10 @@ class Report:
             self.result.incomplete(f"only {MAX_EVENTS} of {len(found)} events were kept")
             found = sorted(found, key=lambda item: FIRST.index(item.event["kind"]))[:MAX_EVENTS]
         found.sort(key=lambda item: (item.time is None, item.time or 0))
+        self.acts = found
         for item in found:
             number = self.result.event(**item.event, time=item.time)
+            item.number = number
             self.cited.update(dict.fromkeys(item.places, number))
 
     # What CAPE made of it
@@ -297,6 +304,61 @@ class Report:
                     "medium",
                     [self.place(family)],
                 )
+
+    # Whether the sample kept something back
+
+    def evasion(self) -> None:
+        """A sample that notices the sandbox shows nothing, and that must not look like a pass."""
+        found = [
+            (name, item)
+            for item in list(rows(self.report.get("signatures")))[:MAX_SIGNATURES]
+            if (name := as_text(item.get("name"), 150)).startswith(EVASIVE)
+        ]
+        if found:
+            self.result.facts["evasion"] = [
+                as_text(item.get("description"), 300) or name for name, item in found[:MAX_LISTED]
+            ]
+        self.sleeps()
+        starts = [item for item in self.acts if item.event["action"] == "start"]
+        busy = [item for item in self.acts if item.event["action"] not in ("start", "sleep")]
+        if not starts or busy or len(starts) > 1 or self.traffic:
+            return
+        self.result.incomplete(
+            "the sample did next to nothing in the sandbox, so what it does elsewhere is not known"
+        )
+        if found:
+            self.result.finding(
+                "Looks for a sandbox, and then does next to nothing in this one",
+                "medium",
+                "medium",
+                [deadduck_plugin.event(starts[0].number), self.place(found[0][0], self.listed_at)],
+                ("T1497",),
+            )
+
+    def sleeps(self) -> None:
+        """Waiting until the sandbox gives up is the simplest way to hide."""
+        watched = as_text(table(self.report.get("info")).get("duration"), 20)
+        found = [item for item in self.acts if item.event["action"] == "sleep"]
+        waits: dict[int, int] = {}
+        for item in found:
+            if item.event["detail"].get("sandbox", "").lower() != "skipped":
+                seconds = int(item.event["target"].partition(" ")[0])
+                times = int(item.event["detail"].get("times", "1"))
+                process = item.event["process"]
+                waits[process] = waits.get(process, 0) + seconds * times
+        longest = max(waits.values(), default=0)
+        if watched.isdecimal() and longest >= max(int(watched), 1):
+            self.result.incomplete(
+                f"a process asked to sleep for {longest} seconds, longer than the sandbox watched"
+            )
+        if found:
+            self.result.finding(
+                "Sleeps for a long time, which can outlast a sandbox",
+                "low",
+                "low",
+                [deadduck_plugin.event(item.number) for item in found[:MAX_PLACES]],
+                ("T1497.003",),
+            )
 
     # What the network saw
 

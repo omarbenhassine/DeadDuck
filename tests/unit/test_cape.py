@@ -174,3 +174,45 @@ def test_a_report_is_recognised() -> None:
     assert decide(b'{"info": 1}', b'{"info": 1}', "json", "code", 0.9) == "text/json"
     script = b"{ // " + b"".join(CAPE) + b"\n eval('x') }"
     assert decide(script, script, "javascript", "code", 0.9) == "script/javascript"
+
+
+def alone(*calls: Any, signatures: Any = (), duration: int = 200) -> CheckedResult:
+    """A report on one process that made these calls."""
+    made = report(network={}, signatures=list(signatures))
+    [_, first] = made["behavior"]["processes"]
+    first["calls"] = list(calls)
+    made["behavior"]["processes"] = [first]
+    made["info"]["duration"] = duration
+    return read(written(made))
+
+
+def test_a_quiet_run_does_not_pass_for_a_harmless_file() -> None:
+    result = alone(call(0, "01,000", "NtReadFile", HandleName="C:\\a"))
+    assert "did next to nothing in the sandbox" in result.incomplete
+    assert result.findings == ()
+    looks = {"name": "antivm_vbox_files", "description": "Looks for VirtualBox", "severity": 2}
+    result = alone(signatures=[looks])
+    assert result.facts["evasion"] == ["Looks for VirtualBox"]
+    [_, quiet] = result.findings
+    assert (quiet.claim[:19], quiet.severity) == ("Looks for a sandbox", "medium")
+    assert [piece.kind.value for piece in quiet.evidence] == ["event", "offset"]
+    busy = alone(call(0, "01,000", "NtWriteFile", HandleName="C:\\a"), signatures=[looks])
+    assert (busy.incomplete, len(busy.findings)) == ("", 1)
+
+
+def sleep(milliseconds: Any, status: str = "") -> Any:
+    return call(0, "01,000", "NtDelayExecution", Milliseconds=milliseconds, Status=status)
+
+
+def test_long_sleeps() -> None:
+    write = call(1, "02,000", "NtWriteFile", HandleName="C:\\a")
+    result = alone(sleep("150000"), sleep("150000"), write)
+    assert "asked to sleep for 300 seconds" in result.incomplete
+    [finding] = result.findings
+    assert result.events[finding.evidence[0].start].target == "150 seconds"
+    # What the sandbox cut short hides nothing, and short waits are ordinary.
+    skipped = alone(sleep("600000", "Skipped"), write)
+    assert (skipped.incomplete, len(skipped.findings)) == ("", 1)
+    for value in ("29999", "x", "-1", None, 10**30):
+        result = alone(sleep(value), write)
+        assert (result.incomplete, result.findings) == ("", ())
