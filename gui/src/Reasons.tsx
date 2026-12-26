@@ -47,11 +47,7 @@ export function Reasons({ view }: { view: CaseView }) {
           {reasons.length ? (
             list(reasons)
           ) : (
-            <p>
-              {view.work.phase === "idle"
-                ? "No finding was strong enough to count as a reason."
-                : "No reason so far. The checks are still running."}
-            </p>
+            <p>No finding was strong enough to count as a reason.</p>
           )}
         </section>
         {against.length ? (

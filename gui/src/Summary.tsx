@@ -12,6 +12,12 @@ interface Props {
   onChange: () => void;
 }
 
+/** Before the quick checks are done, "unknown" only means that DeadDuck has just begun. */
+export function early(view: CaseView, now: Progress): boolean {
+  const { phase } = now.work;
+  return (phase === "waiting" || phase === "quick") && view.verdict.result === "unknown";
+}
+
 /** What the case is, what DeadDuck thinks of it, how sure that is, and what to do next. */
 export function Summary({ view, now, full, onChange }: Props) {
   const [run, { busy, error }] = useAction();
@@ -29,8 +35,6 @@ export function Summary({ view, now, full, onChange }: Props) {
       onChange();
     });
   const doing = printable(working(now), 400);
-  // Before the quick checks are done, "unknown" only means that DeadDuck has just begun.
-  const early = active && now.work.phase !== "slow" && view.verdict.result === "unknown";
   return (
     <>
       <div className="heading">
@@ -64,7 +68,7 @@ export function Summary({ view, now, full, onChange }: Props) {
           <p role="status">{doing}</p>
           <ProgressBar {...now} />
         </div>
-        {early ? (
+        {early(view, now) ? (
           <div className="early">
             <Sign result={null} height={40} />
             <p>

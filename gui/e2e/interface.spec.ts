@@ -179,6 +179,9 @@ test("there is no verdict before the quick checks are done", async ({ page }) =>
   await expect(verdict).toContainText("No verdict yet");
   await expect(verdict.getByRole("status")).toHaveText("Quick checks: 3 done, 4 left");
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  // The checks are listed one by one where the reasons will be.
+  const steps = page.locator(".steps li");
+  await expect(steps.filter({ hasText: "identify" })).toContainText(/Done in .* s, on sample-/);
 });
 
 test("checks that end while the page opens are not missed", async ({ page }) => {
@@ -197,6 +200,19 @@ test("checks that end while the page opens are not missed", async ({ page }) => 
   );
   await page.reload();
   await expect(page.getByRole("region", { name: "Verdict" })).toContainText("Malicious");
+});
+
+test("related cases are looked up again when checks have finished", async ({ page }) => {
+  const text = `the same harmless file ${Math.random()}`;
+  const first = await open(page, text);
+  await page.getByRole("link", { name: "Cases", exact: true }).click();
+  await page.route(/\/related$/, (route) => route.fulfill({ json: [] }), { times: 1 });
+  await open(page, text);
+  await expect(page.getByRole("status")).toBeEmpty();
+  await page.getByRole("link", { name: "Related cases" }).click();
+  await expect(page.getByText("No other case has anything in common")).toBeVisible();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByRole("link", { name: new RegExp(`Case \\d+, ${first}`) })).toBeVisible();
 });
 
 test("a report holds the notes and leaves findings out", async ({ page }) => {

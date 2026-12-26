@@ -42,24 +42,41 @@ export function Glyph({ name }: { name: keyof typeof GLYPHS }) {
   );
 }
 
-/** One to three bars, and the word. `quiet` leaves the word to screen readers. */
-export function SeverityMark({ level, quiet }: { level: Severity; quiet?: boolean }) {
+/** One to three bars. */
+function Bars({ level }: { level: Severity }) {
   const filled = { high: 3, medium: 2, low: 1, info: 0 }[level];
   return (
+    <svg aria-hidden="true" viewBox="0 0 18 17" width="16" height="15">
+      {[0, 1, 2].map((bar) => (
+        <rect
+          key={bar}
+          x={bar * 6 + 0.5}
+          y={11.5 - bar * 4}
+          width="4"
+          height={4 + bar * 4}
+          fill={bar < filled ? "currentColor" : "none"}
+        />
+      ))}
+    </svg>
+  );
+}
+
+/** The bars and the words. `quiet` leaves the words to screen readers. */
+export function SeverityMark({ level, quiet }: { level: Severity; quiet?: boolean }) {
+  return (
     <span className={`severity ${level}`}>
-      <svg aria-hidden="true" viewBox="0 0 18 17" width="16" height="15">
-        {[0, 1, 2].map((bar) => (
-          <rect
-            key={bar}
-            x={bar * 6 + 0.5}
-            y={11.5 - bar * 4}
-            width="4"
-            height={4 + bar * 4}
-            fill={bar < filled ? "currentColor" : "none"}
-          />
-        ))}
-      </svg>
+      <Bars level={level} />
       <span className={quiet ? "unseen" : undefined}>{level} severity</span>
+    </span>
+  );
+}
+
+/** The bars and one word, for a choice between severities. */
+export function SeverityName({ level }: { level: Severity }) {
+  return (
+    <span className={`severity ${level}`}>
+      <Bars level={level} />
+      {level}
     </span>
   );
 }

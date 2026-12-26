@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ask } from "./api.ts";
 import { useAction, useAsk } from "./hooks.ts";
 import { Trouble } from "./parts.tsx";
@@ -10,10 +10,9 @@ const MAX_ROWS = 300;
 /** The functions of a program, or the button that has it taken apart. */
 export function Code(props: { view: CaseView; sha256: string; onChange: () => void }) {
   const { view, sha256, onChange } = props;
-  const { data, error, again } = useAsk<CodeView>(`/cases/${view.case.id}/code/${sha256}`);
+  // A new view means that a check ended.
+  const { data, error } = useAsk<CodeView>(`/cases/${view.case.id}/code/${sha256}`, 0, view);
   const [run, action] = useAction();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new view means that a check ended.
-  useEffect(again, [view, again]);
 
   if (!data?.possible) return <Trouble>{error}</Trouble>;
   const tool = data.tool === "jadx" ? "jadx" : "Ghidra";

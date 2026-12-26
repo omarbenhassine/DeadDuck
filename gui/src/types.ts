@@ -113,6 +113,14 @@ export interface Run {
   seconds: number;
 }
 
+/** A check that has not ended yet. */
+export interface ToDo {
+  file: string;
+  plugin: string;
+  running: boolean;
+  slow: boolean;
+}
+
 export interface CaseView extends Progress {
   deadduck: string;
   case: { id: number; title: string; created: string };
@@ -128,6 +136,7 @@ export interface CaseView extends Progress {
   findings: Finding[];
   indicators: Indicator[];
   runs: Run[];
+  to_do: ToDo[];
   detonations: Detonation[];
   events: number;
   suggestions: Suggestion[];

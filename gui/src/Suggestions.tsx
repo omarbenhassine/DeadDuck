@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { ask } from "./api.ts";
 import { useAction } from "./hooks.ts";
-import { Trouble } from "./parts.tsx";
+import { Sign, Trouble } from "./parts.tsx";
 import { evidenceLink } from "./sections.tsx";
 import { printable } from "./text.ts";
 import type { CaseView, Suggestion } from "./types.ts";
@@ -23,15 +23,21 @@ export function Suggestions({ view, again }: { view: CaseView; again: () => void
   return (
     <section>
       <h2>AI suggestions</h2>
-      <p>
-        DeadDuck checked that the evidence exists, and not that the claim follows from it. None of
-        these counts for the verdict.
+      <p className="remark">
+        <Sign result="unknown" />
+        <span>
+          DeadDuck checked that the evidence exists, and not that the claim follows from it.{" "}
+          <strong>None of these counts for the verdict.</strong>
+        </span>
       </p>
       <Trouble>{error}</Trouble>
       <ul className="suggestions">
         {view.suggestions.map((item) => (
           <li key={item.id} className={item.state}>
-            <strong>{STATES[item.state]}</strong>
+            <strong>
+              <Sign result="unknown" />
+              {STATES[item.state]}
+            </strong>
             <p>{printable(item.claim, 1000)}</p>
             <p className="soft">
               Rests on <Cites view={view} cites={item.cites} />, from {printable(item.source, 80)}

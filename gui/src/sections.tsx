@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAsk } from "./hooks.ts";
-import { SeverityMark, Trouble, Verdict } from "./parts.tsx";
+import { SeverityMark, SeverityName, Trouble, Verdict } from "./parts.tsx";
 import { caseName, claim, defanged, kindName, many, printable, SEVERITIES } from "./text.ts";
 import { nameOf } from "./tree.ts";
 import type { CaseView, Finding, Relation, Severity } from "./types.ts";
@@ -105,7 +105,8 @@ export function Findings({ view }: { view: CaseView }) {
               checked={level === name}
               onChange={() => setLevel(name)}
             />
-            {name === "all" ? `All ${view.findings.length}` : `${name} ${count(name)}`}
+            {name === "all" ? "All" : <SeverityName level={name} />}{" "}
+            <span className="soft">{name === "all" ? view.findings.length : count(name)}</span>
           </label>
         ))}
       </fieldset>
@@ -122,23 +123,23 @@ export function Addresses({ view }: { view: CaseView }) {
     const lines = shown.map((item) => `${item.kind}\t${printable(item.safe, 2000)}`);
     try {
       await navigator.clipboard.writeText([...lines, ...hashes].join("\n"));
-      setCopied("Copied, with the hashes of all files.");
+      setCopied("Copied.");
     } catch {
       setCopied("The browser did not allow copying.");
     }
   };
   return (
     <section>
-      <h2>Addresses, paths and other traces</h2>
+      <div className="controls">
+        <h2>Addresses, paths and other traces</h2>
+        <span role="status">{copied}</span>
+        <button type="button" onClick={copy}>
+          Copy all, with file hashes
+        </button>
+      </div>
       <p className="soft">
         Ordinary software contains such traces too. Check one before you block it. Addresses are
         written so that they cannot be opened by accident.
-      </p>
-      <p>
-        <button type="button" onClick={copy}>
-          Copy all
-        </button>{" "}
-        <span role="status">{copied}</span>
       </p>
       <div className="wide">
         <table>
@@ -187,7 +188,7 @@ const SHARED: Record<string, string> = {
 };
 
 export function Related({ view }: { view: CaseView }) {
-  const { data, error } = useAsk<Relation[]>(`/cases/${view.case.id}/related`);
+  const { data, error } = useAsk<Relation[]>(`/cases/${view.case.id}/related`, 0, view);
   return (
     <section>
       <h2>Related cases</h2>
@@ -196,14 +197,17 @@ export function Related({ view }: { view: CaseView }) {
       {data?.length === 0 ? <p>No other case has anything in common with this one.</p> : null}
       {data?.map((relation) => (
         <article key={relation.case} className="relation">
-          <h3>
-            <a href={`#/case/${relation.case}`}>
-              Case {caseName(relation.case)}, {printable(relation.title, 80)}
-            </a>
-          </h3>
-          <p>
-            <Verdict result={relation.verdict} />, {relation.strength} link
-          </p>
+          <div className="controls">
+            <h3>
+              <a href={`#/case/${relation.case}`}>
+                Case {caseName(relation.case)}, {printable(relation.title, 80)}
+              </a>
+            </h3>
+            <p>
+              <Verdict result={relation.verdict} />{" "}
+              <span className="soft">{relation.strength} link</span>
+            </p>
+          </div>
           <ul>
             {relation.links.slice(0, 12).map((link) => (
               <li key={`${link.kind} ${link.value} ${link.file}`}>
@@ -227,41 +231,6 @@ export function Related({ view }: { view: CaseView }) {
           <LeftOut count={relation.links.length - 12} />
         </article>
       ))}
-    </section>
-  );
-}
-
-export function Checks({ view }: { view: CaseView }) {
-  return (
-    <section>
-      <h2>Checks that ran</h2>
-      <div className="wide">
-        <table>
-          <thead>
-            <tr>
-              <th>Plugin</th>
-              <th>File</th>
-              <th>Outcome</th>
-              <th>Time</th>
-              <th>Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {view.runs.slice(0, MAX_ROWS).map((run) => (
-              <tr key={`${run.plugin} ${run.file}`}>
-                <td className="short">
-                  {run.plugin} <span className="soft">{run.version}</span>
-                </td>
-                <td>{printable(nameOf(view.files, run.file), 60)}</td>
-                <td className="short">{run.outcome}</td>
-                <td className="short">{run.seconds.toFixed(1)} s</td>
-                <td>{printable(run.message, 300)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <LeftOut count={view.runs.length - MAX_ROWS} />
     </section>
   );
 }

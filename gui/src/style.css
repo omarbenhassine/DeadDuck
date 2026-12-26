@@ -867,6 +867,7 @@ button.quiet {
 }
 .reasons li > a {
   display: block;
+  font-weight: 600;
 }
 .functions {
   max-height: 30rem;
@@ -881,15 +882,104 @@ button.quiet {
   margin-bottom: 0.5rem;
   overflow-wrap: anywhere;
 }
+/* Radio buttons that look like the filters of the case list. */
 .filter {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 .filter label {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.filter label:hover {
+  border-color: var(--ring);
+}
+.filter label:has(:checked) {
+  border-color: var(--ring);
+  background: var(--chosen);
+  font-weight: 600;
+}
+.filter label:has(:focus-visible) {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.filter input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.filter .soft {
+  font-weight: 400;
+}
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 1.4rem 8rem minmax(0, 1fr);
+  gap: 0.2rem 0.6rem;
+  align-items: center;
+  padding: 0.7rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.steps strong {
+  font-weight: 600;
+}
+.steps .waiting .sign {
+  color: var(--soft);
+}
+.steps .running .sign {
+  color: var(--ring);
+}
+.steps .ok .sign,
+.outcome.ok {
+  color: var(--clear);
+}
+.steps .cut .sign,
+.outcome.cut {
+  color: var(--suspicious);
+}
+.outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.remark {
+  display: flex;
+  align-items: start;
+  gap: 0.75rem;
+  max-width: none;
+  padding: 0.85rem 1rem;
+  border-radius: 6px;
+  background: var(--raised);
+}
+.remark .sign {
+  margin-top: 0.15rem;
+  color: var(--unknown);
+}
+.file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1.5rem;
+}
+.file > div,
+.report > div {
+  min-width: 0;
 }
 .wide {
   overflow-x: auto;
@@ -915,11 +1005,18 @@ th {
   white-space: nowrap;
 }
 .relation {
-  padding: 0.8rem 0;
-  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.9rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
 }
+.relation h3,
 .relation p {
   margin: 0;
+}
+.relation .verdict-word {
+  margin-right: 0.6rem;
 }
 .relation li {
   overflow-wrap: anywhere;
@@ -1110,6 +1207,18 @@ details h3 {
   .why:has(> aside) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 38.5rem);
   }
+  .file {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+  .file > div:first-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .report.beside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.5rem;
+  }
 }
 @media (max-width: 68rem) {
   .strip {
@@ -1174,12 +1283,24 @@ details h3 {
 }
 
 .suggestions {
-  list-style: none;
+  margin: 0;
   padding: 0;
+  list-style: none;
 }
 .suggestions li {
-  border-top: 1px solid var(--line);
-  padding-block: 0.8rem;
+  margin-bottom: 0.9rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px dashed var(--edge);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.suggestions strong {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  color: var(--unknown);
+  font-weight: 600;
 }
 .suggestions .dismissed p {
   text-decoration: line-through;
