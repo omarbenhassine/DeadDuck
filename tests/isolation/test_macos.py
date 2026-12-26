@@ -61,8 +61,11 @@ def test_the_scripts_of_linux_packages_come_out(workshop: Workshop) -> None:
     given = unpacked(workshop, content, "linux/deb")
     assert parts.items() <= given.items()
     assert unpacked(workshop, given["control.tar"], "archive/tar") == {"postinst": script}
-    given = unpacked(workshop, rpm({1024: ["echo hello"]}), "linux/rpm")
-    assert given == {"after-install.sh": b"echo hello"}
+    # This one installs no files, so 7-Zip finds nothing in it, and the plugin says so.
+    analysis = workshop.run("archive", rpm({1024: ["echo hello"]}), "linux/rpm")
+    [child] = analysis.children
+    assert child.name == "after-install.sh"
+    assert b"".join(workshop.store.read(child.artefact.sha256)) == b"echo hello"
 
 
 def unpacked(workshop: Workshop, data: bytes, kind: str) -> dict[str, bytes]:

@@ -11,5 +11,5 @@ command = ["python", "-I", "-m", "deadduck.plugins.firmware.main"]
 [limits]
 seconds = 180
 memory_mb = 2048
-output_mb = 2048
+output_mb = 1024
 files = 5000
