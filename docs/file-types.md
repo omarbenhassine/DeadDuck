@@ -23,9 +23,15 @@ DeadDuck decides what a file is by its contents, not by its name. Every file the
 
 A password found in an email is tried on locked archives, Office documents and PDFs in the same case. You can also give one.
 
+## Reading a program's code
+
+`deadduck decompile 3fa85f` turns a Windows, Linux or macOS program back into code that you can read, using Ghidra. A scan never does this by itself, because it can take up to 15 minutes. The code becomes a file of the case, `decompiled.c`, with a note above each function of what calls it and what it calls. To have it outside DeadDuck as well, name a new file: `deadduck decompile 3fa85f code.c`.
+
+The code is Ghidra's best guess, not the original source. It is there for you to read, and it changes nothing about the verdict. Programs above 30 MB are not taken apart. For .NET programs a scan already gives you the source code.
+
 ## What is not read yet
 
-- Android and macOS programs, and firmware. They get the general checks alone
+- Android and macOS programs, and firmware. They get the general checks alone, although Ghidra can show you the code of a macOS program
 - Installers made with Inno Setup, which are recognised but not unpacked. The same goes for NSIS installers packed with bzip2
 - Microsoft's encoded scripts (`.vbe`, `.jse`), which are reported but not decoded
 - Password-protected files without their password

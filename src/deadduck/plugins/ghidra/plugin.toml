@@ -1,0 +1,17 @@
+# Runs only on request, so it says nothing about what a scan has missed.
+name = "ghidra"
+version = "1.0.0"
+contract = 1
+accepts = ["windows/exe", "windows/dll", "windows/driver", "linux/elf", "macos/macho"]
+level = "L4"
+licence = "MIT"
+produces = ["facts", "artefact"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.ghidra.main"]
+slow = true
+on_request = true
+
+[limits]
+seconds = 900
+memory_mb = 4096
+output_mb = 256

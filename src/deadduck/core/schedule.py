@@ -14,7 +14,7 @@ from typing import Any
 
 from deadduck.core.analyse import Analyser, Analysis
 from deadduck.core.database import Database
-from deadduck.core.model import Artefact, Case, Job, JobState, Outcome, Run
+from deadduck.core.model import Artefact, Case, How, Job, JobState, Outcome, Run
 from deadduck.core.plugin import Manifest
 
 UNKNOWN = "unknown"
@@ -122,17 +122,30 @@ class Scheduler:
                 case.id,
                 [(p.name, p.version, self._settings(p)) for p in self._plugins.values()],
             )
-            return self._work(case, slow=slow)
+            names = [plugin.name for plugin in self._plugins.values() if slow or not plugin.slow]
+            return self._work(case, names, plan=True)
+
+    def run_one(self, case: Case, artefact: Artefact, name: str) -> bool:
+        """Run a plugin that has to be asked for, and leave the rest of the case as it is."""
+        plugin = self._plugins[name]
+        job = Job(case.id, artefact.sha256, name, plugin.version, self._settings(plugin))
+        with only_one(self._db, case.id):
+            for state in (JobState.RUNNING, JobState.HELD, JobState.CANCELLED):
+                self._db.move_jobs(case.id, state, JobState.WAITING)
+            self._db.add_jobs([job])
+            # What comes out still has to be identified.
+            return self._work(case, [name, *filter(self._finds_type, self._plugins)], plan=False)
 
     def cancel(self, case: Case) -> None:
         """Give up what has not started. Work that is running finishes."""
         self._db.move_jobs(case.id, JobState.WAITING, JobState.CANCELLED)
 
-    def _work(self, case: Case, *, slow: bool) -> bool:
-        names = [plugin.name for plugin in self._plugins.values() if slow or not plugin.slow]
+    def _work(self, case: Case, names: list[str], *, plan: bool) -> bool:
         deadline = time.monotonic() + self._limits.seconds
         census = _Census(self._db, case.id, self._limits)
-        self._plan_all(case, census.update())
+        known = census.update()
+        if plan:
+            self._plan_all(case, known)
         running: dict[Future[Analysis], Job] = {}
         pool = ThreadPoolExecutor(self._workers)
 
@@ -212,17 +225,25 @@ class Scheduler:
 
     def _plan(self, case: Case, artefacts: list[Artefact], *, identified: bool) -> None:
         """Add jobs for the plugins that find the type, or for those that need to know it."""
+        if identified:
+            # What was found in a program is not found again in its decompiled code.
+            derived = self._db.files_only(case.id, How.DECOMPILED)
+            artefacts = [file for file in artefacts if file.sha256 not in derived]
         self._db.add_jobs(
             Job(case.id, artefact.sha256, plugin.name, plugin.version, self._settings(plugin))
             for artefact in artefacts
             for plugin in self._plugins.values()
             if self._identifies(plugin) != identified
+            and not plugin.on_request
             and plugin.accepts_type(artefact.type or UNKNOWN)
         )
 
     @staticmethod
     def _identifies(plugin: Manifest) -> bool:
         return "type" in plugin.produces
+
+    def _finds_type(self, name: str) -> bool:
+        return self._identifies(self._plugins[name])
 
     def _settings(self, plugin: Manifest) -> str:
         return self._analyser.settings(plugin, self._options.get(plugin.name))

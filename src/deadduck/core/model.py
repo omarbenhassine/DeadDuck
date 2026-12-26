@@ -67,6 +67,7 @@ class How(StrEnum):
     DROPPED = "dropped"
     DOWNLOADED = "downloaded"
     UNPACKED = "unpacked"
+    DECOMPILED = "decompiled"  # another way to read the same program, and nothing new
     REPORTED = "reported"  # what a sandbox recorded about it
 
 

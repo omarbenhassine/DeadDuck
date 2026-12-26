@@ -410,6 +410,21 @@ use = "integrate"
 source = "https://github.com/dotnet/runtime"
 
 [[component]]
+name = "ghidra"
+kind = "tool"
+licence = "Apache-2.0"
+use = "integrate"
+source = "https://github.com/NationalSecurityAgency/ghidra"
+
+# The Java that runs Ghidra, in an image of its own.
+[[component]]
+name = "temurin"
+kind = "tool"
+licence = "GPL-2.0-only WITH Classpath-exception-2.0"
+use = "separate-download"
+source = "https://github.com/adoptium/temurin-build"
+
+[[component]]
 name = "tlsh"
 kind = "tool"
 licence = "Apache-2.0"

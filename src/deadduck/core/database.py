@@ -547,6 +547,15 @@ class Database:
         rows = self._db.execute("SELECT * FROM jobs WHERE case_id = ? ORDER BY id", (case_id,))
         return [_job(row) for row in rows if not states or row["state"] in states]
 
+    def files_only(self, case_id: int, how: How) -> set[str]:
+        """The files that came into a case in this way and in no other."""
+        rows = self._db.execute(
+            "SELECT artefact FROM appearances WHERE case_id = ? GROUP BY artefact"
+            " HAVING min(how IS ?) = 1",
+            (case_id, how),
+        )
+        return {row["artefact"] for row in rows}
+
     def next_job(self, case_id: int, plugins: Iterable[str]) -> Job | None:
         names = json.dumps(list(plugins))
         row = self._db.execute(

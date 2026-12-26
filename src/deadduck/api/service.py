@@ -20,7 +20,7 @@ from deadduck.core.model import Case, JobState, Notes
 from deadduck.core.overview import as_json
 from deadduck.core.schedule import CaseLimits
 from deadduck.core.text import printable, refanged
-from deadduck.core.workspace import Workspace
+from deadduck.core.workspace import UnfitError, Workspace
 
 MB = 1024 * 1024
 MAX_JSON = MB
@@ -123,6 +123,11 @@ class Service:
                 ("GET", r"/cases/(?P<case>\d{1,9})/related", self.related),
                 ("GET", r"/cases/(?P<case>\d{1,9})/behaviour", self.behaviour),
                 ("GET", r"/cases/(?P<case>\d{1,9})/runs/(?P<file>[0-9a-f]{64})", self.runs),
+                (
+                    "POST",
+                    r"/cases/(?P<case>\d{1,9})/decompile/(?P<file>[0-9a-f]{64})",
+                    self.decompile,
+                ),
                 ("GET", r"/cases/(?P<case>\d{1,9})/notes", self.notes),
                 ("PUT", r"/cases/(?P<case>\d{1,9})/notes", self.save_notes),
                 ("GET", r"/cases/(?P<case>\d{1,9})/report\.(?P<kind>html|json|stix)", self.report),
@@ -163,6 +168,7 @@ class Service:
                 "version": plugin.version,
                 "accepts": list(plugin.accepts),
                 "slow": plugin.slow,
+                "on_request": plugin.on_request,
                 "licence": plugin.licence,
             }
             for plugin in workspace.plugins
@@ -274,6 +280,16 @@ class Service:
         self._line.add(
             found, quick=asked.get("quick") is True, passwords=_texts(asked.get("passwords"))
         )
+        return self._progress(workspace, found)
+
+    def decompile(self, workspace: Workspace, request: Request, case: str, file: str) -> Any:
+        """Take one program apart, which nothing but this request starts."""
+        found = self._idle_case(workspace, case)
+        try:
+            workspace.readable(found, file)
+        except UnfitError as error:
+            raise Problem(400, str(error)) from None
+        self._line.decompile(found, file)
         return self._progress(workspace, found)
 
     def stop(self, workspace: Workspace, request: Request, case: str) -> Any:

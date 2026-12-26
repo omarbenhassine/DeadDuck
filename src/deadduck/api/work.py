@@ -28,6 +28,7 @@ class _Order:
     case: Case
     slow: bool
     more: bool = False  # a slow pass is to follow
+    program: str = ""  # only take this file apart
     stop: threading.Event = field(default_factory=threading.Event)
 
 
@@ -48,13 +49,20 @@ class Line:
 
     def add(self, case: Case, *, quick: bool = False, passwords: Sequence[str] = ()) -> None:
         with self._news:
-            if self._busy(case.id):
-                raise CaseBusyError("this case is being worked on already")
+            self._put(_Order(case, slow=False, more=not quick))
             known = self._passwords.setdefault(case.id, [])
             known += [word for word in passwords if word not in known]
-            self._waiting.append(_Order(case, slow=False, more=not quick))
-            self._states[case.id] = State("waiting")
-            self._news.notify()
+
+    def decompile(self, case: Case, sha256: str) -> None:
+        with self._news:
+            self._put(_Order(case, slow=True, program=sha256))
+
+    def _put(self, order: _Order) -> None:
+        if self._busy(order.case.id):
+            raise CaseBusyError("this case is being worked on already")
+        self._waiting.append(order)
+        self._states[order.case.id] = State("waiting")
+        self._news.notify()
 
     def stop(self, case_id: int) -> None:
         """Give up a case's scan. What is finished stays."""
@@ -130,6 +138,11 @@ class Line:
             with self._opener() as workspace:
                 if problem := workspace.missing_tool():
                     return problem
+                if order.program:
+                    workspace.decompile(
+                        order.case, order.program, report=report, stopped=order.stop.is_set
+                    )
+                    return ""
                 workspace.scan(
                     order.case,
                     slow=order.slow,

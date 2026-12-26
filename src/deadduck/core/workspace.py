@@ -9,21 +9,25 @@ from typing import Any, BinaryIO, Self
 
 from deadduck.core.analyse import Analyser
 from deadduck.core.database import Database
-from deadduck.core.model import Appearance, Artefact, Case, JobState
+from deadduck.core.model import Appearance, Artefact, Case, JobState, Run
 from deadduck.core.overview import overview
 from deadduck.core.plugin import Manifest, built_in
-from deadduck.core.schedule import CaseLimits, Progress, Scheduler, only_one
+from deadduck.core.schedule import UNKNOWN, CaseLimits, Progress, Scheduler, only_one
 from deadduck.core.store import Store, StoreError, load_key
-from deadduck.core.verdict import Assessment, assess
+from deadduck.core.verdict import Assessment, assess, latest_jobs
 from deadduck.core.worker import Runner, WorkerError
 
 MB = 1024 * 1024
 WORKERS = 2
-
+DECOMPILER = "ghidra"
 
 UNLOCKING = ("archive", "office", "pdf")  # plugins that take passwords
 LOCKED = "password-protected"  # what they say about a file that they cannot open
 MAX_PASSWORDS = 50
+
+
+class UnfitError(Exception):
+    """A plugin cannot do anything with this file."""
 
 
 def with_passwords(
@@ -118,6 +122,35 @@ class Workspace:
         if not earlier or replace(earlier[-1], created=new.created) != new:
             self.db.save_verdict(case.id, new)
         return assessment
+
+    def readable(self, case: Case, sha256: str) -> Artefact:
+        """The file, if the decompiler can read it. Raises UnfitError if it cannot."""
+        artefact = self.db.artefact(sha256)
+        if artefact is None or case.id not in self.db.cases_with(sha256):
+            raise UnfitError("this file is not in the case")
+        kind = artefact.type or UNKNOWN
+        if not any(p.name == DECOMPILER and p.accepts_type(kind) for p in self.plugins):
+            raise UnfitError(f"only programs can be taken apart, and this is {kind}")
+        return artefact
+
+    def decompile(
+        self,
+        case: Case,
+        sha256: str,
+        *,
+        report: Callable[[Progress], None] | None = None,
+        stopped: Callable[[], bool] | None = None,
+    ) -> Run | None:
+        """Turn one program back into code. Returns None if that did not get its turn."""
+        artefact = self.readable(case, sha256)
+        scheduler = Scheduler(
+            self.db, self.analyser, self.plugins, report=report, stopped=stopped, workers=WORKERS
+        )
+        scheduler.run_one(case, artefact, DECOMPILER)
+        for job in latest_jobs(self.db, case.id):
+            if (job.artefact, job.plugin) == (sha256, DECOMPILER) and job.run_id is not None:
+                return self.db.run(job.run_id)
+        return None
 
     def missing_tool(self) -> str:
         """Why DeadDuck cannot analyse anything yet, or an empty text."""

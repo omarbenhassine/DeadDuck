@@ -75,6 +75,7 @@ If DeadDuck runs on another computer, for example an isolated one, reach it thro
 | Open a locked archive | `deadduck add-password 1` |
 | Find earlier cases that are related | `deadduck compare 1` |
 | Find a name, address or hash in every case | `deadduck search bad.example` |
+| Turn a program back into readable code | `deadduck decompile 3fa85f` |
 | Write a report | `deadduck report 1` |
 | Run a file in [your own sandbox](sandbox.md) | `deadduck detonate 3fa85f` |
 | Delete a case and its samples | `deadduck purge 1` |
