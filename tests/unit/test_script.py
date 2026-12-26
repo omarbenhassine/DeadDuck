@@ -5,9 +5,9 @@ import time
 import zlib
 
 import pytest
+from deadduck_text import Source
 
 from deadduck.plugins.script.blobs import find
-from deadduck.plugins.script.main import Source
 from deadduck.plugins.script.simplify import simplify
 
 PS, JS, VBS, BAT = (f"script/{name}" for name in ("powershell", "javascript", "vbscript", "batch"))

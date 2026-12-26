@@ -1,10 +1,9 @@
 """Makes a script readable, says what it does, and takes out what it hides."""
 
 import re
-from dataclasses import dataclass
-from typing import Any
 
 from deadduck_plugin import SAMPLE, Result, offset, request
+from deadduck_text import Source
 
 from deadduck.plugins.script.behaviour import BEHAVIOURS, FETCH_AND_RUN
 from deadduck.plugins.script.blobs import find
@@ -18,34 +17,6 @@ ENDINGS = {
 }
 MAX_CHILDREN = 100
 MAX_PLACES = 10
-
-
-@dataclass(frozen=True)
-class Source:
-    """A script's text, where every position can be traced back to the file."""
-
-    text: str
-    start: int  # bytes before the text
-    width: int  # bytes for each letter
-
-    @classmethod
-    def read(cls, data: bytes) -> "Source":
-        if data.startswith((b"\xff\xfe", b"\xfe\xff")):
-            order = "utf-16-le" if data[0] == 0xFF else "utf-16-be"
-            # "surrogatepass" keeps two bytes for each letter, and so every position.
-            text = data[2:].decode("utf-16-le" if order.endswith("le") else order, "replace")
-            return cls(text, 2, 2)
-        if len(data) > 3 and data[1] == 0 and data[3] == 0:
-            return cls(data.decode("utf-16-le", "replace"), 0, 2)
-        # One letter for each byte. The words that matter in scripts are plain ASCII.
-        skip = 3 if data.startswith(b"\xef\xbb\xbf") else 0
-        return cls(data[skip:].decode("latin-1"), skip, 1)
-
-    def at(self, start: int, end: int) -> dict[str, Any]:
-        return offset(self.start + start * self.width, max(1, end - start) * self.width)
-
-    def save(self, text: str) -> bytes:
-        return text.encode("latin-1", "replace") if self.width == 1 else text.encode("utf-8")
 
 
 class Script:

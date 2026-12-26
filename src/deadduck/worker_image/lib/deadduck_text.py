@@ -3,7 +3,13 @@
 import heapq
 import ipaddress
 import re
+import sys
+from array import array
 from collections.abc import Iterator
+from dataclasses import dataclass
+from typing import Any
+
+from deadduck_plugin import offset
 
 SHORTEST = 6
 LONGEST = 2000
@@ -44,6 +50,47 @@ COMMON = re.compile(
     r"|thawte\.com|sectigo\.com|usertrust\.com|comodoca\.com|entrust\.net|ns\.adobe\.com)$",
     re.I,
 )
+
+
+@dataclass(frozen=True)
+class Source:
+    """A file's text, where every position can be traced back to the file."""
+
+    text: str
+    start: int  # bytes before the text
+    width: int  # bytes for each letter
+
+    @classmethod
+    def read(cls, data: bytes) -> "Source":
+        if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            return cls(wide(data[2:], "utf-16-le" if data[0] == 0xFF else "utf-16-be"), 2, 2)
+        if len(data) > 3 and data[1] == 0 and data[3] == 0:
+            return cls(wide(data, "utf-16-le"), 0, 2)
+        # One letter for each byte. The words that matter in scripts are plain ASCII.
+        skip = 3 if data.startswith(b"\xef\xbb\xbf") else 0
+        return cls(data[skip:].decode("latin-1"), skip, 1)
+
+    def at(self, start: int, end: int) -> dict[str, Any]:
+        return offset(self.start + start * self.width, max(1, end - start) * self.width)
+
+    def save(self, text: str) -> bytes:
+        if self.width == 1:
+            return text.encode("latin-1", "replace")
+        joined = text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+        return joined.encode("utf-8")
+
+
+def wide(data: bytes, encoding: str) -> str:
+    """UTF-16 text with one letter for every two bytes, so that every position stays right."""
+    data = data[: len(data) // 2 * 2]
+    text = data.decode(encoding, "surrogatepass")
+    if len(text) * 2 == len(data):
+        return text
+    # Rare signs, such as emoji, take four bytes. Keep their halves apart.
+    halves = array("H", data)
+    if (encoding == "utf-16-le") != (sys.byteorder == "little"):
+        halves.byteswap()
+    return "".join(map(chr, halves))
 
 
 PART = 8  # letters that must match
