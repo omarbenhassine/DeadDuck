@@ -1,0 +1,15 @@
+name = "android"
+version = "1.0.0"
+contract = 1
+accepts = ["android/apk", "android/dex"]
+level = "L2"
+licence = "MIT"
+produces = ["facts", "finding", "indicator", "artefact"]
+network = "none"
+command = ["python", "-I", "-m", "deadduck.plugins.android.main"]
+
+[limits]
+seconds = 120
+memory_mb = 1536
+output_mb = 512
+files = 500

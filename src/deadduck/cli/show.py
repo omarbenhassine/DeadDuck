@@ -35,8 +35,11 @@ def size(count: int) -> str:
 def decompiled(code: Code, target: Path | None) -> Iterator[str]:
     """What came of taking a program apart."""
     if code.file:
-        functions = "1 function" if code.found == 1 else f"{code.found} functions"
-        yield f"Took apart {functions}. The code is a file of the case now: {code.file[:12]}"
+        ending = "" if code.found == 1 else "es" if code.part == "class" else "s"
+        yield (
+            f"Took apart {code.found} {code.part}{ending}."
+            f" The code is a file of the case now: {code.file[:12]}"
+        )
         yield f"Wrote {target}" if target else "To read it: deadduck gui"
     else:
         yield "There is no code to read."

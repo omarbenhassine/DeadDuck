@@ -77,6 +77,7 @@ export interface Finding {
   code?: { file: string; start: number; length: number } | null; // if the program was taken apart
 }
 
+/** A function, or a class of an Android app. Then `address` is its number and `size` its lines. */
 export interface CodeFunction {
   address: number;
   size: number;
@@ -89,6 +90,8 @@ export interface CodeFunction {
 /** Without `functions`, nobody has asked for the code yet. */
 export interface CodeView {
   possible: boolean;
+  tool?: string;
+  part?: "function" | "class";
   file?: string | null;
   message?: string;
   found?: number;

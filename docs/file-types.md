@@ -9,6 +9,7 @@ DeadDuck decides what a file is by its contents, not by its name. Every file the
 | Windows programs, libraries and drivers | Structure, imports, resources, packing, signature. Slower: capa for abilities, FLOSS for hidden text | Embedded programs and data after the end |
 | .NET programs | Names, imported Windows functions, texts, protectors, resources. Slower: source code from ILSpy | Resources, source code |
 | Linux programs | Structure, packing, functions and telling texts. Slower: capa, for ordinary PC processors only | |
+| Android apps (APK) and their code (DEX) | What the app asks for, who signed it, tricks that make tools fail, hidden or missing code. In the code: control of the screen, text messages, names of many banks, addresses | Code, programs, scripts and apps inside, the manifest as text |
 | Installers | Actions of MSI packages, NSIS, MSIX, and PyInstaller programs | The installed files, scripts, Python code |
 | Office documents, old and new, OpenDocument | Macros, Excel 4 macros, outside templates, embedded objects, DDE | Macros, embedded files |
 | RTF and OneNote | Objects that exploit old Word versions, hidden attachments | Objects and attachments |
@@ -27,15 +28,19 @@ A password found in an email is tried on locked archives, Office documents and P
 
 ## Reading a program's code
 
-`deadduck decompile 3fa85f` turns a Windows, Linux or macOS program back into code that you can read, using Ghidra. A scan never does this by itself, because it can take up to 15 minutes. The code becomes a file of the case, `decompiled.c`, with a note above each function of what calls it and what it calls. To have it outside DeadDuck as well, name a new file: `deadduck decompile 3fa85f code.c`.
+`deadduck decompile 3fa85f` turns a Windows, Linux or macOS program back into code that you can read, using Ghidra. For an Android app or its code it uses jadx, and you get Java. A scan never does this by itself, because it can take up to 15 minutes. The code becomes a file of the case, `decompiled.c`, with a note above each function of what calls it and what it calls. To have it outside DeadDuck as well, name a new file: `deadduck decompile 3fa85f code.c`.
 
 In the web interface, open the program and choose "Take it apart". You then get a list of its functions, those with findings first, and a finding about a function leads to its code.
 
 The code is Ghidra's best guess, not the original source. It is there for you to read, and it changes nothing about the verdict. Programs above 30 MB are not taken apart. For .NET programs a scan already gives you the source code.
 
+For Android, give it the whole app and not only one `classes.dex`. You then get a list of classes, with those of common libraries last. Apps above 200 MB are not taken apart.
+
 ## What is not read yet
 
-- Android and macOS programs, and firmware. They get the general checks alone, although Ghidra can show you the code of a macOS program
+- macOS programs and firmware. They get the general checks alone, although Ghidra can show you the code of a macOS program
+- Android code that the app loads or unlocks only when it runs. DeadDuck says so if the main code is missing
+- Programs for ARM processors inside an Android app, which capa cannot read. Of several copies for different processors, only one is looked at. An app with such programs never gets "No threat found"
 - Installers made with Inno Setup, which are recognised but not unpacked. The same goes for NSIS installers packed with bzip2
 - Microsoft's encoded scripts (`.vbe`, `.jse`), which are reported but not decoded
 - Password-protected files without their password

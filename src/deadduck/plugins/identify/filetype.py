@@ -229,10 +229,30 @@ def as_text(head: bytes) -> bytes:
     return head.removeprefix(b"\xef\xbb\xbf")
 
 
+def names_in_zip(whole: bytes) -> set[bytes]:
+    """The files that a ZIP lists at its end. ``whole`` may lack a part in the middle."""
+    end = whole.rfind(b"PK\x05\x06")
+    if end < 0 or end + 22 > len(whole):
+        return set()
+    size, start = struct.unpack_from("<II", whole, end + 12)
+    at = start if whole[start : start + 4] == b"PK\x01\x02" else end - size
+    names = set()
+    while at >= 0 and whole[at : at + 4] == b"PK\x01\x02" and at + 46 <= len(whole):
+        name, extra, comment = struct.unpack_from("<HHH", whole, at + 28)
+        names.add(whole[at + 46 : at + 46 + name])
+        at += 46 + name + extra + comment
+    return names
+
+
 def by_signature(head: bytes, whole: bytes, guess: str) -> str | None:
     if head.startswith(b"MZ") and (kind := windows_program(head)):
         return kind
     if head.startswith(b"PK\x03\x04") or head.startswith(b"PK\x05\x06"):
+        names = names_in_zip(whole)
+        if b"AndroidManifest.xml" in names and names & {b"classes.dex", b"resources.arsc"}:
+            return "android/apk"
+        if guess == "apk" and names:
+            guess = "zip"  # An archive with an app in it has these names further inside.
         kind, proof = ZIP.get(guess, ("", b""))
         if kind and proof in whole:
             return kind
