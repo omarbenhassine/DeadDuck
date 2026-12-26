@@ -62,7 +62,8 @@ class Bench:
             assert finding["evidence"], finding
             for place in finding["evidence"]:
                 assert place["kind"] != "offset" or (
-                    place["length"] > 0 and place["start"] + place["length"] <= len(data)
+                    place["length"] > 0 <= place["start"]
+                    and place["start"] + place["length"] <= len(data)
                 ), finding
         for item in raw["files"]:
             report.files[item["name"]] = (files / item["path"]).read_bytes()

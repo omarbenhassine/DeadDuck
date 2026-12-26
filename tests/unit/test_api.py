@@ -17,7 +17,7 @@ import pyzipper
 from deadduck.api import server as module
 from deadduck.api.server import HEADERS, Server, load_site
 from deadduck.core.analyse import Analyser, Analysis
-from deadduck.core.model import Event, EventKind
+from deadduck.core.model import Case, Event, EventKind
 from deadduck.core.workspace import Workspace
 
 from .test_schedule import ALL, FakeAnalyser
@@ -257,6 +257,22 @@ def test_a_connection_can_be_used_again(desk: Desk) -> None:
 
 
 # Work on cases
+
+
+def test_an_old_verdict_never_looks_final(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The scan ends while the case is being read."""
+    overview = Workspace.overview
+
+    def slow(workspace: Workspace, case: Case) -> dict[str, Any]:
+        view = overview(workspace, case)
+        while desk.ask("GET", f"/cases/{case.id}/state")["work"]["phase"] != "idle":
+            time.sleep(0.01)
+        return view
+
+    monkeypatch.setattr(Workspace, "overview", slow)
+    desk.upload(("top.zip", b"zip(a,b)"))
+    view = desk.ask("GET", "/cases/1")
+    assert view["verdict"]["result"] == "no-threat-found" or view["work"]["phase"] != "idle"
 
 
 def test_a_dropped_file_gets_a_verdict(desk: Desk) -> None:
