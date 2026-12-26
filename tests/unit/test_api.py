@@ -355,12 +355,16 @@ def test_a_program_is_taken_apart_when_asked(desk: Desk) -> None:
     desk.upload(("top.zip", b"zip(a,b)"))
     files = {file["found"][0]["name"]: file["sha256"] for file in desk.finished(1)["files"]}
     assert not [name for name, _ in desk.calls if name == "ghidra"]
+    assert desk.ask("GET", f"/cases/1/code/{files['a']}") == {"possible": True}
+    assert desk.ask("GET", f"/cases/1/code/{files['top.zip']}") == {"possible": False}
     desk.hold = threading.Event()
     assert desk.ask("POST", f"/cases/1/decompile/{files['a']}")["work"]["phase"] != "idle"
     assert desk.refused("POST", f"/cases/1/decompile/{files['b']}")[0] == 409
     desk.hold.set()
     view = desk.finished(1)
     assert view["files"][-1]["found"][0]["how"] == "decompiled"
+    code = desk.ask("GET", f"/cases/1/code/{files['a']}")
+    assert (code["file"], code["functions"]) == (view["files"][-1]["sha256"], [])
     assert not view["unfinished"]
     assert desk.refused("POST", f"/cases/1/decompile/{files['top.zip']}")[0] == 400
     assert desk.refused("POST", f"/cases/1/decompile/{'0' * 64}")[0] == 400

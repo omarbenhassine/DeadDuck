@@ -1,5 +1,5 @@
 name = "capa"
-version = "1.1.0"
+version = "1.2.0"
 contract = 1
 accepts = ["windows/exe", "windows/dll", "windows/driver", "linux/elf"]
 level = "L2"

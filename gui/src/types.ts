@@ -54,6 +54,25 @@ export interface Finding {
   attack: string[];
   reassuring: boolean;
   evidence: Evidence[];
+  code?: { file: string; start: number; length: number } | null; // if the program was taken apart
+}
+
+export interface CodeFunction {
+  address: number;
+  size: number;
+  start: number;
+  length: number;
+  name: string;
+  findings: number[];
+}
+
+/** Without `functions`, nobody has asked for the code yet. */
+export interface CodeView {
+  possible: boolean;
+  file?: string | null;
+  message?: string;
+  found?: number;
+  functions?: CodeFunction[];
 }
 
 export interface Indicator {

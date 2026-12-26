@@ -8,18 +8,18 @@ from pathlib import Path
 from typing import Any, BinaryIO, Self
 
 from deadduck.core.analyse import Analyser
+from deadduck.core.code import DECOMPILER, Code, all_code
 from deadduck.core.database import Database
-from deadduck.core.model import Appearance, Artefact, Case, JobState, Run
+from deadduck.core.model import Appearance, Artefact, Case, JobState
 from deadduck.core.overview import overview
 from deadduck.core.plugin import Manifest, built_in
 from deadduck.core.schedule import UNKNOWN, CaseLimits, Progress, Scheduler, only_one
 from deadduck.core.store import Store, StoreError, load_key
-from deadduck.core.verdict import Assessment, assess, latest_jobs
+from deadduck.core.verdict import Assessment, assess
 from deadduck.core.worker import Runner, WorkerError
 
 MB = 1024 * 1024
 WORKERS = 2
-DECOMPILER = "ghidra"
 
 UNLOCKING = ("archive", "office", "pdf")  # plugins that take passwords
 LOCKED = "password-protected"  # what they say about a file that they cannot open
@@ -140,17 +140,14 @@ class Workspace:
         *,
         report: Callable[[Progress], None] | None = None,
         stopped: Callable[[], bool] | None = None,
-    ) -> Run | None:
+    ) -> Code | None:
         """Turn one program back into code. Returns None if that did not get its turn."""
         artefact = self.readable(case, sha256)
         scheduler = Scheduler(
             self.db, self.analyser, self.plugins, report=report, stopped=stopped, workers=WORKERS
         )
         scheduler.run_one(case, artefact, DECOMPILER)
-        for job in latest_jobs(self.db, case.id):
-            if (job.artefact, job.plugin) == (sha256, DECOMPILER) and job.run_id is not None:
-                return self.db.run(job.run_id)
-        return None
+        return all_code(self.db, case.id).get(sha256)
 
     def missing_tool(self) -> str:
         """Why DeadDuck cannot analyse anything yet, or an empty text."""

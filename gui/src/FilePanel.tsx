@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { bytes, save } from "./api.ts";
 import { readable } from "./bytes.ts";
+import { Code } from "./Code.tsx";
 import { useAction, useAsk } from "./hooks.ts";
 import { Trouble } from "./parts.tsx";
 import { FindingList } from "./sections.tsx";
@@ -11,7 +12,12 @@ import { Viewer } from "./Viewer.tsx";
 
 const MAX_FACTS = 200_000;
 
-export function FilePanel(props: { view: CaseView; sha256: string; place: string[] }) {
+export function FilePanel(props: {
+  view: CaseView;
+  sha256: string;
+  place: string[];
+  onChange: () => void;
+}) {
   const { view, sha256, place } = props;
   const [run, { busy, error }] = useAction();
   const file = view.files.find((item) => item.sha256 === sha256);
@@ -58,6 +64,7 @@ export function FilePanel(props: { view: CaseView; sha256: string; place: string
         <h2>Findings in this file</h2>
         {findings.length ? <FindingList view={view} findings={findings} /> : <p>None.</p>}
       </section>
+      <Code view={view} sha256={sha256} onChange={props.onChange} />
       <Noted view={view} sha256={sha256} />
     </>
   );

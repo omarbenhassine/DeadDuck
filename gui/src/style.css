@@ -452,6 +452,13 @@ span.medium {
 .reasons li > a {
   display: block;
 }
+.functions {
+  max-height: 30rem;
+  overflow: auto;
+}
+.wanted {
+  width: min(100%, 22rem);
+}
 .gaps li {
   padding: 0.3rem 0 0.3rem 0.9rem;
   border-left: 3px solid var(--unknown);

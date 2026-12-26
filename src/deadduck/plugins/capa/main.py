@@ -30,6 +30,9 @@ def analyse(result: Result) -> None:
     result.facts["functions"] = len(
         report["meta"]["analysis"].get("layout", {}).get("functions", [])
     )
+    base = report["meta"]["analysis"].get("base_address", {})
+    if base.get("type") == "absolute":
+        result.facts["base"] = base["value"]  # the addresses of functions count from here
     result.facts["capabilities"] = [
         {"name": item.name, "group": item.namespace, "count": item.count} for item in found
     ]

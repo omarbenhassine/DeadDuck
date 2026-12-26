@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 from deadduck_bytes import is_dotnet
 from deadduck_plugin import MB, SAMPLE, Result, request
@@ -88,7 +89,7 @@ def collect(result: Result, listed: str, written: int) -> bool:
     ``written`` is how much code there is. Returns False if the list has no end.
     """
     whole = False
-    functions: list[tuple[int, list[int | str]]] = []
+    functions: list[list[Any]] = []  # address, size, place in the code, length, name
     failed = 0
     for row in (line.split("\t") for line in listed.split("\n")):
         if row[0] == "end" and len(row) == 6:
@@ -103,18 +104,17 @@ def collect(result: Result, listed: str, written: int) -> bool:
             if int(place) + int(length) > written:
                 break  # Ghidra was stopped before this one was saved
             failed += state == "failed"
-            functions.append(
-                (int(size), [int(address, 16) % 2**63, int(place), int(length), name[:MAX_NAME]])
-            )
+            entry = [int(address, 16) % 2**63, int(size), int(place), int(length), name[:MAX_NAME]]
+            functions.append(entry)
     if failed:
         result.incomplete(f"Ghidra could not read {failed} of {len(functions)} functions")
-    kept: list[list[int | str]] = []
+    kept: list[list[Any]] = []
     left = MAX_TEXT
-    for _, listing in sorted(functions, key=lambda item: -item[0])[:MAX_LISTED]:
-        left -= len(json.dumps(listing)) + 2
+    for entry in sorted(functions, key=lambda entry: -entry[1])[:MAX_LISTED]:
+        left -= len(json.dumps(entry)) + 2
         if left < 0:
             break
-        kept.append(listing)
+        kept.append(entry)
     result.facts["functions"] = sorted(kept)
     return whole
 
