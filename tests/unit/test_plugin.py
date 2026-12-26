@@ -2,9 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from deadduck.core.analyse import CEILING
 from deadduck.core.plugin import ManifestError, built_in, load_manifest, parse_manifest
-from deadduck.core.worker import Limits
+from deadduck.core.worker import CEILING, Limits
 
 GOOD = """
 name = "lnk-inspect"
