@@ -515,11 +515,13 @@ def test_only_known_files_are_served(tmp_path: Path) -> None:
     (tmp_path / "assets").mkdir()
     (tmp_path / "index.html").write_text("page")
     (tmp_path / "assets" / "a.js").write_text("script")
+    (tmp_path / "assets" / "b.woff2").write_text("font")
     (tmp_path / "assets" / "notes.txt").write_text("private")
     site = load_site(tmp_path)
     assert site["/"] == ("text/html; charset=utf-8", b"page")
     assert site["/assets/a.js"][0].startswith("text/javascript")
-    assert set(site) == {"/", "/assets/a.js"}
+    assert site["/assets/b.woff2"] == ("font/woff2", b"font")
+    assert set(site) == {"/", "/assets/a.js", "/assets/b.woff2"}
 
 
 def test_missing_interface_says_how_to_build_it(tmp_path: Path) -> None:

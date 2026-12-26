@@ -472,3 +472,17 @@ kind = "tool"
 licence = "Apache-2.0"
 use = "integrate"
 source = "https://github.com/skylot/jadx"
+
+[[component]]
+name = "chakra-petch"
+kind = "tool"
+licence = "OFL-1.1"
+use = "integrate"
+source = "https://github.com/m4rc1e/Chakra-Petch"
+
+[[component]]
+name = "ibm-plex"
+kind = "tool"
+licence = "OFL-1.1"
+use = "integrate"
+source = "https://github.com/IBM/plex"

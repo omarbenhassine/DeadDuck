@@ -53,6 +53,25 @@ test("the token does not stay in the address", async ({ page }) => {
   await expect(page.getByText("Drop suspicious files here")).toBeVisible();
 });
 
+test("the letters and signs come from DeadDuck itself", async ({ page }) => {
+  const others: string[] = [];
+  page.on("request", (request) => {
+    if (!request.url().startsWith(new URL(page.url()).origin)) others.push(request.url());
+  });
+  await open(page, "something evil");
+  await page.evaluate(() => document.fonts.ready);
+  const loaded = await page.evaluate(() =>
+    [...document.fonts].filter((font) => font.status === "loaded").map((font) => font.family),
+  );
+  expect(loaded.join()).toContain("Chakra Petch");
+  expect(loaded.join()).toContain("IBM Plex Sans");
+  expect(others).toEqual([]);
+  await expect(page.getByRole("link", { name: "DeadDuck" }).locator("img")).toHaveJSProperty(
+    "complete",
+    true,
+  );
+});
+
 plain("without the token there is nothing to see", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading")).toHaveText("Open DeadDuck from the terminal");

@@ -11,6 +11,7 @@ The offline installer that you build also holds a Debian base system, Python, Ja
 | anthropic | Apache-2.0 | no, downloaded from its own site | <https://github.com/anthropics/anthropic-sdk-python> |
 | capa-rules | Apache-2.0 | yes | <https://github.com/mandiant/capa-rules> |
 | cffi | MIT-0 | yes | <https://github.com/python-cffi/cffi> |
+| chakra-petch | OFL-1.1 | yes | <https://github.com/m4rc1e/Chakra-Petch> |
 | click | BSD-3-Clause | yes | <https://github.com/pallets/click> |
 | colorama | BSD-3-Clause | yes | <https://github.com/tartley/colorama> |
 | cryptography | Apache-2.0 | yes | <https://github.com/pyca/cryptography> |
@@ -25,6 +26,7 @@ The offline installer that you build also holds a Debian base system, Python, Ja
 | ghidra | Apache-2.0 | yes | <https://github.com/NationalSecurityAgency/ghidra> |
 | gvisor | Apache-2.0 | yes | <https://github.com/google/gvisor> |
 | humanize | MIT | yes | <https://github.com/python-humanize/humanize> |
+| ibm-plex | OFL-1.1 | yes | <https://github.com/IBM/plex> |
 | ilspycmd | MIT | yes | <https://github.com/icsharpcode/ILSpy> |
 | intervaltree | Apache-2.0 | yes | <https://github.com/chaimleib/intervaltree> |
 | jadx | Apache-2.0 | yes | <https://github.com/skylot/jadx> |

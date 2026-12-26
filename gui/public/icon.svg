@@ -1,8 +1,2 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <title>DeadDuck</title>
-  <rect width="32" height="32" rx="6" fill="#1f5f7a"/>
-  <path d="M5 20h22c0 4-4 7-9 7h-4c-5 0-9-3-9-7Z" fill="#fff"/>
-  <circle cx="11" cy="12" r="6" fill="#fff"/>
-  <path d="m8.5 9.500 4 4m0-4-4 4" stroke="#1f5f7a" stroke-width="1.600" stroke-linecap="round"/>
-  <path d="M16.500 11.500h6l-6 3Z" fill="#f0b35a"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <title>DeadDuck</title><path fill="#2a2c33" d="M2 0h10l4 4v10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"/><path fill="#f3ebe4" d="M3 9.500C3 5.500 5 3 8.300 3S14 5.500 14 8.500 12 13 9 13 3 12 3 9.500Z"/><path stroke="#17181b" stroke-width="1.100" d="m5.200 5.700 2.200 2.200m0-2.200L5.200 7.900m4.200-1.200 2.200 2.200m0-2.200L9.400 8.900"/><path fill="#fe9814" d="M1.300 11.200c1.500-.2 2.700-2 4.400-2s2.900 1.500 4.600 2.300c0 1.100-.9 1.500-2 1.300-1.300-.3-2.300-.5-3.600-.3-1.400.2-3.200.2-3.400-1.300Z"/></svg>

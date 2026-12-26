@@ -39,12 +39,14 @@ TYPES = {
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
 }
 _REPORT_STYLE = base64.b64encode(hashlib.sha256(report.STYLE.encode()).digest()).decode()
 HEADERS = {
     # The page may use only its own files. A report is shown in a frame that has no scripts.
     "Content-Security-Policy": (
         "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self';"
+        " font-src 'self';"
         f" style-src 'self' 'sha256-{_REPORT_STYLE}'; frame-src blob:; base-uri 'none';"
         " form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script';"
         " trusted-types 'none'"

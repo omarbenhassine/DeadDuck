@@ -4,13 +4,13 @@ import { Behaviour } from "./Behaviour.tsx";
 import { FilePanel } from "./FilePanel.tsx";
 import { useAction, useAsk, useMe, useTitle } from "./hooks.ts";
 import { People } from "./People.tsx";
-import { ProgressBar, Trouble, working } from "./parts.tsx";
+import { ProgressBar, SeverityMark, Trouble, working } from "./parts.tsx";
 import { Report } from "./Report.tsx";
 import { Suggestions } from "./Suggestions.tsx";
 import { Addresses, Checks, Findings, LeftOut, Reasons, Related } from "./sections.tsx";
 import { caseName, many, moment, printable, RESULTS, size } from "./text.ts";
 import { rows } from "./tree.ts";
-import type { CaseView, Progress } from "./types.ts";
+import type { CaseView, Progress, Severity } from "./types.ts";
 
 const MAX_TREE = 2000;
 
@@ -137,8 +137,8 @@ function Pane(props: {
 
 function Tree({ view, chosen }: { view: CaseView; chosen: string }) {
   const all = rows(view.files);
-  const strongest = new Map<string, string>();
-  for (const level of ["low", "medium", "high"]) {
+  const strongest = new Map<string, Severity>();
+  for (const level of ["low", "medium", "high"] as const) {
     for (const item of view.findings) if (item.severity === level) strongest.set(item.file, level);
   }
   return (
@@ -150,11 +150,7 @@ function Tree({ view, chosen }: { view: CaseView; chosen: string }) {
               href={`#/case/${view.case.id}/file/${file.sha256}`}
               aria-current={file.sha256 === chosen ? "true" : undefined}
             >
-              <span className={`mark ${strongest.get(file.sha256) ?? ""}`}>
-                {strongest.has(file.sha256) ? (
-                  <span className="unseen">{strongest.get(file.sha256)} severity: </span>
-                ) : null}
-              </span>
+              <Strongest level={strongest.get(file.sha256)} />
               <span className="name">{printable(place.name, 80) || "no name"}</span>
               <span className="soft">
                 {file.type ?? "not identified"}, {size(file.size)}
@@ -168,6 +164,11 @@ function Tree({ view, chosen }: { view: CaseView; chosen: string }) {
       <LeftOut count={all.length - MAX_TREE} />
     </nav>
   );
+}
+
+/** How bad the worst finding in a file is. */
+function Strongest({ level }: { level: Severity | undefined }) {
+  return level ? <SeverityMark level={level} quiet /> : null;
 }
 
 /** What is running, and what the analyst can do about the case. */
