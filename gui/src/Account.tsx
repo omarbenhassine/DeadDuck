@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import { signInAs, signOut } from "./api.ts";
+import { Front } from "./Front.tsx";
 import { useAction, useMe, useTitle } from "./hooks.ts";
 import { Trouble } from "./parts.tsx";
 
@@ -9,7 +10,7 @@ const SHORTEST = 15; // the server refuses what is shorter
 export function SignIn({ onDone }: { onDone: (name: string) => void }) {
   const [withCode, setWithCode] = useState(false);
   return (
-    <main className="signed-out">
+    <Front>
       <h1>{withCode ? "Choose a password" : "Sign in to DeadDuck"}</h1>
       {withCode ? <Code onDone={onDone} /> : <Password onDone={onDone} />}
       <p>
@@ -17,7 +18,7 @@ export function SignIn({ onDone }: { onDone: (name: string) => void }) {
           {withCode ? "I have a password already" : "I have a code and no password yet"}
         </button>
       </p>
-    </main>
+    </Front>
   );
 }
 
@@ -67,20 +68,22 @@ export function Account() {
   };
   return (
     <>
-      <h1>{me.name}</h1>
-      <section>
-        <p>
-          {me.role === "reader"
-            ? "You can read the cases that others share with you."
-            : "You can open cases, and work on those that others share with you."}
-        </p>
+      <div className="heading">
+        <div>
+          <h1>{me.name}</h1>
+          <p className="soft">
+            {me.role === "reader"
+              ? "You can read the cases that others share with you."
+              : "You can open cases, and work on those that others share with you."}
+          </p>
+        </div>
         <button type="button" onClick={signOut}>
           Sign out
         </button>
-      </section>
-      <section>
+      </div>
+      <section className="card">
         <h2>Change your password</h2>
-        <p>This signs you out everywhere else.</p>
+        <p className="soft">This signs you out everywhere else.</p>
         <Asked action="Change it" send={change}>
           <input type="text" hidden readOnly autoComplete="username" value={me.name} />
           <Secret label="Password now" value={password} onChange={setPassword} />

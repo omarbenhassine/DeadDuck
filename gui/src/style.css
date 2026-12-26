@@ -227,12 +227,56 @@ progress {
   flex: 1;
   min-width: 0;
 }
-.signed-out {
-  max-width: 40rem;
-  padding-top: 5rem;
+.front {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.front main {
+  align-self: center;
+  width: 100%;
+  max-width: 32rem;
+  margin: 0;
+  padding: 2rem 4.5rem;
+}
+.poster {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1.5rem;
+  padding: 2rem;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+.poster img {
+  max-width: 100%;
+  height: auto;
+}
+.poster .wordmark {
+  width: min(100%, 22rem);
+  height: auto;
+}
+.poster p {
+  margin: 0;
+  color: var(--soft);
+  letter-spacing: 0.2em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.card {
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
 }
 
 /* Accounts */
+.stacked .trouble::first-letter {
+  text-transform: uppercase;
+}
+.people td {
+  vertical-align: middle;
+}
 .stacked {
   display: grid;
   justify-items: start;
@@ -1229,6 +1273,27 @@ details h3 {
   }
 }
 @media (max-width: 56rem) {
+  .front {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .front main {
+    align-self: start;
+    justify-self: center;
+    padding: 1.5rem 1rem;
+  }
+  .poster {
+    gap: 0.75rem;
+    padding: 1.25rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .poster img {
+    width: 11rem;
+  }
+  .poster .wordmark {
+    width: 12rem;
+  }
   main,
   .top {
     padding-inline: 1rem;

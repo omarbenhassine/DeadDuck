@@ -435,6 +435,7 @@ def test_related_cases_and_search(desk: Desk) -> None:
     assert (relation["case"], relation["strength"]) == (1, "strong")
     found = desk.ask("GET", "/search?text=second")
     assert {row["case"] for row in found["found"]} == {2}
+    assert found["cases"] == [{"id": 2, "title": "second.txt", "verdict": "no-threat-found"}]
     assert not found["more"]
 
 
