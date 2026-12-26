@@ -4,12 +4,14 @@ import io
 import json
 import os
 import sys
+import webbrowser
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
 from deadduck import __version__
+from deadduck.api.server import Server
 from deadduck.cli import main as cli
 from deadduck.cli import show
 from deadduck.core.analyse import Analyser
@@ -333,8 +335,8 @@ def test_gui_prints_its_address_and_stops(desk: Desk, monkeypatch: pytest.Monkey
     def stop(server: Any) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(cli.Server, "serve_forever", stop)
-    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    monkeypatch.setattr(Server, "serve_forever", stop)
+    monkeypatch.setattr(webbrowser, "open", opened.append)
     code, printed = desk.run("gui")
     assert code == 0
     assert "DeadDuck is open at http://127.0.0.1:" in printed
