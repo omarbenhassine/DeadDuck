@@ -2,6 +2,7 @@
 
 import os
 import platform
+import re
 import shutil
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -13,6 +14,7 @@ from deadduck.core.worker import Limits, Runner, WorkerError
 
 GB = 1024**3
 DISK, MEMORY = 5, 8  # GB
+MOUNTS = Path("/proc/self/mounts")
 
 
 @dataclass(frozen=True)
@@ -27,10 +29,7 @@ class Check:
 def examine(home: Path, plugins: list[Manifest], runner: Runner) -> Iterator[Check]:
     system = platform.system()
     yield Check("Linux", system == "Linux", platform.platform(), "Use Linux, or WSL2 on Windows")
-    free = shutil.disk_usage(home).free / GB
-    yield Check(
-        "Disk space", free >= DISK, f"{free:.0f} GB free", f"Free at least {DISK} GB", False
-    )
+    yield _disk_space(home)
     memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / GB
     yield Check(
         "Memory",
@@ -59,6 +58,40 @@ def examine(home: Path, plugins: list[Manifest], runner: Runner) -> Iterator[Che
     ready = next((plugin for plugin in plugins if plugin not in missing), None)
     if ready is not None:
         yield _isolation(ready, runner)
+
+
+def _disk_space(home: Path) -> Check:
+    """How much can still be written.
+
+    On Windows, Linux keeps its files in one large file on a Windows drive. It believes that it has
+    a disk of its own of about 1 TB, however full that drive is.
+    """
+    free = shutil.disk_usage(home).free / GB
+    detail, fix = f"{free:.0f} GB free", f"Free at least {DISK} GB"
+    if "microsoft" not in platform.release().lower():
+        return Check("Disk space", free >= DISK, detail, fix, False)
+    try:
+        windows = shutil.disk_usage(_windows_drive()).free / GB
+    except OSError:
+        detail = f"Linux says {detail}, but the free space of Windows could not be read"
+        fix = f"Look in File Explorer whether the drive that holds Linux has {DISK} GB free"
+        return Check("Disk space", False, detail, fix, False)
+    if windows < free:
+        free = windows
+        detail = f"{free:.0f} GB free on the Windows drive C:, which normally holds Linux's files"
+        fix += " on C:. If you moved Linux to another drive, look at that one"
+    return Check("Disk space", free >= DISK, detail, fix, False)
+
+
+def _windows_drive() -> Path:
+    """Where Linux shows the Windows drive C:, on which Windows puts Linux unless told otherwise."""
+    for line in MOUNTS.read_text(encoding="utf-8", errors="replace").splitlines():
+        source, folder, kind, *_ = line.split(" ")
+        # The newer way to share drives does not always name them, but keeps the usual folder.
+        shared = kind in ("9p", "virtiofs") and folder.endswith("/c")
+        if shared or source.upper().startswith("C:"):
+            return Path(re.sub(r"\\([0-7]{3})", lambda code: chr(int(code[1], 8)), folder))
+    raise FileNotFoundError("Linux does not show the drive C:")
 
 
 def _isolation(plugin: Manifest, runner: Runner) -> Check:
