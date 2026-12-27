@@ -38,9 +38,9 @@ def listen(port: int) -> None:
     tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     tcp.bind(("0.0.0.0", port))  # noqa: S104 - meant to be found
-    tcp.listen(16)
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     udp.bind(("0.0.0.0", port))  # noqa: S104 - meant to be found
+    tcp.listen(16)  # last, so that whoever gets through over TCP finds UDP ready too
     threading.Thread(target=_answer_udp, args=(udp,), daemon=True).start()
     say(f"Waiting on port {port}. Stop with Ctrl-C.")
     try:
