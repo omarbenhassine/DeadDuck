@@ -2,7 +2,11 @@
 
 DeadDuck itself is under the MIT licence. `components.toml` lists everything it builds on, and this page is made from it by `tools/check_components.py --write`.
 
-The offline installer that you build also holds a Debian base system, Python, Java and 7-Zip. Some of these have conditions for passing copies on, such as offering source code. You may use the installer inside your own organisation. Check the licences before you give it to anyone else. Each image keeps the licences of its Debian packages in `/usr/share/doc`.
+The offline installer also holds a Debian base system, Python, Java and 7-Zip. You may use it inside your own organisation. Some parts, such as those under the GPL and the LGPL, have conditions for passing copies on. If you give the installer to anyone else, offer their source code with it. `tools/make_sources.py` collects that in one file.
+
+Each analysis tool keeps the licences of its parts: those of Debian packages in `/usr/share/doc`, those of Python packages next to the package, and most others in `/usr/share/licenses`. The packed Python has them in its folder `licences`.
+
+This list names what DeadDuck uses directly. Ghidra, jadx, YARA-X, LIEF and some others have more libraries built into them, and not every one of those was checked.
 
 | Component | Licence | Part of DeadDuck | Source |
 |---|---|---|---|
@@ -30,7 +34,10 @@ The offline installer that you build also holds a Debian base system, Python, Ja
 | ilspycmd | MIT | yes | <https://github.com/icsharpcode/ILSpy> |
 | intervaltree | Apache-2.0 | yes | <https://github.com/chaimleib/intervaltree> |
 | jadx | Apache-2.0 | yes | <https://github.com/skylot/jadx> |
+| javahelp | GPL-2.0-only WITH Classpath-exception-2.0 | no, downloaded from its own site | <https://central.sonatype.com/artifact/javax.help/javahelp/2.0.05> |
+| jgrapht | LGPL-2.1-or-later OR EPL-2.0 | no, downloaded from its own site | <https://github.com/jgrapht/jgrapht/tree/jgrapht-1.5.1> |
 | lief | Apache-2.0 | yes | <https://github.com/lief-project/LIEF> |
+| logback | EPL-2.0 OR LGPL-2.1-only | no, downloaded from its own site | <https://github.com/qos-ch/logback/blob/v_1.5.38/LICENSE.txt> |
 | lzallright | MIT | yes | <https://github.com/vlaci/lzallright> |
 | magika | Apache-2.0 | yes | <https://github.com/google/magika> |
 | markdown-it-py | MIT | yes | <https://github.com/executablebooks/markdown-it-py> |

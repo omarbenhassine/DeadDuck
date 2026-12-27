@@ -102,11 +102,17 @@ def page(components: list[dict[str, Any]]) -> str:
         "DeadDuck itself is under the MIT licence. `components.toml` lists everything it builds on,"
         " and this page is made from it by `tools/check_components.py --write`.",
         "",
-        "The offline installer that you build also holds a Debian base system, Python, Java and"
-        " 7-Zip. Some of these have conditions for passing copies on, such as offering source"
-        " code. You may use the installer inside your own organisation. Check the licences before"
-        " you give it to anyone else. Each image keeps the licences of its Debian packages in"
-        " `/usr/share/doc`.",
+        "The offline installer also holds a Debian base system, Python, Java and 7-Zip. You may use"
+        " it inside your own organisation. Some parts, such as those under the GPL and the LGPL,"
+        " have conditions for passing copies on. If you give the installer to anyone else, offer"
+        " their source code with it. `tools/make_sources.py` collects that in one file.",
+        "",
+        "Each analysis tool keeps the licences of its parts: those of Debian packages in"
+        " `/usr/share/doc`, those of Python packages next to the package, and most others in"
+        " `/usr/share/licenses`. The packed Python has them in its folder `licences`.",
+        "",
+        "This list names what DeadDuck uses directly. Ghidra, jadx, YARA-X, LIEF and some others"
+        " have more libraries built into them, and not every one of those was checked.",
         "",
         "| Component | Licence | Part of DeadDuck | Source |",
         "|---|---|---|---|",

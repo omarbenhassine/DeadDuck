@@ -1,5 +1,6 @@
 """Plugin manifests: what a plugin is, what it accepts and what it asks for."""
 
+import os
 import re
 import tomllib
 from dataclasses import dataclass, field, fields
@@ -12,6 +13,7 @@ from deadduck.core.worker import Limits
 
 SUPPORTED_CONTRACTS = (1,)  # the current major version, and the previous one once there is one
 PRODUCTS = frozenset({"type", "facts", "finding", "indicator", "artefact", "event"})
+OPTIONAL = "DEADDUCK_OPTIONAL"
 LEVELS = frozenset({"L0", "L1", "L2", "L4"})
 NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
@@ -35,6 +37,7 @@ class Manifest:
     limits: Limits = field(default_factory=Limits)
     slow: bool = False  # runs after the first verdict
     on_request: bool = False  # runs only on files that the analyst names, and is not a check
+    optional: bool = False  # off unless the setting below names it, and not in the installer
 
     @property
     def image(self) -> str:
@@ -59,6 +62,12 @@ def built_in() -> list[tuple[Manifest, Path]]:
     return [(load_manifest(path), path.parent) for path in sorted(root.glob("*/plugin.toml"))]
 
 
+def switched_on() -> list[Manifest]:
+    """The built-in plugins without the optional ones, unless DEADDUCK_OPTIONAL names them."""
+    chosen = {name.strip() for name in os.environ.get(OPTIONAL, "").split(",")}
+    return [plugin for plugin, _ in built_in() if not plugin.optional or plugin.name in chosen]
+
+
 def load_manifest(path: Path) -> Manifest:
     try:
         return parse_manifest(path.read_text(encoding="utf-8"))
@@ -74,7 +83,7 @@ def parse_manifest(text: str) -> Manifest:
     known = {item.name for item in fields(Manifest)} | {"network"}
     if unknown := sorted(set(table) - known):
         raise ManifestError(f"unknown setting: {', '.join(unknown)}")
-    if missing := sorted(known - set(table) - {"limits", "slow", "on_request"}):
+    if missing := sorted(known - set(table) - {"limits", "slow", "on_request", "optional"}):
         raise ManifestError(f"missing setting: {', '.join(missing)}")
 
     contract = _typed(table, "contract", int)
@@ -104,6 +113,7 @@ def parse_manifest(text: str) -> Manifest:
         limits=_limits(_typed(table, "limits", dict) if "limits" in table else {}),
         slow=_typed(table, "slow", bool) if "slow" in table else False,
         on_request=_typed(table, "on_request", bool) if "on_request" in table else False,
+        optional=_typed(table, "optional", bool) if "optional" in table else False,
     )
 
 

@@ -6,6 +6,7 @@ level = "L2"
 licence = "MIT"
 produces = ["facts", "finding", "artefact"]
 network = "none"
+optional = true
 command = ["python", "-I", "-m", "deadduck.plugins.firmware.main"]
 
 [limits]

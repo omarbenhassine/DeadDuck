@@ -26,6 +26,7 @@ network = "none"                  # nothing else is allowed
 command = ["python", "-I", "/plugin/example.py"]
 slow = false                      # optional: run after the quick checks
 on_request = false                # optional: run only on a file that the analyst names
+optional = false                  # optional: off unless DEADDUCK_OPTIONAL names the plugin
 
 [limits]                          # optional: these are the defaults
 seconds = 60

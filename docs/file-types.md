@@ -40,6 +40,15 @@ The code is Ghidra's best guess, not the original source. It is there for you to
 
 For Android, give it the whole app and not only one `classes.dex`. You then get a list of classes, with those of common libraries last. Apps above 200 MB are not taken apart.
 
+## Firmware is off
+
+The check for firmware is experimental, so it is off and not in the installer. Without it, DeadDuck says that no detailed check exists for such a file. To use it, build the installer with it, and set `DEADDUCK_OPTIONAL` whenever you start DeadDuck:
+
+```sh
+uv run python tools/make_bundle.py --with firmware
+DEADDUCK_OPTIONAL=firmware deadduck scan router.bin
+```
+
 ## What is not read yet
 
 - Firmware that its maker encrypted, firmware packed with LZ4 or Zstandard outside SquashFS, and firmware as text (Intel HEX). Images above 256 MB are not taken apart
