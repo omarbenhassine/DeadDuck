@@ -10,7 +10,7 @@ from typing import Any, BinaryIO, Self
 from deadduck.core.analyse import Analyser
 from deadduck.core.code import DECOMPILERS, Code, all_code
 from deadduck.core.database import Database
-from deadduck.core.model import Appearance, Artefact, Case, JobState, Run
+from deadduck.core.model import Artefact, Case, JobState, Run
 from deadduck.core.overview import overview
 from deadduck.core.plugin import Manifest, switched_on
 from deadduck.core.postgres import address_in, connector, owner_of
@@ -19,7 +19,7 @@ from deadduck.core.sigma_draft import SigmaDraft
 from deadduck.core.sigma_draft import draft as draft_rules
 from deadduck.core.store import Store, StoreError, load_key
 from deadduck.core.verdict import Assessment, assess, latest_jobs
-from deadduck.core.worker import Runner, WorkerError
+from deadduck.core.worker import DockerError, Runner, WorkerError
 from deadduck.core.yara_draft import Drafter, YaraDraft
 
 MB = 1024 * 1024
@@ -83,23 +83,21 @@ class Workspace:
                 artefact = self.store.add(source, left)
                 left -= artefact.size
                 taken.append((name.encode(errors="replace").decode(), artefact))
+            more = f" and {len(taken) - 1} more" if len(taken) > 1 else ""
+            return self.db.create_case(title or taken[0][0] + more, taken)
         except BaseException:
             for _, artefact in taken:
                 if self.db.artefact(artefact.sha256) is None:
                     with suppress(StoreError):
                         self.store.remove(artefact.sha256)
             raise
-        more = f" and {len(taken) - 1} more" if len(taken) > 1 else ""
-        case = self.db.create_case(title or taken[0][0] + more)
-        for name, artefact in taken:
-            self.db.add_artefact(case.id, artefact, Appearance(artefact.sha256, name))
-        return case
 
     def scan(
         self,
         case: Case,
         *,
         slow: bool,
+        again: bool = False,
         limits: CaseLimits | None = None,
         options: Mapping[str, Mapping[str, Any]] | None = None,
         report: Callable[[Progress], None] | None = None,
@@ -108,6 +106,7 @@ class Workspace:
         """Run what is left to do in a case, then judge it and save the verdict if it changed.
 
         A file that is locked is tried again with the passwords found elsewhere in the case.
+        With ``again``, checks that failed earlier are tried once more.
         """
         tried = None
         while (passwords := self._found_passwords(case)) != tried:
@@ -122,8 +121,9 @@ class Workspace:
                 report=report,
                 stopped=stopped,
             )
-            if not scheduler.run(case, slow=slow):
+            if not scheduler.run(case, slow=slow, again=again):
                 break
+            again = False
         assessment = assess(self.db, case.id, self.plugins)
         earlier = self.db.verdicts(case.id)
         new = assessment.verdict
@@ -187,6 +187,8 @@ class Workspace:
         for plugin in self.plugins:
             try:
                 self.analyser.settings(plugin)
+            except DockerError as error:
+                return str(error)
             except WorkerError as error:
                 return f"the {plugin.name} plugin is not ready ({error}). Run: deadduck doctor"
         return ""

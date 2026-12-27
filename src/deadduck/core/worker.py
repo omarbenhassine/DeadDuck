@@ -5,6 +5,7 @@ the worker, and refuses to read more than the limits allow. It never interprets 
 """
 
 import json
+import re
 import struct
 import subprocess
 import threading
@@ -25,6 +26,9 @@ MAX_NAME = 4096
 MAX_LOG = 64 * 1024
 FRAME = struct.Struct(">cQ")
 APPARMOR_PROFILE = "deadduck-worker"
+MISSING = "Docker is not installed, or not on the PATH"
+OFF = "Docker is not running. Start it, for example with: sudo systemctl start docker"
+NOT_RUNNING = re.compile(r"failed to connect to the docker API|Cannot connect to the Docker daemon")
 GRACE = 10
 """How many seconds later than here the time limit ends a worker that nobody watches any more."""
 
@@ -63,6 +67,10 @@ class WorkerResult:
 
 class WorkerError(Exception):
     """Workers cannot run at all, for example because Docker is missing."""
+
+
+class DockerError(WorkerError):
+    """Docker is missing, is not running or does not answer."""
 
 
 class WorkerStopped(Exception):
@@ -108,10 +116,12 @@ class Runner:
                 [self._docker, *arguments], capture_output=True, text=True, timeout=60
             )
         except FileNotFoundError:
-            raise WorkerError("Docker is not installed, or not on the PATH") from None
+            raise DockerError(MISSING) from None
         except subprocess.TimeoutExpired:
-            raise WorkerError("Docker is not responding") from None
+            raise DockerError("Docker does not answer. Restart it, and try again") from None
         if done.returncode != 0:
+            if NOT_RUNNING.search(done.stderr):
+                raise DockerError(OFF)
             raise WorkerError(f"Docker reported: {done.stderr.strip()[-500:]}")
         return done.stdout.strip()
 
@@ -171,9 +181,12 @@ class Runner:
                     stderr=subprocess.PIPE,
                 )
             except FileNotFoundError:
-                raise WorkerError("Docker is not installed, or not on the PATH") from None
+                raise DockerError(MISSING) from None
             session = _Session(process, lambda: self._kill(name), limits, started, self._stop)
-            return session.run(sample, keep)
+            result = session.run(sample, keep)
+        if result.outcome is Outcome.FAILED:
+            self.version()  # raises DockerError if Docker itself stopped, not the file
+        return result
 
     def _kill(self, name: str) -> None:
         with suppress(WorkerError):  # It may have stopped by itself already.

@@ -6,7 +6,7 @@ The statements must work in SQLite and in PostgreSQL. See deadduck.core.connecti
 import json
 import re
 from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, contextmanager, suppress
 from datetime import datetime
 from pathlib import Path
 from typing import Self
@@ -83,10 +83,12 @@ class Database:
         self._db.begin()
         try:
             yield
+            self._db.execute("COMMIT")
         except BaseException:
-            self._db.execute("ROLLBACK")
+            # On a full disk, SQLite may have done this already. The first error is what matters.
+            with suppress(Exception):
+                self._db.execute("ROLLBACK")
             raise
-        self._db.execute("COMMIT")
 
     @property
     def version(self) -> int:
@@ -101,12 +103,15 @@ class Database:
 
     # Cases and artefacts
 
-    def create_case(self, title: str) -> Case:
+    def create_case(self, title: str, files: Iterable[tuple[str, Artefact]] = ()) -> Case:
+        """Add a case with these named files, all or nothing."""
         created = now()
         with self._change():
             number = self._insert(
                 "INSERT INTO cases (title, created) VALUES (?, ?)", title, created.isoformat()
             )
+            for name, artefact in files:
+                self._add_artefact(number, artefact, Appearance(artefact.sha256, name))
         return Case(number, title, created)
 
     def case(self, case_id: int) -> Case | None:
@@ -171,12 +176,15 @@ class Database:
         if appearance.artefact != artefact.sha256:
             raise ValueError("the appearance describes a different artefact")
         with self._change():
-            self._insert_artefact(artefact)
-            added = self._db.execute(
-                "INSERT INTO appearances (case_id, artefact, name, parent, how)"
-                " VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-                (case_id, artefact.sha256, appearance.name, appearance.parent, appearance.how),
-            )
+            return self._add_artefact(case_id, artefact, appearance)
+
+    def _add_artefact(self, case_id: int, artefact: Artefact, appearance: Appearance) -> bool:
+        self._insert_artefact(artefact)
+        added = self._db.execute(
+            "INSERT INTO appearances (case_id, artefact, name, parent, how)"
+            " VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            (case_id, artefact.sha256, appearance.name, appearance.parent, appearance.how),
+        )
         return added.rowcount == 1
 
     def set_type(self, sha256: str, kind: str) -> None:
@@ -786,6 +794,18 @@ class Database:
             self._db.execute(
                 "UPDATE jobs SET state = ?, reason = '' WHERE case_id = ? AND state = ?",
                 (new, case_id, old),
+            )
+
+    def retry_jobs(self, case_id: int, plugins: Iterable[str]) -> None:
+        """Put the jobs of these plugins that failed or ran out of time back on the list."""
+        names = list(plugins)
+        with self._change():
+            self._db.execute(
+                "UPDATE jobs SET state = 'waiting', attempts = 0, run_id = NULL"  # noqa: S608
+                " WHERE case_id = ? AND state = 'done'"
+                f" AND plugin IN ({_marks(names)})"
+                " AND run_id IN (SELECT id FROM runs WHERE outcome IN ('failed', 'timed-out'))",
+                (case_id, *names),
             )
 
     def hold_job(self, job: Job, reason: str) -> None:
