@@ -54,9 +54,32 @@ See also the [threat model](threat-model.md).
 
 `tools/scan_images.py` compares what is in every image with the public list of known flaws. It runs every week on GitHub.
 
-On 27 December 2026 it found 222 known flaws in 26 images. 6 are critical, and Debian has a fix for none of them yet. 14 of the 222 have a fix, and none of those is critical. Most sit in Debian's basic packages, which every image has. Whether a sample could use any of them was not examined. If one could, the walls around the worker still stand.
+On 27 December 2026 the images moved from Debian 12 to Debian 13:
 
-The scan does not see tools that are plain files: gVisor's own code, 7-Zip, Ghidra, ILSpy, and the Java and .NET runtimes. Their new versions have to be watched by hand.
+| | Debian 12 | Debian 13 |
+|---|---|---|
+| Known flaws in 26 images | 222 | 139 |
+| Critical | 6 | 3 |
+| High | 53 | 39 |
+| With a fix | 14 | 8 |
+
+Every fix that Debian 13 offered that day is installed. The 8 flaws with a fix sit in other parts. 6 are in the Go library inside gVisor, whose newest version (26 December 2026) still has the old library. 2 are one flaw in Guava, a Java library that Ghidra and jadx bring along.
+
+The same flaw counts once for each package version that has it. So the 3 critical and 39 high ones are 33 different flaws. This is where they sit, and what a sample would need to use them. It was checked by searching the images and DeadDuck's code, not by attacking them.
+
+| Part | Critical and high | Could a sample reach it? |
+|---|---|---|
+| Perl | 5 | No way found. The modules with the flaws are not in the images, and no analyser starts Perl |
+| SQLite | 8 | No way found. No analyser uses Python's SQLite |
+| glibc | 6 | No way found. They need another flaw first, the program `ldd`, a language setting that DeadDuck fixes, or C's search patterns, which no analysis tool uses |
+| util-linux, PAM, acl, attr, ncurses | 10 | No way found. They are in tools for administrators, which no analyser starts |
+| OpenSSL | 1 | No way found. It is in the check of a certificate chain, which no analyser does with this library |
+| C++ library (GCC) | 2 | Not ruled out. Some tools use this library, and whether they use the parts with the flaws is unknown |
+| Guava | 1 | Not ruled out. It needs a stored Java object from the sample. Whether Ghidra or jadx ever reads one is unknown |
+
+If a sample could use one of them, the walls around the worker would still stand.
+
+The scan does not see tools that are plain files: gVisor's own code, 7-Zip, Ghidra, ILSpy, and the Java and .NET runtimes. It also misses libraries that a tool has built in, such as the SQLite 3.53.1 inside ONNX Runtime, which the `identify` image uses. Their new versions have to be watched by hand.
 
 ## When something breaks
 
