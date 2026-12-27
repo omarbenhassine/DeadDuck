@@ -1,0 +1,33 @@
+name: Known flaws
+
+# Builds every analysis image and compares what is in it with the list of known flaws. Once a week,
+# because new flaws become known in parts that did not change. GitHub mails the owner if it fails.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/scan_images.py
+      - tools/accepted_flaws.toml
+      - src/deadduck/worker_image/Dockerfile
+      - .github/workflows/known-flaws.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: known-flaws-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - run: uv run python tools/scan_images.py --build --summary "$GITHUB_STEP_SUMMARY"

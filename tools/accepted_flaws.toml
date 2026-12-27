@@ -1,0 +1,7 @@
+# Critical flaws that cannot do harm in DeadDuck, although a fix exists. Each needs a reason, and a
+# date after which tools/scan_images.py reports it again.
+#
+# [[flaw]]
+# name = "CVE-2026-0000"
+# reason = "Only the server part is affected, and no image starts it."
+# until = 2026-12-31
