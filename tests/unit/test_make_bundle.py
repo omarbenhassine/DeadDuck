@@ -1,10 +1,12 @@
 import hashlib
+from email.message import Message
 from pathlib import Path
+from urllib.error import HTTPError
 
 import pytest
 
 import make_bundle
-from make_bundle import fetch, packed, slim
+from make_bundle import fetch, opened, packed, slim
 from make_sources import OTHERS, page, sha256_sums
 
 
@@ -24,6 +26,30 @@ def test_a_download_that_is_not_the_expected_file_is_refused(tmp_path: Path) -> 
     with pytest.raises(SystemExit, match="not the file that was expected"):
         fetch(source.as_uri(), "0" * 64, target)
     assert not target.exists()
+
+
+def test_a_busy_site_gets_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    waited: list[float] = []
+    answers = iter([(429, "40"), (503, ""), (200, "")])
+
+    def answer(address: str, timeout: int) -> str:
+        code, wait = next(answers)
+        if code != 200:
+            headers = Message()
+            headers["Retry-After"] = wait
+            raise HTTPError(address, code, "busy", headers, None)
+        return "content"
+
+    monkeypatch.setattr("urllib.request.urlopen", answer)
+    monkeypatch.setattr("time.sleep", waited.append)
+    assert opened("https://example.com/a") == "content"
+    assert waited == [40, 30]
+    answers = iter([(429, "3600")])
+    with pytest.raises(SystemExit, match="come back in 3600 seconds"):
+        opened("https://example.com/a")
+    answers = iter([(404, "")])
+    with pytest.raises(SystemExit, match="404"):
+        opened("https://example.com/a")
 
 
 def test_the_packed_python_must_have_the_parts_that_are_left_out(
