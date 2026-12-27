@@ -24,6 +24,7 @@ def leave_no_room(workspace: Workspace, pages: int = 0) -> None:
     workspace.db._db.execute(f"PRAGMA max_page_count = {used + pages}")
 
 
+@pytest.mark.sqlite
 @pytest.mark.parametrize("pages", [0, 1, 2, 5, 10])
 def test_a_case_is_taken_in_whole_or_not_at_all(workspace: Workspace, pages: int) -> None:
     files = [(f"{number}" * 900, io.BytesIO(bytes([number]))) for number in range(100)]
@@ -41,6 +42,7 @@ def test_a_case_is_taken_in_whole_or_not_at_all(workspace: Workspace, pages: int
     assert workspace.db.count_files(case.id) == 100
 
 
+@pytest.mark.sqlite
 def test_the_database_works_on_after_the_disk_was_full(workspace: Workspace) -> None:
     leave_no_room(workspace)
     for _ in range(2):  # the second time shows that no transaction was left open
@@ -55,6 +57,7 @@ def test_an_empty_case_is_never_called_checked(workspace: Workspace) -> None:
     assert workspace.overview(case)["summary"]["not_checked"] == ["there is no file in this case"]
 
 
+@pytest.mark.sqlite
 def test_a_damaged_database_says_what_to_do(tmp_path: Path) -> None:
     (tmp_path / "cases.db").write_bytes(b"not a database, but long enough to look at " * 100)
     with pytest.raises(sqlite3.Error) as caught:

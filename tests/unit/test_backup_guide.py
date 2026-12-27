@@ -68,6 +68,7 @@ def fill(folder: Path) -> None:
         workspace.db.finish_job(job, run, "text/plain", [])
 
 
+@pytest.mark.sqlite
 @pytest.mark.parametrize("used_before", [False, True])
 def test_a_case_and_its_evidence_open_on_another_computer(
     tmp_path: Path, used_before: bool
