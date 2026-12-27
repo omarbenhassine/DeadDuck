@@ -168,7 +168,8 @@ DeadDuck does not run samples itself. It can [send one to your own CAPEv2 sandbo
 
 | To do this | Read |
 |---|---|
-| Install, update and use the commands | [Quick start](docs/quick-start.md) |
+| Install and update DeadDuck | [Quick start](docs/quick-start.md) |
+| Look up a command, or call it from a script | [Command line guide](docs/cli.md) |
 | Back up your cases, and restore them | [Back up and restore](docs/backup.md) |
 | Understand a result | [What DeadDuck tells you](docs/verdicts.md) and [file types](docs/file-types.md) |
 | Run samples in a sandbox | [Sandbox](docs/sandbox.md) and [lab setup](docs/lab.md) |
