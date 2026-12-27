@@ -1,6 +1,6 @@
 # 4. Launch as a free evidence workspace, without a verdict
 
-Status: accepted, except the points marked "proposed". Date: 2026-12-27.
+Status: accepted. Date: 2026-12-27.
 
 ## Decision
 
@@ -8,11 +8,11 @@ Status: accepted, except the points marked "proposed". Date: 2026-12-27.
 - The beta shows evidence, the next step and what was not checked. It gives no verdict, such as "Malicious" or "No threat found".
 - The repository becomes public after a scan of its whole history for secrets. Nothing is announced at that point.
 - The plan counts on at least 8 hours of the owner's time a week.
-- Proposed: the first user is one blue-team analyst who gets suspicious emails and files and may not upload them.
-- Proposed: the team server, PostgreSQL and firmware analysis are off by default in the beta and in 1.0. The code stays.
-- Proposed: DeadDuck earns no money for now.
-- Proposed: deleting a case keeps its approval records.
-- Proposed: no new file type, tool or integration is added before the beta.
+- The first user is one blue-team analyst who gets suspicious emails and files and may not upload them.
+- The team server, PostgreSQL and firmware analysis are off by default in the beta and in 1.0. The code stays.
+- DeadDuck earns no money for now.
+- Deleting a case keeps its approval records.
+- No new file type, tool or integration is added before the beta.
 
 ## Why
 
