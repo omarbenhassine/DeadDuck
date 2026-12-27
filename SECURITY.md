@@ -8,6 +8,19 @@ Do not open a public issue. Use **Report a vulnerability** on this repository's 
 
 Describe the effect and how to reproduce it. Do not attach live malware. Give its SHA-256 instead, or describe a harmless file that triggers the problem.
 
+## What happens next
+
+One person maintains DeadDuck, in their spare time. The aim is this, counted from your report:
+
+| Step | Within |
+|---|---|
+| You get an answer that your report was read | 5 days |
+| You hear if it is a flaw, and how serious | 14 days |
+| A serious flaw is fixed, or users are told how to stay safe until it is | 30 days |
+| The flaw is described in public, with thanks to you if you want that | 90 days |
+
+If a step will take longer, you are told why and given a new date. If you hear nothing for 14 days, write again. After 90 days you are free to publish what you found. Nobody is paid for a report.
+
 ## What matters most
 
 - A sample running code outside its isolated worker or sandbox
