@@ -68,6 +68,7 @@ UNUSED = [
 ]
 PAGES = [
     "LICENSE",
+    "docs/backup.md",
     "docs/quick-start.md",
     "docs/file-types.md",
     "docs/licences.md",

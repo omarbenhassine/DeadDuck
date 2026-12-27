@@ -29,7 +29,7 @@ echo "3/4  Installing the program in ${prefix}"
 target="${prefix}/lib/deadduck"
 mkdir -p "${prefix}/lib" "${prefix}/bin"
 new=$(mktemp -d "${prefix}/lib/deadduck-new.XXXXXX")
-cp -R python LICENSE file-types.md licences.md quick-start.md safe-handling.md VERSION "${new}/"
+cp -R python LICENSE backup.md file-types.md licences.md quick-start.md safe-handling.md VERSION "${new}/"
 chmod 755 "${new}"
 if [ -e "${target}" ]; then
     [ -f "${target}/VERSION" ] || fail "${target} exists and is not DeadDuck. Move it away first"
