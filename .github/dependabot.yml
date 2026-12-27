@@ -32,6 +32,13 @@ updates:
     groups:
       images:
         patterns: ["*"]
+    # Python's version is part of the paths in every Dockerfile, and Ghidra, jadx and ILSpy ask for
+    # their own Java and .NET. So these steps are made by hand, and fixes still come by themselves.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: python
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: pip
     directories:
       - /src/deadduck/plugins/*
