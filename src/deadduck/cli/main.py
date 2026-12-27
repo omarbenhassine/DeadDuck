@@ -1001,8 +1001,9 @@ def _team(workspace: Workspace, asked: Any) -> int:
 def _postgres(workspace: Workspace, asked: Any) -> int:
     if address_in(workspace.home):
         raise UsageError(f"the cases are in PostgreSQL already. See {workspace.home / SETTINGS}")
+    key = load_key(workspace.home / "key", workspace.home / "samples")
     workspace.db.close()
-    cases = move(workspace.home, asked.address, owner_of(load_key(workspace.home / "key")))
+    cases = move(workspace.home, asked.address, owner_of(key))
     print(f"Moved {cases} cases. DeadDuck uses PostgreSQL from now on.")
     print("Start every DeadDuck that is still running again, or it will not see new cases.")
     print(f"The old file is now {workspace.home / 'cases-before-postgres.db'}. Delete it once")

@@ -57,8 +57,9 @@ class Workspace:
     def __init__(self, home: Path, plugins: Sequence[Manifest] | None = None) -> None:
         home.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.home = home
-        key = load_key(home / "key")
-        self.store = Store(home / "samples", key)
+        samples = home / "samples"
+        key = load_key(home / "key", samples)
+        self.store = Store(samples, key)
         address = address_in(home)
         connect = connector(address, owner_of(key)) if address else None
         self.db = Database(home / "cases.db", connect=connect)
