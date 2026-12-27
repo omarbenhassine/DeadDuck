@@ -98,4 +98,4 @@ If DeadDuck runs on another computer, for example an isolated one, reach it thro
 
 To update, build a new installer and run it. Your cases stay.
 
-To remove the program, delete `~/.local/lib/deadduck` and `~/.local/bin/deadduck`. Your cases and samples are in `~/.local/share/deadduck`. Deleting that folder removes them for good. The file `key` in it opens the samples, so a backup needs the whole folder. If the key is missing, DeadDuck stops and says so. `docker image ls 'deadduck-*'` lists the analysis tools, which `docker image rm` deletes.
+To remove the program, delete `~/.local/lib/deadduck` and `~/.local/bin/deadduck`. Your cases and samples are in `~/.local/share/deadduck`. Deleting that folder removes them for good. The file `key` in it opens the samples, so [back up the whole folder](backup.md). If the key is missing, DeadDuck stops and says so. `docker image ls 'deadduck-*'` lists the analysis tools, which `docker image rm` deletes.

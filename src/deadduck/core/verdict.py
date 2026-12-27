@@ -188,7 +188,8 @@ def assess(db: Database, case_id: int, plugins: Iterable[Manifest]) -> Assessmen
     foreign = {run.artefact for run in runs.values() if _about(run) not in names}
     gaps += [Gap(sha256, FOREIGN, Next.NONE) for sha256 in names if sha256 in foreign]
     findings = [f for run in runs.values() if run.artefact not in foreign for f in run.findings]
-    verdict = judge(findings, _describe(gaps, names))
+    unseen = _describe(gaps, names) if names else ["there is no file in this case"]
+    verdict = judge(findings, unseen)
     return Assessment(verdict, _advice(verdict, gaps))
 
 

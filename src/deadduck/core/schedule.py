@@ -7,7 +7,7 @@ Only this thread uses the database. Plugins run in helper threads that just wait
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from typing import Any
 
@@ -107,8 +107,10 @@ class Scheduler:
         self._report = report
         self._stopped = stopped or (lambda: False)
 
-    def run(self, case: Case, *, slow: bool = False) -> bool:
+    def run(self, case: Case, *, slow: bool = False, again: bool = False) -> bool:
         """Run the case's quick plugins, or with ``slow`` the others too.
+
+        With ``again``, what failed or ran out of time gets another chance.
 
         Returns False if the time limit left work undone. Call it again to carry on.
         Raises StoppedError soon after ``stopped`` says so.
@@ -117,6 +119,9 @@ class Scheduler:
             # Nobody else works on this case, so a "running" job is one that never finished.
             for state in (JobState.RUNNING, JobState.HELD, JobState.CANCELLED):
                 self._db.move_jobs(case.id, state, JobState.WAITING)
+            if again:
+                usual = [plugin.name for plugin in self._plugins.values() if not plugin.on_request]
+                self._db.retry_jobs(case.id, usual)
             self._db.drop_outdated_jobs(
                 case.id,
                 [(p.name, p.version, self._settings(p)) for p in self._plugins.values()],
@@ -178,8 +183,11 @@ class Scheduler:
             if running:
                 self._analyser.stop()
             pool.shutdown(cancel_futures=True)
-            for job in running.values():
-                self._db.requeue_job(job, attempts=job.attempts)
+            # If the disk is full this fails too. Then the next scan does it, and the first error
+            # is the one to show.
+            with suppress(Exception):
+                for job in running.values():
+                    self._db.requeue_job(job, attempts=job.attempts)
 
     def _check_stopped(self) -> None:
         if self._stopped():

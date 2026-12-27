@@ -401,7 +401,10 @@ class Service:
         asked = request.json()
         found = self._idle_case(workspace, case)
         self._line.add(
-            found, quick=asked.get("quick") is True, passwords=_texts(asked.get("passwords"))
+            found,
+            quick=asked.get("quick") is True,
+            again=True,
+            passwords=_texts(asked.get("passwords")),
         )
         return self._progress(workspace, found)
 

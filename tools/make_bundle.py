@@ -19,9 +19,12 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from collections.abc import Collection
 from pathlib import Path
+from typing import Any
 
 import deadduck.worker_image
 from deadduck import __version__
@@ -31,6 +34,7 @@ PYTHON = "3.13.14"
 ROOT = Path(__file__).resolve().parent.parent
 WORKER = Path(next(iter(deadduck.worker_image.__path__)))
 CHUNK = 1024 * 1024
+LONGEST_WAIT = 300  # seconds
 # The licences of what is built into that Python. Its own one is already in it.
 PYTHON_LICENCES = (
     "https://raw.githubusercontent.com/astral-sh/python-build-standalone/20260718/LICENSE.{}.txt"
@@ -64,6 +68,7 @@ UNUSED = [
 ]
 PAGES = [
     "LICENSE",
+    "docs/backup.md",
     "docs/quick-start.md",
     "docs/file-types.md",
     "docs/licences.md",
@@ -75,10 +80,27 @@ def run(*command: str) -> None:
     subprocess.run(command, check=True, cwd=ROOT)
 
 
+def opened(address: str) -> Any:
+    """Open an address. A site that is busy, or finds this too much, gets the time it asks for."""
+    for wait in (10, 30, 90, 0):
+        try:
+            return urllib.request.urlopen(address, timeout=60)  # noqa: S310 - only addresses from this folder
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 503) or not wait:
+                raise SystemExit(f"{address} answered: {error}") from error
+            asked = error.headers.get("Retry-After") or ""
+            wait = max(wait, int(asked) if asked.isdecimal() else 0)
+            if wait > LONGEST_WAIT:
+                raise SystemExit(f"{address} asks to come back in {wait} seconds") from error
+            print(f"{address} is busy, trying again in {wait} seconds", flush=True)
+            time.sleep(wait)
+    raise AssertionError
+
+
 def fetch(address: str, sha256: str, target: Path) -> None:
     """Download exactly the file that is meant, or stop."""
     digest = hashlib.sha256()
-    with urllib.request.urlopen(address, timeout=60) as source, target.open("wb") as file:  # noqa: S310 - only addresses from this folder
+    with opened(address) as source, target.open("wb") as file:
         while chunk := source.read(CHUNK):
             digest.update(chunk)
             file.write(chunk)

@@ -169,11 +169,13 @@ DeadDuck does not run samples itself. It can [send one to your own CAPEv2 sandbo
 | To do this | Read |
 |---|---|
 | Install, update and use the commands | [Quick start](docs/quick-start.md) |
+| Back up your cases, and restore them | [Back up and restore](docs/backup.md) |
 | Understand a result | [What DeadDuck tells you](docs/verdicts.md) and [file types](docs/file-types.md) |
 | Run samples in a sandbox | [Sandbox](docs/sandbox.md) and [lab setup](docs/lab.md) |
 | Connect an AI program or model | [AI and MCP](docs/ai.md) |
 | Share cases with colleagues | [Team server](docs/team.md) |
 | Write detection rules | [Draft rules](docs/draft-rules.md) and [rule bundles](docs/rule-bundles.md) |
+| See what DeadDuck protects, and what no test covers | [Threat model](docs/threat-model.md) |
 | Add support for a file type | [Writing a plugin](docs/writing-plugins.md) |
 
 ## Contributing

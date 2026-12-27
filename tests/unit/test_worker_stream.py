@@ -11,7 +11,7 @@ import pytest
 
 from deadduck.core.model import Artefact, Outcome
 from deadduck.core.store import Store
-from deadduck.core.worker import Limits, Runner, WorkerError, WorkerResult
+from deadduck.core.worker import DockerError, Limits, Runner, WorkerError, WorkerResult
 
 
 def frame(kind: bytes, data: bytes) -> bytes:
@@ -132,6 +132,17 @@ def test_docker_refusing_to_start_is_explained(tmp_path: Path, store: Store) -> 
     )
     fake.chmod(0o700)
     with pytest.raises(WorkerError, match="no such image"):
+        Runner(str(fake)).run("image", [], [], 0, store.add)
+
+
+def test_docker_stopping_is_not_blamed_on_the_file(tmp_path: Path, store: Store) -> None:
+    fake = tmp_path / "docker"
+    fake.write_text(
+        "#!/bin/sh\n[ $1 = info ] && echo '[]' && exit\n"
+        "echo 'failed to connect to the docker API at unix:///x' >&2\nexit 1\n"
+    )
+    fake.chmod(0o700)
+    with pytest.raises(DockerError, match="is not running"):
         Runner(str(fake)).run("image", [], [], 0, store.add)
 
 

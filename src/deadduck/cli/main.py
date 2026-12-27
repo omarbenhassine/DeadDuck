@@ -55,6 +55,7 @@ from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
 from deadduck.core.store import StoreError, load_key
 from deadduck.core.team import Team, TeamError, given
 from deadduck.core.text import printable, refanged
+from deadduck.core.trouble import in_plain_words
 from deadduck.core.worker import WorkerError
 from deadduck.core.workspace import UnfitError, Workspace, default_home, with_passwords
 from deadduck.core.yara_draft import DraftError
@@ -322,10 +323,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         WorkerError,
         sqlite3.Error,
     ) as error:
-        text = str(error)
-        if isinstance(error, OSError) and error.strerror:
-            text = f"{error.filename}: {error.strerror}" if error.filename else error.strerror
-        print(f"deadduck: {printable(text, 1000)}", file=sys.stderr)
+        print(f"deadduck: {printable(in_plain_words(error), 1000)}", file=sys.stderr)
         return 1
 
 
@@ -422,7 +420,14 @@ def _require_tools(workspace: Workspace) -> None:
         raise UsageError(problem)
 
 
-def _work(workspace: Workspace, case: Case, asked: Any, passwords: Sequence[str] = ()) -> int:
+def _work(
+    workspace: Workspace,
+    case: Case,
+    asked: Any,
+    passwords: Sequence[str] = (),
+    *,
+    again: bool = False,
+) -> int:
     limits = CaseLimits(asked.depth, asked.files, asked.megabytes, asked.minutes * 60)
     options = with_passwords({}, passwords)
     ticker = _Ticker()
@@ -430,7 +435,9 @@ def _work(workspace: Workspace, case: Case, asked: Any, passwords: Sequence[str]
     number = show.case_name(case.id)
     try:
         ticker.say(f"Case {number}: identifying")
-        early = workspace.scan(case, slow=False, limits=limits, options=options, report=ticker)
+        early = workspace.scan(
+            case, slow=False, again=again, limits=limits, options=options, report=ticker
+        )
         if not asked.quick:
             result = report.headline(len(early.verdict.reasons_for))
             ticker.say()
@@ -445,6 +452,9 @@ def _work(workspace: Workspace, case: Case, asked: Any, passwords: Sequence[str]
         ticker.say()
         _print_case(workspace, case, asked)
         raise
+    except (OSError, WorkerError, sqlite3.Error) as error:
+        ticker.say()
+        raise UsageError(f"{in_plain_words(error)}. Then run: deadduck resume {number}") from error
     ticker.say()
     return _print_case(workspace, case, asked, time.monotonic() - started)
 
@@ -452,7 +462,7 @@ def _work(workspace: Workspace, case: Case, asked: Any, passwords: Sequence[str]
 def _resume(workspace: Workspace, asked: Any) -> int:
     case = _case(workspace, asked.case)
     _require_tools(workspace)
-    return _work(workspace, case, asked)
+    return _work(workspace, case, asked, again=True)
 
 
 def _add_password(workspace: Workspace, asked: Any) -> int:

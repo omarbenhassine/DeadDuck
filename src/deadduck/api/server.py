@@ -29,6 +29,7 @@ from deadduck.core.database import DatabaseError
 from deadduck.core.model import User
 from deadduck.core.schedule import CaseBusyError, CaseLimits
 from deadduck.core.store import StoreError, TooLargeError
+from deadduck.core.trouble import in_plain_words
 from deadduck.core.worker import WorkerError
 
 HOST = "127.0.0.1"
@@ -198,7 +199,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as error:
             for kind, status in STATUS:
                 if isinstance(error, kind):
-                    return self._refuse(status, str(error))
+                    return self._refuse(status, in_plain_words(error))
             self._refuse(500, f"DeadDuck failed: {type(error).__name__}")
         return None
 

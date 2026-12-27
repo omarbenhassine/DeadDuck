@@ -7,6 +7,7 @@ from typing import Any
 
 from deadduck.core.model import Case
 from deadduck.core.schedule import CaseBusyError, Progress, StoppedError
+from deadduck.core.trouble import in_plain_words
 from deadduck.core.workspace import Workspace, with_passwords
 
 type Opener = Callable[[], Workspace]
@@ -28,6 +29,7 @@ class _Order:
     case: Case
     slow: bool
     more: bool = False  # a slow pass is to follow
+    again: bool = False  # try what failed once more
     program: str = ""  # only take this file apart
     stop: threading.Event = field(default_factory=threading.Event)
 
@@ -47,9 +49,16 @@ class Line:
         self._thread = threading.Thread(target=self._work, name="scans", daemon=True)
         self._thread.start()
 
-    def add(self, case: Case, *, quick: bool = False, passwords: Sequence[str] = ()) -> None:
+    def add(
+        self,
+        case: Case,
+        *,
+        quick: bool = False,
+        again: bool = False,
+        passwords: Sequence[str] = (),
+    ) -> None:
         with self._news:
-            self._put(_Order(case, slow=False, more=not quick))
+            self._put(_Order(case, slow=False, more=not quick, again=again))
             known = self._passwords.setdefault(case.id, [])
             known += [word for word in passwords if word not in known]
 
@@ -146,6 +155,7 @@ class Line:
                 workspace.scan(
                     order.case,
                     slow=order.slow,
+                    again=order.again,
                     options=with_passwords(options, passwords),
                     report=report,
                     stopped=order.stop.is_set,
@@ -153,5 +163,5 @@ class Line:
         except StoppedError:
             return "" if self._closed else "Stopped. What was finished is kept."
         except Exception as error:  # One broken case must not end the work on the others.
-            return str(error) or type(error).__name__
+            return in_plain_words(error)
         return ""

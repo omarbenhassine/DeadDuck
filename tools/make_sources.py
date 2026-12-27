@@ -17,12 +17,11 @@ import sys
 import tarfile
 import tempfile
 import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from deadduck import __version__
-from make_bundle import CHUNK, ROOT, fetch, packed
+from make_bundle import CHUNK, ROOT, fetch, opened, packed
 
 SNAPSHOT = "https://snapshot.debian.org"
 LIST = "dpkg-query --show --showformat '${source:Package} ${source:Version}\\n'"
@@ -56,7 +55,7 @@ OTHERS = [
         "JavaHelp 2.0.05",
         ("ghidra",),
         f"{MAVEN}/javax/help/javahelp/2.0.05/javahelp-2.0.05-sources.jar",
-        "f95609e63b9b3b8daf7853f304b33eb5b04e1944d717f3684c62101210589013",
+        "a6c4fd6d86d2002609c5d1753378304255f2bbcf0c5055efd5025b4ead3184f9",
     ),
     Source(
         "JGraphT 1.5.1",
@@ -98,7 +97,7 @@ def debian_packages(images: list[str]) -> set[tuple[str, str]]:
 
 
 def ask(path: str) -> Any:
-    with urllib.request.urlopen(SNAPSHOT + path, timeout=60) as answer:  # noqa: S310 - https, see above
+    with opened(SNAPSHOT + path) as answer:
         return json.load(answer)
 
 
@@ -118,7 +117,7 @@ def fetch_debian(name: str, version: str, folder: Path) -> None:
     # SHA-256 of the others.
     where = {entry["name"]: sha1 for sha1, entries in listed.items() for entry in entries}
     [description] = [file for file in where if file.endswith(".dsc")]
-    with urllib.request.urlopen(f"{SNAPSHOT}/file/{where[description]}", timeout=60) as answer:  # noqa: S310
+    with opened(f"{SNAPSHOT}/file/{where[description]}") as answer:
         content = answer.read()
     if hashlib.sha1(content, usedforsecurity=False).hexdigest() != where[description]:
         raise SystemExit(f"{description} is not the file that was expected")
@@ -156,7 +155,11 @@ def main() -> int:
     asked = parser.parse_args()
     plugins = [plugin for plugin, _ in packed(asked.optional)]
     names = {plugin.name for plugin in plugins}
-    others = [source for source in OTHERS if names & set(source.plugins)]
+    others = [
+        source._replace(plugins=tuple(name for name in source.plugins if name in names))
+        for source in OTHERS
+        if names & set(source.plugins)
+    ]
     debian = sorted(debian_packages([plugin.image for plugin in plugins]))
     name = f"deadduck-{__version__}-sources"
     asked.output.mkdir(parents=True, exist_ok=True)

@@ -21,3 +21,22 @@ updates:
     groups:
       interface:
         patterns: ["*"]
+  # The base images of the workers, and the Python packages inside them. Tools that are downloaded
+  # as files, such as gVisor, 7-Zip and Ghidra, are not covered. They have to be updated by hand.
+  - package-ecosystem: docker
+    directories:
+      - /src/deadduck/worker_image
+      - /src/deadduck/plugins/*
+    schedule:
+      interval: weekly
+    groups:
+      images:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directories:
+      - /src/deadduck/plugins/*
+    schedule:
+      interval: weekly
+    groups:
+      analysers:
+        patterns: ["*"]

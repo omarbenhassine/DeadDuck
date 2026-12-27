@@ -270,6 +270,33 @@ def test_timeout_is_not_tried_again(bench: Bench) -> None:
     assert bench.analyser.calls.count(("inspect", "a")) == 1
 
 
+@pytest.mark.parametrize("outcome", [Outcome.FAILED, Outcome.TIMED_OUT])
+def test_what_failed_runs_again_when_asked(bench: Bench, outcome: Outcome) -> None:
+    case = bench.case("a")
+    bench.analyser.outcomes["inspect", "a"] = outcome
+    bench.scheduler().run(case, slow=True)
+    bench.analyser.outcomes.clear()
+    bench.analyser.calls.clear()
+    bench.scheduler().run(case, slow=True)
+    assert bench.analyser.calls == []
+    bench.scheduler().run(case, slow=True, again=True)
+    assert bench.analyser.calls == [("inspect", "a")]
+    assert all(
+        bench.db.run(job.run_id or 0).outcome is Outcome.OK for job in bench.db.jobs(case.id)
+    )
+
+
+def test_a_failed_request_is_not_repeated_unasked(bench: Bench) -> None:
+    case = bench.case("a")
+    bench.analyser.outcomes["ghidra", "a"] = Outcome.FAILED
+    artefact = bench.db.artefact(bench.db.appearances(case.id)[0].artefact)
+    assert artefact is not None
+    bench.scheduler().run_one(case, artefact, "ghidra")
+    bench.analyser.calls.clear()
+    bench.scheduler().run(case, slow=True, again=True)
+    assert "ghidra" not in {name for name, _ in bench.analyser.calls}
+
+
 def test_unidentified_file_still_reaches_general_plugins(bench: Bench) -> None:
     case = bench.case("a")
     bench.analyser.outcomes[("identify", "a")] = Outcome.FAILED
