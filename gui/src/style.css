@@ -1219,31 +1219,59 @@ details h3 {
 }
 
 /* This computer */
+.health {
+  min-height: 0;
+  margin-bottom: 1.5rem;
+  background: var(--ink);
+  color: var(--page);
+}
+.health strong {
+  font-size: 1.8rem;
+  text-transform: none;
+}
+.health .check {
+  width: 2.25rem;
+  height: 2.25rem;
+}
 .checks {
   margin: 0;
   padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
   list-style: none;
 }
 .checks li {
   display: grid;
-  grid-template-columns: 12rem minmax(0, 1fr);
-  gap: 0 1rem;
-  padding: 0.6rem 0.9rem;
-  border-left: 4px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  grid-template-columns: 10rem 6.5rem minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  padding: 0.95rem 1.25rem;
   overflow-wrap: anywhere;
 }
-.checks li > :nth-child(n + 3) {
-  grid-column: 2;
+.checks li + li {
+  border-top: 1px solid var(--line);
+}
+.checks li > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: start;
+}
+.checks p {
+  margin: 0;
 }
 .checks .ok {
-  border-left-color: var(--clear);
+  color: var(--clear);
 }
 .checks .bad {
-  border-left-color: var(--malicious);
+  color: var(--malicious);
 }
 .checks .note {
-  border-left-color: var(--suspicious);
+  color: var(--suspicious);
+}
+.checks .fix {
+  margin-top: 0.25rem;
+  font-weight: 600;
 }
 
 @media (min-width: 68rem) {
@@ -1273,6 +1301,12 @@ details h3 {
   }
 }
 @media (max-width: 56rem) {
+  .checks li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .checks li > div {
+    grid-column: 1 / -1;
+  }
   .front {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;

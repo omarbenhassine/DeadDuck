@@ -392,3 +392,27 @@ test("a case without suggestions does not mention them", async ({ page }) => {
   await open(page, "nobody said anything");
   await expect(page.getByRole("link", { name: "AI suggestions" })).toHaveCount(0);
 });
+
+test("this computer names its problems first, with how to fix them", async ({ page }) => {
+  const tools = { name: "Analysis tools", ok: false, required: true };
+  const checks = [
+    { name: "Linux", ok: true, detail: "6.1", fix: "Use Linux", required: true },
+    { name: "Memory", ok: false, detail: "4 GB", fix: "8 GB is better", required: false },
+    { ...tools, detail: "24 of 26 ready\u202e", fix: "Install the tools" },
+  ];
+  await page.route(/\/health$/, (route) => route.fulfill({ json: checks }));
+  await page.getByRole("link", { name: "This computer" }).click();
+  await expect(page.getByRole("status")).toContainText("DeadDuck cannot analyse files yet");
+  const lines = page.locator(".checks li");
+  await expect(lines).toHaveText([
+    "Analysis toolsProblem24 of 26 ready\\u{202e}Install the tools",
+    "MemoryNote4 GB8 GB is better",
+    "LinuxFine6.1",
+  ]);
+  checks.pop();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByRole("status")).toContainText("1 of 2 checks passed. The rest is advice.");
+  for (const check of checks) check.ok = true;
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByRole("status")).toContainText("DeadDuck is readyAll 2 checks passed.");
+});
