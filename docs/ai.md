@@ -32,7 +32,7 @@ An AI program that speaks the Model Context Protocol (MCP) can read your cases, 
 | Draft [a detection rule](draft-rules.md) | `draft_rule` |
 | Ask you to run a file in [your sandbox](sandbox.md) | `request_detonation` |
 
-It cannot download a sample, delete anything, share a case, approve a request, change a verdict or run a command. There are no tools for these.
+It cannot download a sample, delete anything, share a case, approve a request, change a finding or run a command. There are no tools for these.
 
 If the AI program can also type commands in your terminal, those limits do not hold it back in the same way. Sharing, approving and judging ask for a person at a terminal, but a program that controls a terminal can answer too. Do not give an AI program a terminal on the computer that holds your samples.
 
@@ -67,7 +67,7 @@ A model that does not run on this computer sees only cases that you shared with 
 deadduck suggestions 1 --accept 3 --dismiss 4
 ```
 
-You can also do this in the web interface, under **AI suggestions**. An accepted suggestion goes into the report, marked as what it is. It still does not change the verdict, which rests only on what the analysis tools found.
+You can also do this in the web interface, under **AI suggestions**. An accepted suggestion goes into the report, marked as what it is. It never becomes a finding, because those come only from the analysis tools.
 
 ## Malware that talks to the AI
 

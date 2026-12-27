@@ -7,7 +7,7 @@
 
 # DeadDuck: malware analysis tool
 
-DeadDuck takes a suspicious file apart on your own computer, and gives blue teams a verdict in which every finding links to its evidence.
+DeadDuck takes a suspicious file apart on your own computer, and shows blue teams what stands out, with the evidence behind every finding.
 
 [![Licence: MIT](docs/images/badge-licence.svg)](LICENSE)
 ![Platform: Linux x86-64, Windows through WSL2](docs/images/badge-platform.svg)
@@ -18,21 +18,21 @@ DeadDuck takes a suspicious file apart on your own computer, and gives blue team
 </div>
 
 > [!WARNING]
-> **Early development. Do not rely on its verdicts yet.** Nobody has measured how much real malware DeadDuck catches. It has never been used with a real sandbox or a real AI model. See [what was tested](docs/testing.md).
+> **Early development. DeadDuck gives no verdict.** It shows evidence, and you decide. Nobody has measured how much real malware it catches. It has never been used with a real sandbox or a real AI model. See [what was tested](docs/testing.md).
 >
 > **Never use real malware on an everyday computer.** Read [Safety](#safety) first.
 
-![A DeadDuck case in the web interface. The email invoice.eml is called malicious with medium confidence. Below are the files found inside it, three reasons, and the line of the script that one reason points to.](docs/images/case.png)
+![A DeadDuck case in the web interface. The email invoice.eml has four findings to check, and a note says that DeadDuck gives no verdict. Below are the files found inside it, the findings, and the line of the script that one finding points to.](docs/images/case.png)
 
-*A case made from a harmless, made-up email. Selecting a reason shows the bytes behind it.*
+*A case made from a harmless, made-up email. Selecting a finding shows the bytes behind it.*
 
 ## Why DeadDuck
 
-- **You can check every reason.** A finding points to exact bytes, a line, a function or an event. DeadDuck refuses a finding whose evidence is not in the file.
+- **You can check every finding.** It points to exact bytes, a line, a function or an event. DeadDuck refuses a finding whose evidence is not in the file.
 - **It follows what is hidden inside.** An email can lead to an archive, a script and a decoded command. Each one is checked in the same case.
-- **It says what it did not see.** Failed and missing checks are listed. If they matter, the answer is "Unknown", not "No threat found".
+- **It says what it did not see.** Failed and missing checks are listed in every case.
 - **It works offline.** Building needs a network, scanning does not. A sample goes to a sandbox only after you approve that run.
-- **AI is optional.** An AI can suggest findings in cases that you share with it. [It cannot change a verdict](docs/ai.md).
+- **AI is optional.** An AI can suggest findings in cases that you share with it. [It cannot add or change a finding](docs/ai.md).
 
 Use it from the command line, in a local web GUI, or from an AI program through its MCP server.
 
@@ -88,13 +88,15 @@ You should see this:
 ```text
 Case 0001   eicar.txt   1 file   1 s
 
-VERDICT  ×× Malicious   confidence: high
+RESULT  ▲ 1 finding to check
+        Look at the evidence below and decide.
+        DeadDuck gives no verdict, because nobody has measured how much malware it finds.
   + EICAR test file: harmless, and made to test security tools                F-1     high
 
 NEXT  deadduck show F-1
 ```
 
-`deadduck show F-1` prints the bytes behind that reason.
+`deadduck show F-1` prints the bytes behind that finding.
 
 ### 3. Open the web GUI
 
@@ -117,7 +119,7 @@ The [full quick start](docs/quick-start.md) covers computers without a network, 
 | Windows programs | Tested, on small programs |
 | Linux programs | Tested, on 14 programs |
 | ZIP and other archives | Tested. RAR has no automated test |
-| .NET programs | Experimental. Harmless ones end as "Unknown" |
+| .NET programs | Experimental. No check reads their recovered source code |
 | Windows shortcuts and installers | Experimental |
 | Android apps and macOS programs | Experimental |
 | Firmware and disk images | Experimental |
@@ -135,10 +137,10 @@ flowchart TD
     C -- files found inside --> B
     C --> D[Findings with evidence]
     D --> E[Fixed rules]
-    E --> F[Verdict, reasons<br/>and what was not checked]
+    E --> F[Findings to check<br/>and what was not checked]
 ```
 
-The rules are few, so you can [check a verdict by hand](docs/verdicts.md). Slow tools run after the first verdict and may change it.
+The rules are few, so you can [check them by hand](docs/verdicts.md). Slow tools run after the quick ones and may add findings.
 
 DeadDuck does not run samples itself. It can [send one to your own CAPEv2 sandbox](docs/sandbox.md) on another machine, after you approve it. So far this was tried only against an imitation of CAPE.
 
@@ -154,8 +156,8 @@ DeadDuck does not run samples itself. It can [send one to your own CAPEv2 sandbo
 
 ## Limits and known problems
 
-- **Detection is unmeasured.** Missed malware is likely. "No threat found" never means "safe".
-- **False alarms are only partly known.** None of 346 harmless files was called suspicious or malicious. They came from open-source projects, not from office mail or commercial software.
+- **Detection is unmeasured.** Missed malware is likely. "Nothing stands out" never means "safe".
+- **False alarms are only partly known.** None of 346 harmless files raised an alarm. They came from open-source projects, not from office mail or commercial software.
 - **Large programs are slow.** Some checks can take up to 15 minutes for each file.
 - **Some files are recognised but not opened**, such as Inno Setup installers and encoded scripts (`.vbe`, `.jse`).
 - **The team server has no second factor.** Keep it inside your own network or VPN.
@@ -166,7 +168,7 @@ DeadDuck does not run samples itself. It can [send one to your own CAPEv2 sandbo
 | To do this | Read |
 |---|---|
 | Install, update and use the commands | [Quick start](docs/quick-start.md) |
-| Understand a result | [Verdicts](docs/verdicts.md) and [file types](docs/file-types.md) |
+| Understand a result | [What DeadDuck tells you](docs/verdicts.md) and [file types](docs/file-types.md) |
 | Run samples in a sandbox | [Sandbox](docs/sandbox.md) and [lab setup](docs/lab.md) |
 | Connect an AI program or model | [AI and MCP](docs/ai.md) |
 | Share cases with colleagues | [Team server](docs/team.md) |

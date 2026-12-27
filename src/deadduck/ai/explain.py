@@ -2,7 +2,7 @@
 
 The model gets no tools. It can only write claims, and each one goes through ``suggest``, which
 checks that what it cites exists. So the worst that a sample can do by talking to the model is to
-have a wrong claim shown, which is marked as unconfirmed and does not touch the verdict.
+have a wrong claim shown, which is marked as unconfirmed and changes nothing else.
 """
 
 import json
@@ -130,8 +130,7 @@ def gather(workspace: Workspace, case: Case, runs: dict[int, Run]) -> tuple[dict
     shown = sorted(events[:MAX_EVENTS], key=lambda item: (item[0], item[2].number))
     view = workspace.overview(case)
     data = {
-        "verdict": view["verdict"]["result"],
-        "not_checked": view["verdict"]["not_checked"][:20],
+        "not_checked": view["summary"]["not_checked"][:20],
         "files": [
             {
                 "sha256": file["sha256"],

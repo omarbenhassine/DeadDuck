@@ -15,6 +15,8 @@ This page brings together the results of the five phase reviews, so that you can
 
 ## False alarms
 
+DeadDuck shows no verdict until detection is measured. It still works one out inside, and these tests counted it.
+
 | Harmless files | Number | Suspicious or malicious | Unknown |
 |---|---|---|---|
 | Documents, messages, web pages and scripts | 284 | 0 | 19 |
@@ -58,7 +60,7 @@ Each one says what was tried, what is not known, and what differs from the plan.
 
 ## Measure it yourself
 
-In an isolated lab, `tools/measure.py` scans a folder of samples and counts the verdicts:
+In an isolated lab, `tools/measure.py` scans a folder of samples and counts the verdicts that DeadDuck works out inside:
 
 ```sh
 uv run python tools/measure.py --label malicious FOLDER --output result.json

@@ -1,15 +1,17 @@
-# How DeadDuck reaches a verdict
+# What DeadDuck tells you about a case
 
-The rules are few and fixed, so you can check any verdict by hand. They are in `src/deadduck/core/verdict.py`, and every saved verdict names the version of the rules that made it.
+**DeadDuck gives no verdict.** Nobody has measured how much real malware it finds, so it does not call a file malicious or safe. It shows what stands out, the evidence, and what it did not check. You decide.
 
-| Verdict | When |
+| Result | What it means |
 |---|---|
-| Malicious | One conclusive reason, or three strong ones of high severity |
-| Suspicious | One strong reason, or two moderate ones |
-| No threat found | Every check that applies ran to the end, and at most one moderate sign turned up. This is not a guarantee |
-| Unknown | Anything else, such as a check that failed or does not exist for this kind of file |
+| "2 findings to check" | These stand out. Look at the evidence of each |
+| "Nothing stands out" | No finding was strong enough to list first. **This does not mean that the file is safe** |
 
-How strong a reason is depends on the finding's severity and confidence:
+Below the result you see what was not checked, and what to do next.
+
+## Which findings come first
+
+The rules are few and fixed, so you can check them by hand. They are in `src/deadduck/core/verdict.py`. A finding is listed first if it is moderate or stronger, which depends on its severity and confidence:
 
 | | High confidence | Medium confidence | Low confidence |
 |---|---|---|---|
@@ -17,7 +19,17 @@ How strong a reason is depends on the finding's severity and confidence:
 | **Medium severity** | strong | moderate | weak |
 | **Low severity** | weak | weak | weak |
 
-- **One root cause counts once.** Findings that use the same ATT&CK technique (apart from T1059, which fits every script), make the same claim or point to the same bytes are one reason.
-- **Gaps are always listed.** They never lower a verdict, so a file cannot hide a bad sign by breaking a tool.
-- **Reassuring findings are listed too**, such as a valid signature. They change nothing, because malware can carry a stolen signature.
-- **Suggestions from AI count for nothing**, even after an analyst accepts them. An accepted one goes into the report, marked as what it is.
+- **One root cause counts once.** Findings that use the same ATT&CK technique (apart from T1059, which fits every script), make the same claim or point to the same bytes are listed as one. All of them are under **Findings**.
+- **Gaps are always listed**, so a file cannot hide a bad sign by breaking a tool.
+- **Findings that look reassuring are listed too**, such as a valid signature. They prove nothing, because malware can carry a stolen signature.
+- **Suggestions from AI are not findings**, even after an analyst accepts them. An accepted one goes into the report, marked as what it is.
+
+## Experimental kinds of files
+
+DeadDuck names the kinds of files in a case that it was hardly tried on, such as Android apps. [What was tested](testing.md) has the details.
+
+## For developers
+
+The code still works out a verdict and saves it with the case, so that `tools/measure.py` can test it one day. No screen, report or interface for programs shows it.
+
+`deadduck scan` ends with exit code 0, or with 30 if something was not checked. Neither says whether the file is malware.

@@ -221,7 +221,7 @@ def describe(db: Database, relations: Iterable[Relation]) -> list[dict[str, Any]
                 "case": case.id,
                 "title": case.title,
                 "created": case.created.isoformat(),
-                "verdict": verdicts[-1].result.value if verdicts else None,
+                "to_check": len(verdicts[-1].reasons_for) if verdicts else None,
                 "strength": relation.strength.value,
                 "links": [
                     {

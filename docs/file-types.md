@@ -36,7 +36,7 @@ A password found in an email is tried on locked archives, Office documents and P
 
 In the web interface, open the program and choose "Take it apart". You then get a list of its functions, those with findings first, and a finding about a function leads to its code.
 
-The code is Ghidra's best guess, not the original source. It is there for you to read, and it changes nothing about the verdict. Programs above 30 MB are not taken apart. For .NET programs a scan already gives you the source code.
+The code is Ghidra's best guess, not the original source. It is there for you to read, and it changes no finding. Programs above 30 MB are not taken apart. For .NET programs a scan already gives you the source code.
 
 For Android, give it the whole app and not only one `classes.dex`. You then get a list of classes, with those of common libraries last. Apps above 200 MB are not taken apart.
 
@@ -46,7 +46,7 @@ For Android, give it the whole app and not only one `classes.dex`. You then get 
 - Whether the signature of a macOS program is genuine. DeadDuck shows the names in it, which a false signature can hold too, and does not ask Apple. Check on a Mac with `codesign --verify` and `spctl --assess`
 - macOS programs that the App Store encrypted, and the commands in a compiled AppleScript. Of that script, DeadDuck reads the texts
 - Android code that the app loads or unlocks only when it runs. DeadDuck says so if the main code is missing
-- Programs for ARM processors inside an Android app, which capa cannot read. Of several copies for different processors, only one is looked at. An app with such programs never gets "No threat found"
+- Programs for ARM processors inside an Android app, which capa cannot read. Of several copies for different processors, only one is looked at. DeadDuck says so for such an app
 - Installers made with Inno Setup, which are recognised but not unpacked. The same goes for NSIS installers packed with bzip2
 - Microsoft's encoded scripts (`.vbe`, `.jse`), which are reported but not decoded
 - Password-protected files without their password
@@ -54,7 +54,7 @@ For Android, give it the whole app and not only one `classes.dex`. You then get 
 - Memory captures themselves. [Volatility 3 reads them](memory.md), and DeadDuck reads its results
 - Network captures over 512 MB, and files sent over SMB or FTP
 
-DeadDuck lists what it could not check under every verdict. If that matters for the answer, the verdict is "Unknown", and never "No threat found".
+DeadDuck lists what it could not check in every case.
 
 ## Reports from a sandbox
 
@@ -66,7 +66,7 @@ deadduck scan invoice.exe report.json
 
 - **The report must be about a file in the case.** DeadDuck compares the SHA-256. If it is about another file, its findings are shown, but do not count.
 - **CAPE's signatures count for less than DeadDuck's own findings,** because they also fire on ordinary installers. A malware configuration that CAPE read out of the sample counts fully.
-- **A quiet run does not count as harmless.** If the sample did next to nothing, or slept longer than the sandbox watched, the report says so and the verdict cannot be "no threat found".
+- **A quiet run does not count as harmless.** If the sample did next to nothing, or slept longer than the sandbox watched, the report says so.
 - **Times count from the start of the first process.** CAPE's network list has no process, so that traffic has no time.
 - Files that CAPE collected are listed with their hashes. The report does not contain the files. Scan them on their own if you need them.
 - Reports up to 256 MB are read.

@@ -1,32 +1,28 @@
 import type { ReactNode } from "react";
-import { RESULTS } from "./text.ts";
-import type { Progress, Result, Severity } from "./types.ts";
+import { headline } from "./text.ts";
+import type { Progress, Severity } from "./types.ts";
 
-const SIGNS: Record<Result, string> = {
-  // The crossed-out eyes of the duck. No other verdict gets them.
-  malicious: "M3 3l13 13M16 3 3 16M22 4l13 13M35 4 22 17",
-  suspicious: "M10 2 18.500 17.500H1.500ZM10 7.500v4.500M10 14v1.800",
-  "no-threat-found": "M2 10a8 8 0 1 0 16 0a8 8 0 1 0-16 0M6 10h8",
-  unknown: "M7.700 8a2.300 2.300 0 1 1 3.300 2.200c-.7.300-1 .7-1 1.400M10 13.200v1.700",
+const SIGNS = {
+  warning: "M10 2 18.500 17.500H1.500ZM10 7.500v4.500M10 14v1.800",
+  question: "M7.700 8a2.300 2.300 0 1 1 3.300 2.200c-.7.300-1 .7-1 1.400M10 13.200v1.700",
 };
 
-/** Every verdict has a sign of its own, so that it can be told without its colour. */
-export function Sign({ result, height = 18 }: { result: Result | null; height?: number }) {
-  const eyes = result === "malicious";
+/** Each state has a sign of its own, so that it can be told without its colour. */
+export function Sign({ name, height = 18 }: { name: keyof typeof SIGNS | null; height?: number }) {
   return (
-    <svg
-      className="sign"
-      aria-hidden="true"
-      viewBox={eyes ? "0 0 38 20" : "0 0 20 20"}
-      width={eyes ? height * 1.9 : height}
-      height={height}
-    >
-      {result === "unknown" || result === null ? (
-        <circle cx="10" cy="10" r="8" strokeDasharray={result ? "3.2 2.4" : "1.5 3"} />
-      ) : null}
-      {result ? <path d={SIGNS[result]} strokeWidth={eyes ? 5 : undefined} /> : null}
+    <svg className="sign" aria-hidden="true" viewBox="0 0 20 20" width={height} height={height}>
+      {name === "warning" ? null : (
+        <circle cx="10" cy="10" r="8" strokeDasharray={name ? "3.2 2.4" : "1.5 3"} />
+      )}
+      {name ? <path d={SIGNS[name]} /> : null}
     </svg>
   );
+}
+
+/** The sign for a number of findings to check. */
+export function signOf(toCheck: number | null): keyof typeof SIGNS | null {
+  if (toCheck === null) return null;
+  return toCheck ? "warning" : "question";
 }
 
 const GLYPHS = {
@@ -81,11 +77,12 @@ export function SeverityName({ level }: { level: Severity }) {
   );
 }
 
-export function Verdict({ result }: { result: Result | null }) {
+export function State({ toCheck }: { toCheck: number | null }) {
+  const sign = signOf(toCheck);
   return (
-    <strong className={`verdict-word ${result ?? "none"}`}>
-      <Sign result={result} />
-      {result ? RESULTS[result][0] : "No verdict yet"}
+    <strong className={`state ${sign ?? "none"}`}>
+      <Sign name={sign} />
+      {headline(toCheck)}
     </strong>
   );
 }

@@ -29,7 +29,7 @@ function contrast(front: string, back: string): number {
   );
 }
 
-const TEXTS = ["ink", "soft", "malicious", "suspicious", "clear", "unknown"];
+const TEXTS = ["ink", "soft", "high", "medium", "clear", "question"];
 
 test.each(["page", "panel", "raised", "chosen"])("texts can be read on %s", (back) => {
   for (const front of TEXTS) expect(contrast(front, back), front).toBeGreaterThanOrEqual(4.5);
@@ -39,7 +39,7 @@ test("texts can be read on solid colours", () => {
   for (const back of ["orange", "evidence"]) {
     expect(contrast("on-orange", back), back).toBeGreaterThanOrEqual(4.5);
   }
-  for (const back of ["malicious", "suspicious", "clear", "unknown"]) {
+  for (const back of ["high", "medium", "clear", "question"]) {
     expect(contrast("on-tone", back), back).toBeGreaterThanOrEqual(4.5);
   }
 });

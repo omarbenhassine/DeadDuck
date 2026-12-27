@@ -44,9 +44,12 @@ test("search and related cases lead to earlier cases", async ({ page }) => {
   await expect(page.getByRole("link", { name: new RegExp(`Case \\d+, ${first}`) })).toBeVisible();
 });
 
-test("a dropped file gets a verdict with its reasons", async ({ page }) => {
+test("a dropped file shows its findings, and no verdict", async ({ page }) => {
   await open(page, "something evil");
-  await expect(page.getByRole("region", { name: "Verdict" })).toContainText("Malicious");
+  const result = page.getByRole("region", { name: "Result" });
+  await expect(result).toContainText("1 finding to check");
+  await expect(result).toContainText("DeadDuck gives no verdict");
+  await expect(page.locator("main")).not.toContainText(/malicious|no threat found/i);
   // The hostile text of the finding is shown letter by letter.
   await expect(
     page.getByRole("button", { name: "Says evil <img src=x onerror=alert(1)>\\u{202e}" }),
@@ -96,9 +99,9 @@ test("the case list can be filtered and sorted, and stays that way", async ({ pa
   const names = list.getByRole("listitem");
   await expect(names.first()).toContainText(good);
 
-  await page.getByLabel("Sort by").selectOption("Worst verdict first");
-  await expect(names.first()).toContainText("Malicious");
-  const filter = page.getByRole("button", { name: /^Malicious/ });
+  await page.getByLabel("Sort by").selectOption("Most to check first");
+  await expect(names.first()).toContainText("1 finding to check");
+  const filter = page.getByRole("button", { name: /^To check/ });
   await filter.click();
   await expect(filter).toHaveAttribute("aria-pressed", "true");
   await expect(list.getByRole("link", { name: good })).toHaveCount(0);
@@ -107,7 +110,7 @@ test("the case list can be filtered and sorted, and stays that way", async ({ pa
   await expect(page.getByRole("heading", { level: 1, name: bad })).toBeVisible();
   await page.goBack();
   await expect(filter).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("Sort by")).toHaveValue("worst");
+  await expect(page.getByLabel("Sort by")).toHaveValue("most");
   await page.getByRole("button", { name: /^All/ }).click();
   await expect(list.getByRole("link", { name: good })).toBeVisible();
 });
@@ -116,7 +119,7 @@ test("on a phone the filters open with a button", async ({ page }) => {
   await open(page, "harmless");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Cases", exact: true }).click();
-  const filter = page.getByRole("button", { name: /^Malicious/ });
+  const filter = page.getByRole("button", { name: /^To check/ });
   await expect(filter).toBeHidden();
   await page.getByRole("button", { name: "Filter and sort" }).click();
   await expect(filter).toBeVisible();
@@ -129,10 +132,10 @@ plain("without the token there is nothing to see", async ({ page }) => {
 });
 
 /** Shows the open case as if its checks had ended in another way. */
-async function pretend(page: Page, verdict: object, work?: object): Promise<void> {
+async function pretend(page: Page, summary: object, work?: object): Promise<void> {
   await page.route(/\/cases\/\d+$/, async (route) => {
     const view = await (await route.fetch()).json();
-    Object.assign(view.verdict, verdict);
+    Object.assign(view.summary, summary);
     Object.assign(view.work, work);
     await route.fulfill({ json: view });
   });
@@ -164,21 +167,21 @@ test("the evidence of a reason is shown next to it", async ({ page }) => {
 test("the next step is to give the password of a locked file", async ({ page }) => {
   await open(page, "harmless");
   await pretend(page, { next: "password", not_checked: ["a.zip: 1 file is password-protected"] });
-  const verdict = page.getByRole("region", { name: "Verdict" });
-  await expect(verdict).toContainText("1 gap in the checks");
+  const result = page.getByRole("region", { name: "Result" });
+  await expect(result).toContainText("1 gap in the checks");
   const sent = page.waitForRequest(/\/scan$/);
-  await verdict.getByLabel("Password for the locked file").fill("infected");
-  await verdict.getByRole("button", { name: "Open it" }).click();
+  await result.getByLabel("Password for the locked file").fill("infected");
+  await result.getByRole("button", { name: "Open it" }).click();
   expect((await sent).postDataJSON()).toEqual({ passwords: ["infected"] });
 });
 
-test("there is no verdict before the quick checks are done", async ({ page }) => {
+test("there is no result before the quick checks are done", async ({ page }) => {
   await open(page, "harmless");
-  const early = { result: "unknown", next: "continue", not_checked: ["a: not finished"] };
+  const early = { next: "continue", not_checked: ["a: not finished"] };
   await pretend(page, early, { phase: "quick", done: 3, left: 4 });
-  const verdict = page.getByRole("region", { name: "Verdict" });
-  await expect(verdict).toContainText("No verdict yet");
-  await expect(verdict.getByRole("status")).toHaveText("Quick checks: 3 done, 4 left");
+  const result = page.getByRole("region", { name: "Result" });
+  await expect(result).toContainText("No result yet");
+  await expect(result.getByRole("status")).toHaveText("Quick checks: 3 done, 4 left");
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
   // The checks are listed one by one where the reasons will be.
   const steps = page.locator(".steps li");
@@ -193,14 +196,14 @@ test("checks that end while the page opens are not missed", async ({ page }) => 
     /\/cases\/\d+$/,
     async (route) => {
       const view = await (await route.fetch()).json();
-      Object.assign(view.verdict, { result: "unknown", reasons_for: [] });
+      Object.assign(view.summary, { to_check: [] });
       Object.assign(view.work, { phase: "quick", done: 3, left: 1 });
       await route.fulfill({ json: view });
     },
     once,
   );
   await page.reload();
-  await expect(page.getByRole("region", { name: "Verdict" })).toContainText("Malicious");
+  await expect(page.getByRole("region", { name: "Result" })).toContainText("1 finding to check");
 });
 
 test("related cases are looked up again when checks have finished", async ({ page }) => {
@@ -227,7 +230,7 @@ test("a report holds the notes and leaves findings out", async ({ page }) => {
   await expect(report.getByText("left 1 finding out")).toBeVisible();
   await expect(report.getByText("Is short")).toHaveCount(0);
   // The report keeps its own style, which the page's policy must allow.
-  await expect(report.locator(".verdict")).toHaveCSS("display", "flex");
+  await expect(report.locator(".headline")).toHaveCSS("display", "flex");
   for (const [button, ending] of [
     ["Save HTML", ".html"],
     ["Save JSON", ".json"],
@@ -340,7 +343,7 @@ test("a program is taken apart when asked, and findings lead to its code", async
   await expect(page.getByRole("heading", { level: 2, name: "decompiled.c" })).toBeVisible();
   await expect(page.locator("mark")).toContainText("FUN_2");
 
-  await page.getByRole("link", { name: "Why", exact: true }).click();
+  await page.getByRole("link", { name: "To check", exact: true }).click();
   await page.locator(".pane").getByRole("button", { name: "Injects a thread" }).click();
   await page.getByRole("link", { name: "Open the code" }).click();
   await expect(page.locator("mark")).toContainText("// inject");
@@ -372,8 +375,8 @@ test("other files have no code to show", async ({ page }) => {
 
 test("what an AI suggests is marked, and judged by the analyst", async ({ page }) => {
   await open(page, `suggested evil ${Math.random()}`);
-  const verdict = page.getByRole("region", { name: "Verdict" });
-  await expect(verdict).toContainText("Malicious");
+  const result = page.getByRole("region", { name: "Result" });
+  await expect(result).toContainText("1 finding to check");
   await page.getByRole("link", { name: "AI suggestions" }).click();
   const item = page.locator(".suggestions li");
   await expect(item).toContainText("AI suggestion, unconfirmed");
@@ -383,7 +386,7 @@ test("what an AI suggests is marked, and judged by the analyst", async ({ page }
   await item.getByRole("button", { name: "Undo" }).click();
   await item.getByRole("button", { name: "Dismiss" }).click();
   await expect(item).toContainText("AI suggestion, dismissed");
-  await expect(verdict).toContainText("Malicious");
+  await expect(result).toContainText("1 finding to check");
   await item.getByRole("link", { name: /^F-/ }).click();
   await expect(page.locator("mark")).toHaveText("evil");
 });

@@ -1,5 +1,5 @@
 import { useAsk, useTitle } from "./hooks.ts";
-import { Trouble, Verdict } from "./parts.tsx";
+import { State, Trouble } from "./parts.tsx";
 import { caseName, defanged, kindName, many, printable } from "./text.ts";
 import type { Found } from "./types.ts";
 
@@ -20,7 +20,7 @@ export function SearchPage({ text }: { text: string }) {
       {data && !data.found.length ? (
         <p className="empty">No case has this. Try a shorter part of it.</p>
       ) : null}
-      {data?.cases.map(({ id, title, verdict }) => (
+      {data?.cases.map(({ id, title, to_check }) => (
         <section key={id} className="card">
           <div className="controls">
             <h2>
@@ -28,7 +28,7 @@ export function SearchPage({ text }: { text: string }) {
                 Case {caseName(id)}, {printable(title, 80)}
               </a>
             </h2>
-            <Verdict result={verdict} />
+            <State toCheck={to_check} />
           </div>
           <div className="wide">
             <table>

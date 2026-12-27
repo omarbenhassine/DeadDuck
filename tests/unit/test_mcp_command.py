@@ -49,7 +49,7 @@ def test_suggestions_are_marked_and_judged(
     with desk.open() as workspace:
         for claim in ("It steals\x1b[2J passwords", "It is safe"):
             suggest(workspace.db, 1, claim, ["F-1"], "a test")
-    before = desk.json("case", "1")["verdict"]
+    before = desk.json("case", "1")["summary"]
     assert "AI SUGGESTIONS, UNCONFIRMED: 2" in desk.run("case", "1")[1]
     _, text = desk.run("suggestions", "1")
     assert text.count("AI suggestion, unconfirmed") == 2
@@ -63,7 +63,7 @@ def test_suggestions_are_marked_and_judged(
         "accepted",
         "dismissed",
     ]
-    assert desk.json("case", "1")["verdict"] == before
+    assert desk.json("case", "1")["summary"] == before
     assert "AI SUGGESTIONS" not in desk.run("case", "1")[1]
     desk.run("purge", "1", "--yes")
     with desk.open() as workspace:

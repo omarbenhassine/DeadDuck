@@ -13,7 +13,7 @@ Describe the effect and how to reproduce it. Do not attach live malware. Give it
 - A sample running code outside its isolated worker or sandbox
 - A worker or sandbox reaching a network it should not
 - Samples, hashes or case data leaving the computer without approval
-- A sample altering a verdict, a finding's evidence or an AI permission
+- A sample altering a result, a finding's evidence or an AI permission
 
 ## Supported versions
 

@@ -15,10 +15,10 @@
   --ring: light-dark(#b35c00, #fe9814);
   --chosen: light-dark(#fff1de, #2c2a28);
   --evidence: light-dark(#ffc069, #fe9814);
-  --malicious: light-dark(#b3261e, #ff6f61);
-  --suspicious: light-dark(#735400, #ffdc52);
+  --high: light-dark(#b3261e, #ff6f61);
+  --medium: light-dark(#735400, #ffdc52);
   --clear: light-dark(#1d5c94, #93c4f5);
-  --unknown: light-dark(#5c4896, #c9b8f2);
+  --question: light-dark(#5c4896, #c9b8f2);
   --on-tone: light-dark(#ffffff, #17181b);
   --text: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --display: "Chakra Petch", var(--text);
@@ -132,8 +132,8 @@ button:disabled {
   opacity: 0.55;
 }
 button.danger {
-  border-color: var(--malicious);
-  background: var(--malicious);
+  border-color: var(--high);
+  background: var(--high);
   color: var(--on-tone);
   font-weight: 600;
 }
@@ -174,7 +174,7 @@ progress {
 }
 .trouble {
   padding: 0.8rem 1rem;
-  border: 1px solid var(--malicious);
+  border: 1px solid var(--high);
   border-radius: 6px;
   background: var(--raised);
   overflow-wrap: anywhere;
@@ -324,30 +324,24 @@ button.link {
   margin: 0 0 0.4rem;
 }
 
-/* Verdicts */
-.malicious {
-  --tone: var(--malicious);
+/* What stands out in a case */
+.warning {
+  --tone: var(--medium);
 }
-.suspicious {
-  --tone: var(--suspicious);
-}
-.no-threat-found {
-  --tone: var(--clear);
-}
-.unknown {
-  --tone: var(--unknown);
+.question {
+  --tone: var(--question);
 }
 .none {
   --tone: var(--line);
 }
-.verdict-word {
+.state {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   color: var(--tone);
   font-weight: 600;
 }
-.verdict-word.none {
+.state.none {
   color: var(--soft);
 }
 .sign {
@@ -365,10 +359,10 @@ button.link {
   stroke: currentColor;
 }
 .severity.high {
-  color: var(--malicious);
+  color: var(--high);
 }
 .severity.medium {
-  color: var(--suspicious);
+  color: var(--medium);
 }
 .severity.low {
   color: var(--ink);
@@ -559,10 +553,10 @@ button.link {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: var(--suspicious);
+  color: var(--medium);
 }
 .cases .failed {
-  color: var(--malicious);
+  color: var(--high);
 }
 
 /* Case */
@@ -602,16 +596,13 @@ button.quiet {
   border-color: transparent;
   color: var(--soft);
 }
-.confidence::first-letter {
-  text-transform: uppercase;
-}
 .doing {
   margin-bottom: 1rem;
 }
 .doing p {
   margin: 0 0 0.4rem;
 }
-[aria-label="Verdict"] {
+[aria-label="Result"] {
   margin-bottom: 1.25rem;
 }
 .strip {
@@ -623,7 +614,7 @@ button.quiet {
   background: var(--tone);
   color: var(--on-tone);
 }
-.verdict {
+.headline {
   display: flex;
   align-items: center;
   gap: 1.4rem;
@@ -631,11 +622,11 @@ button.quiet {
   padding: 1.25rem 2.5rem 1.25rem 1.5rem;
   clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 0 100%);
 }
-.verdict p {
+.headline p {
   margin: 0;
   font-weight: 500;
 }
-.verdict strong {
+.headline strong {
   display: block;
   margin-bottom: 0.4rem;
   font: italic 700 2.4rem / 1 var(--display);
@@ -681,28 +672,6 @@ button.quiet {
 .panel input {
   width: 100%;
 }
-.sure {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.9rem;
-}
-.sure strong {
-  display: block;
-}
-.meter {
-  display: flex;
-  gap: 0.3rem;
-}
-.meter span {
-  width: 2.75rem;
-  height: 0.65rem;
-  border: 1px solid var(--ink);
-  transform: skewX(-12deg);
-}
-.meter .filled {
-  background: var(--ink);
-}
 .gaps-short {
   display: flex;
   align-items: start;
@@ -716,7 +685,7 @@ button.quiet {
   color: var(--clear);
 }
 .gaps-short.some {
-  color: var(--suspicious);
+  color: var(--medium);
 }
 .slim {
   display: flex;
@@ -922,7 +891,7 @@ button.quiet {
 }
 .gaps li {
   padding: 0.3rem 0 0.3rem 0.9rem;
-  border-left: 3px solid var(--unknown);
+  border-left: 3px solid var(--question);
   margin-bottom: 0.5rem;
   overflow-wrap: anywhere;
 }
@@ -996,7 +965,7 @@ button.quiet {
 }
 .steps .cut .sign,
 .outcome.cut {
-  color: var(--suspicious);
+  color: var(--medium);
 }
 .outcome {
   display: inline-flex;
@@ -1014,7 +983,7 @@ button.quiet {
 }
 .remark .sign {
   margin-top: 0.15rem;
-  color: var(--unknown);
+  color: var(--question);
 }
 .file {
   display: grid;
@@ -1059,7 +1028,7 @@ th {
 .relation p {
   margin: 0;
 }
-.relation .verdict-word {
+.relation .state {
   margin-right: 0.6rem;
 }
 .relation li {
@@ -1264,10 +1233,10 @@ details h3 {
   color: var(--clear);
 }
 .checks .bad {
-  color: var(--malicious);
+  color: var(--high);
 }
 .checks .note {
-  color: var(--suspicious);
+  color: var(--medium);
 }
 .checks .fix {
   margin-top: 0.25rem;
@@ -1296,7 +1265,7 @@ details h3 {
   .strip {
     grid-template-columns: minmax(0, 1fr);
   }
-  .verdict {
+  .headline {
     min-height: 7.5rem;
   }
 }
@@ -1398,7 +1367,7 @@ details h3 {
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.5rem;
-  color: var(--unknown);
+  color: var(--question);
   font-weight: 600;
 }
 .suggestions .dismissed p {

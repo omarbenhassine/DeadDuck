@@ -158,15 +158,16 @@ def test_no_arguments_shows_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert "usage: deadduck" in capsys.readouterr().out
 
 
-def test_scan_gives_a_verdict_and_lists_the_case(desk: Desk) -> None:
+def test_scan_says_what_stands_out_and_lists_the_case(desk: Desk) -> None:
     code, text = desk.run("scan", desk.file("top.zip", "zip(a,b)"))
     assert code == 0
     assert "Case 0001   top.zip   3 files" in text
-    assert "VERDICT  ○ No threat found   confidence: medium\n         This is not a" in text
+    assert "RESULT  ? Nothing stands out\n        Every check that applies ran" in text
+    assert "DeadDuck gives no verdict" in text
     assert "NEXT" not in text
     code, text = desk.run("case")
     assert (code, text.split()[0]) == (0, "0001")
-    assert "No threat found" in text
+    assert "Nothing stands out" in text
     code, text = desk.run("tree", "1")
     assert text.count("├─ a  text/plain") == text.count("└─ b  text/plain") == 1
 
@@ -198,8 +199,8 @@ def test_finding_is_shown_with_its_bytes(desk: Desk) -> None:
     assert desk.json("show", "f1")["evidence"] == [{"kind": "offset", "start": 2, "length": 300}]
 
     code, text = desk.run("show", "1")
-    assert code == 20
-    assert "VERDICT  ×× Malicious" in text
+    assert code == 30
+    assert "RESULT  ▲ 1 finding to check" in text
     assert "ALL FINDINGS" in text
     assert "NEXT  deadduck show F-1" in text
     assert "hxxp://bad[.]example[.]com/a" in desk.run("iocs", "1")[1]
@@ -308,7 +309,7 @@ def test_interruption_shows_what_is_known(desk: Desk, monkeypatch: pytest.Monkey
     monkeypatch.setattr(Workspace, "scan", scan)
     code, text = desk.run("scan", desk.file("note", "a"))
     assert code == 130
-    assert "VERDICT  ? Unknown" in text
+    assert "RESULT  ? Nothing stands out\n        But not everything was checked" in text
 
 
 def test_a_program_is_taken_apart_only_when_asked(desk: Desk) -> None:
@@ -322,7 +323,7 @@ def test_a_program_is_taken_apart_only_when_asked(desk: Desk) -> None:
     after = desk.json("case", "1")
     [made] = [f for f in after["files"] if f["found"][0]["name"] == "decompiled.c"]
     assert made["found"][0]["how"] == "decompiled"
-    assert after["verdict"] == before["verdict"]
+    assert after["summary"] == before["summary"]
     code, text = desk.run("decompile", sha256[:12], str(target))
     assert code == 1
     assert "exists already" in text
@@ -340,7 +341,7 @@ def test_a_program_that_cannot_be_taken_apart(desk: Desk) -> None:
     code, text = desk.run("decompile", desk.json("case", "1")["files"][0]["sha256"][:12])
     assert code == 1
     assert "There is no code to read" in text
-    assert desk.json("case", "1")["verdict"]["result"] == "no-threat-found"
+    assert desk.json("case", "1")["summary"]["not_checked"] == []
 
 
 def test_tree_with_a_file_inside_itself() -> None:
@@ -378,7 +379,7 @@ def test_reports_are_written_and_never_overwritten(desk: Desk) -> None:
     desk.run("scan", desk.file("note", "a"))
     page, data = str(desk.folder / "r.html"), desk.folder / "r.json"
     assert desk.run("report", "1", page) == (0, f"Wrote {page}\n")
-    assert "No threat found" in Path(page).read_text()
+    assert "Nothing stands out" in Path(page).read_text()
     assert desk.run("report", "1", page)[0] == 1
     assert desk.run("report", "1", str(data))[0] == 0
     assert json.loads(data.read_text()) == desk.json("case", "1")
@@ -459,7 +460,7 @@ def test_colour_is_only_an_addition(desk: Desk, monkeypatch: pytest.MonkeyPatch)
     plain = desk.run("show", "1")[1]
     monkeypatch.setattr(cli, "_colour", lambda: True)
     painted = desk.run("show", "1")[1]
-    assert "\x1b[31;1m×× Malicious\x1b[0m" in painted
+    assert "\x1b[33;1m▲ 1 finding to check\x1b[0m" in painted
     assert "\x1b[2J" not in painted
     assert re.sub(r"\x1b\[[0-9;]+m", "", painted) == plain
 

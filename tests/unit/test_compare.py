@@ -195,7 +195,7 @@ def test_description_is_plain_data(db: Database) -> None:
     other = add(db, "a.exe", content="same")
     case = add(db, "b.exe", content="same")
     [told] = describe(db, related(db, case))
-    assert (told["case"], told["title"], told["verdict"], told["strength"]) == (
+    assert (told["case"], told["title"], told["to_check"], told["strength"]) == (
         other.id,
         "case of a.exe",
         None,

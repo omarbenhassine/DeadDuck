@@ -280,7 +280,7 @@ class Service:
                 {
                     "id": number,
                     "title": self._case(workspace, str(number)).title,
-                    "verdict": verdicts[-1].result.value if verdicts else None,
+                    "to_check": len(verdicts[-1].reasons_for) if verdicts else None,
                 }
             )
         return {"found": found, "cases": named, "more": len(rows) > MAX_FOUND}
@@ -310,8 +310,7 @@ class Service:
             "id": case.id,
             "title": case.title,
             "created": case.created.isoformat(),
-            "verdict": last.result.value if last else None,
-            "confidence": last.confidence.value if last else None,
+            "to_check": len(last.reasons_for) if last else None,
             "not_checked": len(last.not_checked) if last else 0,
             "files": workspace.db.count_files(case.id),
             **self._progress(workspace, case),
@@ -358,7 +357,7 @@ class Service:
     def case(self, workspace: Workspace, request: Request, case: str) -> Any:
         found = self._case(workspace, case)
         # Asked first: if the work ends in between, the interface asks again. The other way round,
-        # it would keep a verdict from before the end.
+        # it would keep a summary from before the end.
         progress = self._progress(workspace, found)
         view = workspace.overview(found)
         # What the plugins noted can be large, so it is asked for one file at a time.

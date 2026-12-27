@@ -24,6 +24,6 @@ Rules made for other tools work unchanged. These fields in a rule's `meta` secti
 | `confidence` | `low`, `medium`, `high` | `low` |
 | `attack` | ATT&CK techniques, separated by commas | None |
 
-Use high severity with high confidence only when a match proves malice on its own. That combination alone makes a verdict "malicious".
+Use high severity with high confidence only when a match proves malice on its own. That combination comes first in every case.
 
 Check a bundle's licence before you add it. Many public rule sets do not allow commercial use or redistribution.

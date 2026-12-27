@@ -1,7 +1,6 @@
 // What the server sends. Texts in it come from samples: show them only through `printable`.
 
 export type Severity = "high" | "medium" | "low" | "info";
-export type Result = "malicious" | "suspicious" | "no-threat-found" | "unknown";
 
 /** Who is signed in. There is no name if this DeadDuck has only one analyst. */
 export interface Me {
@@ -38,8 +37,7 @@ export interface CaseRow extends Progress {
   id: number;
   title: string;
   created: string;
-  verdict: Result | null;
-  confidence: string | null;
+  to_check: number | null; // nothing yet if its checks have not ended once
   not_checked: number;
   files: number;
 }
@@ -124,14 +122,14 @@ export interface ToDo {
 export interface CaseView extends Progress {
   deadduck: string;
   case: { id: number; title: string; created: string };
-  verdict: {
-    result: Result;
-    confidence: string;
-    reasons_for: number[];
-    reasons_against: number[];
+  summary: {
+    to_check: number[];
+    reassuring: number[];
     not_checked: string[];
     next: string;
   };
+  no_verdict: string;
+  experimental: string[];
   files: SampleFile[];
   findings: Finding[];
   indicators: Indicator[];
@@ -184,7 +182,7 @@ export interface Relation {
   case: number;
   title: string;
   created: string;
-  verdict: Result | null;
+  to_check: number | null;
   strength: "strong" | "moderate" | "weak";
   links: { kind: string; value: string; strength: string; file: string; other_file: string }[];
 }
@@ -196,7 +194,7 @@ export interface Notes {
 
 export interface Found {
   found: { kind: string; value: string; file: string; case: number }[];
-  cases: { id: number; title: string; verdict: Result | null }[];
+  cases: { id: number; title: string; to_check: number | null }[];
   more: boolean;
 }
 

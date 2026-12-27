@@ -1,7 +1,7 @@
 """Writes a case as a STIX 2.1 bundle, which threat intelligence platforms can read.
 
-Addresses go in as things that were seen, not as signs of an attack, because ordinary software
-contains addresses too. Only files of a malicious case become indicators.
+Everything goes in as something that was seen, and nothing as a sign of an attack, because DeadDuck
+gives no verdict.
 """
 
 import json
@@ -15,7 +15,6 @@ from uuid import UUID, uuid4, uuid5
 from deadduck.core.text import printable
 
 OBSERVABLES = UUID("00abedb4-aa42-466c-9c01-fed23315a9b7")  # the standard's own namespace
-RESULTS = {"malicious": "malicious", "suspicious": "suspicious"}  # anything else is "unknown"
 SEEN = {"url": "url", "domain": "domain-name", "ip": "ipv4-addr", "email": "email-addr"}
 MAX_CLAIMS = 200
 MAX_ACTS = 500  # of one record
@@ -29,8 +28,7 @@ def bundle(view: dict[str, Any]) -> dict[str, Any]:
     seen = list({item["id"]: item for item in [*seen, *acts.values()]}.values())
     analyses = list(_analyses(view, files, seen))
     techniques = list(_techniques(view))
-    indicators = list(_indicators(view)) if view["verdict"]["result"] == "malicious" else []
-    parts = [*files.values(), *seen, *analyses, *techniques, *indicators]
+    parts = [*files.values(), *seen, *analyses, *techniques]
     if view.get("notes"):
         refs = [item["id"] for item in analyses]
         content = "\n".join(printable(line, 5000) for line in view["notes"].splitlines())
@@ -137,7 +135,6 @@ def _analyses(
             "malware-analysis",
             product="deadduck",
             version=view["deadduck"],
-            result=RESULTS.get(view["verdict"]["result"], "unknown"),
             sample_ref=files[item["sha256"]]["id"],
             analysis_sco_refs=found,
         )
@@ -153,26 +150,13 @@ def _techniques(view: dict[str, Any]) -> Iterator[dict[str, Any]]:
         yield _made("attack-pattern", name=number, external_references=[source])
 
 
-def _indicators(view: dict[str, Any]) -> Iterator[dict[str, Any]]:
-    for item in _first_files(view):
-        yield _made(
-            "indicator",
-            name=printable(item["found"][0]["name"], 300) or item["sha256"],
-            indicator_types=["malicious-activity"],
-            pattern=f"[file:hashes.'SHA-256' = '{item['sha256']}']",
-            pattern_type="stix",
-            valid_from=_now(),
-        )
-
-
 def _description(view: dict[str, Any]) -> str:
-    verdict = view["verdict"]
-    lines = [f"DeadDuck verdict: {verdict['result']}, confidence {verdict['confidence']}."]
+    lines = [view["no_verdict"]]
     lines += [
         f"{item['severity']}: {printable(item['claim'], 500)}"
         for item in view["findings"][:MAX_CLAIMS]
     ]
     if view.get("left_out"):
         lines.append(f"The analyst left {view['left_out']} findings out.")
-    lines += [f"Not checked: {printable(line, 400)}" for line in verdict["not_checked"]]
+    lines += [f"Not checked: {printable(line, 400)}" for line in view["summary"]["not_checked"]]
     return "\n".join(lines)

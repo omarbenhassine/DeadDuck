@@ -19,21 +19,10 @@ from deadduck.core.text import defanged, event_target, printable
 type Reader = Callable[[str, int, int], bytes]
 """Part of a sample, given its hash, a position and a length."""
 
-RESULTS = {
-    "malicious": ("Malicious", "Strong evidence that this is malware."),
-    "suspicious": ("Suspicious", "Signs of malware, but no proof."),
-    "no-threat-found": (
-        "No threat found",
-        "Every check that applies ran and found nothing notable. This is not a guarantee.",
-    ),
-    "unknown": ("Unknown", "Too much could not be checked to say more."),
-}
 WORDMARK = Path(__file__).with_name("wordmark.svg").read_text("utf-8").strip()
-SIGNS = {  # The same as in the GUI. Only "malicious" gets the crossed-out eyes of the duck.
-    "malicious": "M3 3l13 13M16 3 3 16M22 4l13 13M35 4 22 17",
-    "suspicious": "M10 2 18.500 17.500H1.500ZM10 7.500v4.500M10 14v1.800",
-    "no-threat-found": "M2 10a8 8 0 1 0 16 0a8 8 0 1 0-16 0M6 10h8",
-    "unknown": "M7.700 8a2.300 2.300 0 1 1 3.300 2.200c-.7.300-1 .7-1 1.400M10 13.200v1.700",
+SIGNS = {  # The same as in the GUI.
+    "some": "M10 2 18.500 17.500H1.500ZM10 7.500v4.500M10 14v1.800",
+    "nothing": "M7.700 8a2.300 2.300 0 1 1 3.300 2.200c-.7.300-1 .7-1 1.400M10 13.200v1.700",
 }
 SEVERITIES = ("high", "medium", "low", "info")
 MAX_ROWS = 1000
@@ -43,11 +32,11 @@ EXCERPT = 96  # bytes of evidence for each reason
 
 STYLE = """
 :root { color-scheme: light; --ink: #17181b; --soft: #5a5964; --line: #d3d2da; --page: #ffffff;
-  --panel: #f0f0f4; --malicious: #b3261e; --suspicious: #735400; --no-threat-found: #1d5c94;
-  --unknown: #5c4896; --on-tone: #ffffff; }
+  --panel: #f0f0f4; --high: #b3261e; --medium: #735400; --nothing: #5c4896;
+  --on-tone: #ffffff; }
 @media screen and (prefers-color-scheme: dark) { :root { color-scheme: dark; --ink: #f3ebe4;
-  --soft: #aeabb8; --line: #343740; --page: #111215; --panel: #1a1b1f; --malicious: #ff6f61;
-  --suspicious: #ffdc52; --no-threat-found: #93c4f5; --unknown: #c9b8f2; --on-tone: #17181b; } }
+  --soft: #aeabb8; --line: #343740; --page: #111215; --panel: #1a1b1f; --high: #ff6f61;
+  --medium: #ffdc52; --nothing: #c9b8f2; --on-tone: #17181b; } }
 * { box-sizing: border-box; }
 body { margin: 0 auto; padding: 2.5rem 1.5rem 4rem; max-width: 62rem; background: var(--page);
   color: var(--ink); font: 1rem/1.55 "Segoe UI", system-ui, sans-serif; }
@@ -59,13 +48,12 @@ h2 { font-size: 1.25rem; line-height: 1.3; margin: 2.5rem 0 .75rem; }
 h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; overflow-wrap: anywhere; }
 p { margin: .35rem 0; max-width: 44rem; overflow-wrap: anywhere; }
 .soft { color: var(--soft); font-size: .9rem; }
-.verdict { display: flex; align-items: center; gap: 1.4rem; margin: 1.25rem 0 0;
+.headline { display: flex; align-items: center; gap: 1.4rem; margin: 1.25rem 0 0;
   padding: 1.35rem 1.6rem; background: var(--tone); color: var(--on-tone);
   print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-.verdict svg { flex: none; height: 2.4rem; }
-.verdict strong { display: block; font-size: 2rem; line-height: 1.15; font-style: italic; }
-.malicious { --tone: var(--malicious); } .suspicious { --tone: var(--suspicious); }
-.no-threat-found { --tone: var(--no-threat-found); } .unknown { --tone: var(--unknown); }
+.headline svg { flex: none; height: 2.4rem; }
+.headline strong { display: block; font-size: 2rem; line-height: 1.15; font-style: italic; }
+.some { --tone: var(--medium); } .nothing { --tone: var(--nothing); }
 ol, ul { padding-left: 1.3rem; } li { margin: .45rem 0; overflow-wrap: anywhere; }
 code, pre { font: .8rem/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 code { overflow-wrap: anywhere; }
@@ -76,10 +64,10 @@ th, td { padding: .45rem .9rem .45rem 0; text-align: left; vertical-align: top;
   border-bottom: 1px solid var(--line); }
 th { white-space: nowrap; border-bottom: 2px solid var(--ink); }
 td { overflow-wrap: break-word; } td.short { white-space: nowrap; }
-.high { color: var(--malicious); font-weight: 600; } .medium { color: var(--suspicious); }
+.high { color: var(--high); font-weight: 600; } .medium { color: var(--medium); }
 footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 @media print { body { max-width: none; padding: 0; } h2, h3 { break-after: avoid; }
-  tr, li, pre, .verdict, .reason { break-inside: avoid; } pre { white-space: pre-wrap; }
+  tr, li, pre, .headline, .reason { break-inside: avoid; } pre { white-space: pre-wrap; }
   .wide { overflow: visible; } table { min-width: 0; font-size: .72rem; }
   td { overflow-wrap: anywhere; min-width: 5.5rem; } tr:first-child { break-after: avoid; }
   td.short { overflow-wrap: break-word; white-space: normal; min-width: 0; } }
@@ -93,19 +81,36 @@ def text(value: object, longest: int = 300) -> str:
     return escape(printable(str(value), longest))
 
 
+def headline(to_check: int | None) -> str:
+    """How many findings deserve a look. That is a fact about the case, and not a verdict."""
+    if to_check is None:
+        return "Not finished"
+    if not to_check:
+        return "Nothing stands out"
+    return f"{to_check} {'finding' if to_check == 1 else 'findings'} to check"
+
+
+def meaning(summary: dict[str, Any]) -> str:
+    if summary["to_check"]:
+        return "Look at the evidence below and decide."
+    if summary["not_checked"]:
+        return "But not everything was checked, see below."
+    return "Every check that applies ran to the end. Malware can still pass them all."
+
+
 def chosen(view: dict[str, Any], notes: Notes) -> dict[str, Any]:
     """The overview as the analyst wants to report it. It says how much was left out."""
     out = set(notes.left_out)
     findings = [item for item in view["findings"] if item["id"] not in out]
-    reasons = {
-        side: [number for number in view["verdict"][side] if number not in out]
-        for side in ("reasons_for", "reasons_against")
+    listed = {
+        side: [number for number in view["summary"][side] if number not in out]
+        for side in ("to_check", "reassuring")
     }
     return {
         **view,
         "notes": notes.text,
         "left_out": len(view["findings"]) - len(findings),
-        "verdict": {**view["verdict"], **reasons},
+        "summary": {**view["summary"], **listed},
         "findings": findings,
         "suggestions": [item for item in view["suggestions"] if item["state"] == "accepted"],
     }
@@ -117,9 +122,9 @@ def html(view: dict[str, Any], read: Reader) -> str:
 
 
 def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
-    case, verdict = view["case"], view["verdict"]
+    case, summary = view["case"], view["summary"]
     title = f"Case {case['id']:04}: {text(case['title'])}"
-    result, meaning = RESULTS[verdict["result"]]
+    sign = "some" if summary["to_check"] else "nothing"
     count = len(view["files"])
     yield "<!doctype html>"
     yield '<html lang="en">'
@@ -139,10 +144,13 @@ def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
         f"{count} {'file' if count == 1 else 'files'}</p>"
     )
     yield (
-        f'<div class="verdict {verdict["result"]}">{_sign(verdict["result"])}'
-        f"<div><strong>{result}</strong>{meaning} "
-        f"Confidence: {text(verdict['confidence'])}.</div></div>"
+        f'<div class="headline {sign}">{_sign(sign)}'
+        f"<div><strong>{headline(len(summary['to_check']))}</strong>{meaning(summary)}</div></div>"
     )
+    yield f"<p><strong>{text(view['no_verdict'])}</strong></p>"
+    if view["experimental"]:
+        kinds = text(", ".join(view["experimental"]))
+        yield f"<p>Experimental, hardly tried so far: {kinds}.</p>"
     if view.get("notes"):
         yield "<h2>Notes of the analyst</h2>"
         yield from (f"<p>{text(line, 5000)}</p>" for line in view["notes"].splitlines() if line)
@@ -154,8 +162,8 @@ def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
             "out of this report.</p>"
         )
     yield "<h2>What was not checked</h2>"
-    if verdict["not_checked"]:
-        yield from _list("ul", (text(line, 400) for line in verdict["not_checked"]))
+    if summary["not_checked"]:
+        yield from _list("ul", (text(line, 400) for line in summary["not_checked"]))
     else:
         yield "<p>Every check that applies to these files ran to the end.</p>"
     yield from _suggestions(view)
@@ -165,19 +173,18 @@ def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
     yield from _indicators(view)
     yield from _checks(view)
     yield (
-        f'<footer class="soft"><p>DeadDuck {text(view["deadduck"])}, verdict rules '
-        f"{text(verdict['rules_version'])}. Addresses are written so that they cannot be opened "
-        "by accident. Text from samples is shown with unusual characters spelled out.</p></footer>"
+        f'<footer class="soft"><p>DeadDuck {text(view["deadduck"])}. Addresses are written so '
+        "that they cannot be opened by accident. Text from samples is shown with unusual "
+        "characters spelled out.</p></footer>"
     )
     yield "</body>"
     yield "</html>"
 
 
-def _sign(result: str) -> str:
-    eyes = result == "malicious"
+def _sign(name: str) -> str:
     return (
-        f'<svg aria-hidden="true" viewBox="0 0 {38 if eyes else 20} 20" fill="none" '
-        f'stroke="currentColor" stroke-width="{5 if eyes else 2}"><path d="{SIGNS[result]}"/></svg>'
+        '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" '
+        f'stroke="currentColor" stroke-width="2"><path d="{SIGNS[name]}"/></svg>'
     )
 
 
@@ -186,7 +193,7 @@ def _suggestions(view: dict[str, Any]) -> Iterator[str]:
     accepted = [item for item in view["suggestions"] if item["state"] == "accepted"]
     if accepted:
         yield "<h2>Suggested by an AI, and accepted by the analyst</h2>"
-        yield "<p>These claims did not count for the verdict.</p>"
+        yield "<p>DeadDuck did not check these claims.</p>"
         yield from _list(
             "ul",
             (
@@ -229,16 +236,16 @@ def _names(view: dict[str, Any]) -> dict[str, str]:
 def _reasons(view: dict[str, Any], read: Reader) -> Iterator[str]:
     known = {finding["id"]: finding for finding in view["findings"]}
     names = _names(view)
-    verdict = view["verdict"]
-    yield "<h2>Why</h2>"
-    if not verdict["reasons_for"] and not view.get("left_out"):
-        yield "<p>No finding was strong enough to count as a reason.</p>"
+    summary = view["summary"]
+    yield "<h2>Findings to check</h2>"
+    if not summary["to_check"] and not view.get("left_out"):
+        yield "<p>No finding stands out.</p>"
     events = {
         (run["file"], run["plugin"], event["number"]): event
         for run in view["behaviour"]
         for event in run["events"]
     }
-    for number in verdict["reasons_for"]:
+    for number in summary["to_check"]:
         finding = known[number]
         yield (
             f'<div class="reason"><p><strong>{text(finding["claim"], 500)}</strong><br>'
@@ -255,12 +262,12 @@ def _reasons(view: dict[str, Any], read: Reader) -> Iterator[str]:
         else:
             yield f"<pre>{text(piece['kind'])} {piece['start']:#x}</pre>"
         yield "</div>"
-    if verdict["reasons_against"]:
-        yield "<h2>What speaks against it</h2>"
-        yield "<p>This never lowers the verdict, because malware can carry stolen signatures.</p>"
+    if summary["reassuring"]:
+        yield "<h2>What looks ordinary</h2>"
+        yield "<p>This proves nothing, because malware can carry stolen signatures.</p>"
         yield from _list(
             "ul",
-            (f"{text(known[n]['claim'], 500)} (F-{n})" for n in verdict["reasons_against"]),
+            (f"{text(known[n]['claim'], 500)} (F-{n})" for n in summary["reassuring"]),
         )
 
 

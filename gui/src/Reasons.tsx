@@ -9,17 +9,17 @@ import { nameOf } from "./tree.ts";
 import type { CaseView, Finding } from "./types.ts";
 import { Hex, Text } from "./Viewer.tsx";
 
-/** Why the verdict is what it is, with the evidence of one reason next to it. */
+/** The findings to check, with the evidence of one of them next to it. */
 export function Reasons({ view }: { view: CaseView }) {
   const wide = useWide();
   const known = new Map(view.findings.map((finding) => [finding.id, finding]));
   const pick = (numbers: number[]) =>
     numbers.map((id) => known.get(id)).filter((finding) => finding !== undefined);
-  const reasons = pick(view.verdict.reasons_for);
-  const against = pick(view.verdict.reasons_against);
-  const { not_checked } = view.verdict;
+  const toCheck = pick(view.summary.to_check);
+  const reassuring = pick(view.summary.reassuring);
+  const { not_checked } = view.summary;
   const [wanted, setWanted] = useState<number>();
-  const all = [...reasons, ...against];
+  const all = [...toCheck, ...reassuring];
   const chosen = all.find((finding) => finding.id === wanted) ?? all[0];
   const evidence = chosen ? <Evidence key={chosen.id} view={view} finding={chosen} /> : null;
   const list = (findings: Finding[]) => (
@@ -43,20 +43,16 @@ export function Reasons({ view }: { view: CaseView }) {
     <div className="why">
       <div>
         <section>
-          <h2>Why</h2>
-          {reasons.length ? (
-            list(reasons)
-          ) : (
-            <p>No finding was strong enough to count as a reason.</p>
-          )}
+          <h2>Findings to check</h2>
+          {toCheck.length ? list(toCheck) : <p>No finding stands out.</p>}
         </section>
-        {against.length ? (
+        {reassuring.length ? (
           <section>
-            <h2>What speaks against it</h2>
+            <h2>What looks ordinary</h2>
             <p className="soft">
-              This never lowers the verdict, because malware can carry stolen signatures.
+              This proves nothing, because malware can carry stolen signatures.
             </p>
-            {list(against)}
+            {list(reassuring)}
           </section>
         ) : null}
         <section>
