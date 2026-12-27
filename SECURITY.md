@@ -23,6 +23,8 @@ If a step will take longer, you are told why and given a new date. If you hear n
 
 ## What matters most
 
+The [threat model](docs/threat-model.md) says what each wall is for, and which test checks it.
+
 - A sample running code outside its isolated worker or sandbox
 - A worker or sandbox reaching a network it should not
 - Samples, hashes or case data leaving the computer without approval
