@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from deadduck.core.plugin import ManifestError, built_in, load_manifest, parse_manifest
+from deadduck.core.plugin import ManifestError, built_in, load_manifest, parse_manifest, switched_on
 from deadduck.core.worker import CEILING, Limits
 
 GOOD = """
@@ -73,3 +73,11 @@ def test_settings_cap_the_limits() -> None:
 def test_every_built_in_plugin_stays_within_the_settings() -> None:
     for plugin, _ in built_in():
         plugin.check_limits(CEILING)
+
+
+def test_an_optional_plugin_is_off_until_it_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    everything = {plugin.name for plugin, _ in built_in()}
+    monkeypatch.delenv("DEADDUCK_OPTIONAL", raising=False)
+    assert everything - {plugin.name for plugin in switched_on()} == {"firmware"}
+    monkeypatch.setenv("DEADDUCK_OPTIONAL", "other, firmware")
+    assert {plugin.name for plugin in switched_on()} == everything

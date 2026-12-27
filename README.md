@@ -65,7 +65,7 @@ dist/deadduck-*-linux-x86_64/install.sh
 On Ubuntu and Debian, the installer asks for `sudo` once, to allow the isolation layer. It ends with a check of your computer:
 
 ```text
-  ✓ Analysis tools   26 of 26 ready
+  ✓ Analysis tools   25 of 25 ready
   ✓ Isolation        a worker ran in gVisor
 
 DeadDuck is ready.
@@ -122,7 +122,8 @@ The [full quick start](docs/quick-start.md) covers computers without a network, 
 | .NET programs | Experimental. No check reads their recovered source code |
 | Windows shortcuts and installers | Experimental |
 | Android apps and macOS programs | Experimental |
-| Firmware and disk images | Experimental |
+| Disk images | Experimental |
+| Firmware | Experimental, and [off unless you turn it on](docs/file-types.md#firmware-is-off) |
 | Network captures | Experimental |
 | CAPE, Tracee and Volatility results | Experimental |
 
@@ -161,7 +162,7 @@ DeadDuck does not run samples itself. It can [send one to your own CAPEv2 sandbo
 - **Large programs are slow.** Some checks can take up to 15 minutes for each file.
 - **Some files are recognised but not opened**, such as Inno Setup installers and encoded scripts (`.vbe`, `.jse`).
 - **The team server has no second factor.** Keep it inside your own network or VPN.
-- **The installer is for your own use.** Some tools in it have conditions for passing copies on. [Check their licences](docs/licences.md) first.
+- **Passing the installer on has conditions.** Some tools in it ask you to offer their source code too. [Read the licences](docs/licences.md) first.
 
 ## Guides
 

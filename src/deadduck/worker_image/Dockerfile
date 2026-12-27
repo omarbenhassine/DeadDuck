@@ -5,6 +5,7 @@ RUN dpkg-deb -x /dl/runsc.deb /dl/gvisor
 
 FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 COPY --from=downloads /dl/gvisor/usr/bin/ /usr/bin/
+ADD --chmod=755 --checksum=sha256:0fbab5c58efbdf6d31e8085214f2dd821659c03d73cff3ed2b08e98826ea1cd9 https://raw.githubusercontent.com/google/gvisor/release-20261225.0/LICENSE /usr/share/licenses/gvisor/LICENSE
 COPY entry.py /deadduck/entry.py
 COPY lib/ /usr/local/lib/python3.12/site-packages/
 # gVisor mounts the sample and the results folder here, and cannot create them itself.

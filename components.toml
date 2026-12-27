@@ -486,3 +486,24 @@ kind = "tool"
 licence = "OFL-1.1"
 use = "integrate"
 source = "https://github.com/IBM/plex"
+
+[[component]]
+name = "javahelp"
+kind = "tool"
+licence = "GPL-2.0-only WITH Classpath-exception-2.0"
+use = "separate-download"
+source = "https://central.sonatype.com/artifact/javax.help/javahelp/2.0.05"
+
+[[component]]
+name = "jgrapht"
+kind = "tool"
+licence = "LGPL-2.1-or-later OR EPL-2.0"
+use = "separate-download"
+source = "https://github.com/jgrapht/jgrapht/tree/jgrapht-1.5.1"
+
+[[component]]
+name = "logback"
+kind = "tool"
+licence = "EPL-2.0 OR LGPL-2.1-only"
+use = "separate-download"
+source = "https://github.com/qos-ch/logback/blob/v_1.5.38/LICENSE.txt"

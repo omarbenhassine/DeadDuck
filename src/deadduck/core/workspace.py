@@ -12,7 +12,7 @@ from deadduck.core.code import DECOMPILERS, Code, all_code
 from deadduck.core.database import Database
 from deadduck.core.model import Appearance, Artefact, Case, JobState, Run
 from deadduck.core.overview import overview
-from deadduck.core.plugin import Manifest, built_in
+from deadduck.core.plugin import Manifest, switched_on
 from deadduck.core.postgres import address_in, connector, owner_of
 from deadduck.core.schedule import UNKNOWN, CaseLimits, Progress, Scheduler, only_one
 from deadduck.core.sigma_draft import SigmaDraft
@@ -63,7 +63,7 @@ class Workspace:
         address = address_in(home)
         connect = connector(address, owner_of(key)) if address else None
         self.db = Database(home / "cases.db", connect=connect)
-        self.plugins = [m for m, _ in built_in()] if plugins is None else list(plugins)
+        self.plugins = switched_on() if plugins is None else list(plugins)
         self.analyser = Analyser(Runner(), self.store)
 
     def __enter__(self) -> Self:

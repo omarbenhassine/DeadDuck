@@ -2,9 +2,11 @@
 
     uv run python tools/make_bundle.py
 
-It downloads the analysis tools from their own sites and packs them for your own use. Some of them,
-such as 7-Zip, have licences with conditions for passing them on, so read docs/licences.md before
-you give the file to someone outside your organisation.
+It downloads the analysis tools from their own sites and packs them. Whoever passes the file on to
+others must offer the source code of some parts next to it: tools/make_sources.py collects it, and
+docs/licences.md tells more. Optional plugins, such as firmware, are only in it if you ask:
+
+    uv run python tools/make_bundle.py --with firmware
 """
 
 import argparse
@@ -17,16 +19,49 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.request
+from collections.abc import Collection
 from pathlib import Path
 
 import deadduck.worker_image
 from deadduck import __version__
-from deadduck.core.plugin import built_in
+from deadduck.core.plugin import Manifest, built_in
 
 PYTHON = "3.13.14"
 ROOT = Path(__file__).resolve().parent.parent
 WORKER = Path(next(iter(deadduck.worker_image.__path__)))
 CHUNK = 1024 * 1024
+# The licences of what is built into that Python. Its own one is already in it.
+PYTHON_LICENCES = (
+    "https://raw.githubusercontent.com/astral-sh/python-build-standalone/20260718/LICENSE.{}.txt"
+)
+LIBRARIES = {
+    "bzip2": "1f38bbc7caacafd65169276d759c0d88c991b753b643ce35d0e45ea1971dd441",
+    "expat": "122f2c27000472a201d337b9b31f7eb2b52d091b02857061a8880371612d9534",
+    "libedit": "29cea33c32bbc9785142386377915612a2fa786482c46843383384aded2e09b1",
+    "libffi": "deaf3a42effb551a5b140fa9afefed183a27f1341c6d1bf430d106a5e6931fc0",
+    "liblzma": "9a4062de0a2c388a98cf35a35d348b62fa97c838a71c3c28ee1a2d7d0a565b02",
+    "libuuid": "122ee1f7e258f2c3c0e538a75c037684f420454bf3850ddc74ce750bbf5fe86b",
+    "mpdecimal": "669512af7219f58be03a398766d7c9da11a3b3df9d3f05cb74c5ceca25c8da3b",
+    "ncurses": "87a4c4442337b8968ef956031c406b74f9cb7149b7ba87311bdaba534816201c",
+    "openssl-3": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+    "sqlite": "38bef3d28b24f145ea293bd3b6eb4b20396982abc8303128fb493986ea5bc719",
+    "zlib": "818922b2620f12801a12bf78e399644a30990e66824abd8ca8ec24d451d6f92c",
+}
+# Parts of that Python that DeadDuck does not use: windows, and a database whose licence asks for
+# the source code of everything around it.
+UNUSED = [
+    "lib/itcl*",
+    "lib/libtcl*",
+    "lib/tcl*",
+    "lib/thread*",
+    "lib/tk*",
+    "lib/python3.13/idlelib",
+    "lib/python3.13/lib-dynload/_dbm.*",
+    "lib/python3.13/lib-dynload/_tkinter.*",
+    "lib/python3.13/tkinter",
+    "lib/python3.13/turtledemo",
+]
 PAGES = [
     "LICENSE",
     "docs/quick-start.md",
@@ -40,6 +75,18 @@ def run(*command: str) -> None:
     subprocess.run(command, check=True, cwd=ROOT)
 
 
+def fetch(address: str, sha256: str, target: Path) -> None:
+    """Download exactly the file that is meant, or stop."""
+    digest = hashlib.sha256()
+    with urllib.request.urlopen(address, timeout=60) as source, target.open("wb") as file:  # noqa: S310 - only addresses from this folder
+        while chunk := source.read(CHUNK):
+            digest.update(chunk)
+            file.write(chunk)
+    if digest.hexdigest() != sha256:
+        target.unlink()
+        raise SystemExit(f"{address} is not the file that was expected")
+
+
 def build_image(tag: str, folder: Path, *arguments: str) -> None:
     # For a build behind a proxy, for example: --network=host --build-arg=https_proxy=...
     extra = shlex.split(os.environ.get("DEADDUCK_BUILD_OPTIONS", ""))
@@ -47,12 +94,19 @@ def build_image(tag: str, folder: Path, *arguments: str) -> None:
     run("docker", "build", "--quiet", "--tag", tag, *extra, str(folder))
 
 
-def build_images() -> list[str]:
+def packed(optional: Collection[str] = ()) -> list[tuple[Manifest, Path]]:
+    """The plugins that belong in an installer."""
+    if unknown := set(optional) - {plugin.name for plugin, _ in built_in() if plugin.optional}:
+        raise SystemExit(f"not an optional plugin: {', '.join(sorted(unknown))}")
+    return [pair for pair in built_in() if not pair[0].optional or pair[0].name in optional]
+
+
+def build_images(plugins: list[tuple[Manifest, Path]]) -> list[str]:
     worker = "deadduck-worker:latest"
     build_image(worker, WORKER)
-    for plugin, folder in built_in():
+    for plugin, folder in plugins:
         build_image(plugin.image, folder, f"WORKER={worker}")
-    return [plugin.image for plugin, _ in built_in()]
+    return [plugin.image for plugin, _ in plugins]
 
 
 def save_images(images: list[str], target: Path) -> None:
@@ -79,6 +133,7 @@ def add_program(folder: Path) -> None:
         run("uv", "python", "install", "--no-bin", "--install-dir", str(work / "python"), PYTHON)
         [python] = (path for path in (work / "python").glob("cpython-*") if not path.is_symlink())
         shutil.move(python, folder / "python")
+        slim(folder / "python")
         needed = work / "requirements.txt"
         run("uv", "export", "-q", "--no-dev", "--no-emit-project", "--output-file", str(needed))
         run("uv", "build", "--quiet", "--wheel", "--out-dir", str(work))
@@ -87,6 +142,19 @@ def add_program(folder: Path) -> None:
         install += ["--link-mode=copy", "--python", str(folder / "python/bin/python3")]
         run(*install, "--require-hashes", "--requirement", str(needed))
         run(*install, str(wheel))
+
+
+def slim(python: Path) -> None:
+    """Leave out what is not used, and add the licences of what is."""
+    for pattern in UNUSED:
+        found = list(python.glob(pattern))
+        if not found:
+            raise SystemExit(f"this Python has no {pattern}, so check its parts and licences again")
+        for path in found:
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+    (python / "licences").mkdir()
+    for name, sha256 in LIBRARIES.items():
+        fetch(PYTHON_LICENCES.format(name), sha256, python / "licences" / f"{name}.txt")
 
 
 def write_sums(folder: Path) -> None:
@@ -102,7 +170,9 @@ def write_sums(folder: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build DeadDuck's offline installer.")
     parser.add_argument("--output", type=Path, default=ROOT / "dist", help="folder for the file")
+    parser.add_argument("--with", dest="optional", action="append", default=[], metavar="PLUGIN")
     asked = parser.parse_args()
+    plugins = packed(asked.optional)
     name = f"deadduck-{__version__}-linux-x86_64"
     asked.output.mkdir(parents=True, exist_ok=True)
     target = asked.output / f"{name}.tar"
@@ -110,7 +180,7 @@ def main() -> int:
         folder = Path(temporary) / name
         folder.mkdir()
         print("Building the analysis tools. The first time takes several minutes.", flush=True)
-        save_images(build_images(), folder / "images.tar.gz")
+        save_images(build_images(plugins), folder / "images.tar.gz")
         print("Packing the program.", flush=True)
         build_interface()
         add_program(folder)
