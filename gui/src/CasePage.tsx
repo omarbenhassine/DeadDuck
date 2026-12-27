@@ -17,7 +17,7 @@ import type { CaseView, Progress, Severity } from "./types.ts";
 const MAX_TREE = 2000;
 
 const TABS = [
-  ["", "Why"],
+  ["", "To check"],
   ["findings", "Findings"],
   ["behaviour", "Behaviour"],
   ["addresses", "Addresses"],

@@ -39,6 +39,6 @@ The case shows processes with their command lines and connections, and findings 
 
 Command lines that start scripts go through DeadDuck's script checks too.
 
-A part that Volatility could not finish is listed under "not checked", and the verdict then cannot be "no threat found". An ordinary Windows has some memory that can be both changed and run, so that alone counts for little.
+A part that Volatility could not finish is listed under "not checked". An ordinary Windows has some memory that can be both changed and run, so that alone counts for little.
 
-If you give DeadDuck the capture itself, it only gets the general checks, and the verdict says so.
+If you give DeadDuck the capture itself, it only gets the general checks, and DeadDuck says so.

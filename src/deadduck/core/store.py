@@ -43,9 +43,15 @@ class TooLargeError(StoreError):
     pass
 
 
-def load_key(path: Path) -> bytes:
-    """Read the master key, or create one if the file does not exist."""
+def load_key(path: Path, samples: Path) -> bytes:
+    """Read the master key, or create one if there is none and nothing was locked with it yet."""
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not path.exists() and _holds_samples(samples):
+        raise StoreError(
+            f"The key {path} is missing, and the stored samples cannot be opened without it. "
+            "Put the key back from a backup. If it is lost for good, rename the folder "
+            f"{path.parent}, and DeadDuck starts an empty one"
+        )
     with suppress(FileExistsError):
         handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(handle, "wb") as file:
@@ -58,6 +64,10 @@ def load_key(path: Path) -> bytes:
     if len(key) != KEY_SIZE:
         raise StoreError(f"{path} is damaged. Restore it from a backup to open stored samples.")
     return key
+
+
+def _holds_samples(folder: Path) -> bool:
+    return any(path.is_file() for path in folder.glob("??/*"))
 
 
 class Store:

@@ -7,13 +7,14 @@ from typing import Any
 
 import pytest
 
+from deadduck.core.overview import NO_VERDICT
 from deadduck.core.report import MAX_ROWS, SIGNS, WORDMARK, html
 
 ATTACK = "\"><script>alert(1)</script><img src=x onerror=alert(1)>\x1b[2J\u202e' style='x"
 SHA = "a" * 64
 
 
-def case(count: int = 1, result: str = "suspicious") -> dict[str, Any]:
+def case(count: int = 1, to_check: tuple[int, ...] = (1,)) -> dict[str, Any]:
     findings = [
         {
             "id": number,
@@ -34,12 +35,11 @@ def case(count: int = 1, result: str = "suspicious") -> dict[str, Any]:
         "format": 1,
         "deadduck": "1.0.0",
         "case": {"id": 7, "title": ATTACK, "created": "2026-12-25T10:20:30+00:00"},
-        "verdict": {
-            "result": result,
-            "confidence": "medium",
-            "rules_version": "1",
-            "reasons_for": [1],
-            "reasons_against": [1],
+        "no_verdict": NO_VERDICT,
+        "experimental": [ATTACK],
+        "summary": {
+            "to_check": list(to_check),
+            "reassuring": [1],
             "not_checked": [ATTACK],
             "next": "read",
         },
@@ -191,7 +191,15 @@ def test_a_deep_or_large_record_is_no_problem() -> None:
 
 def test_every_part_is_there() -> None:
     page = html(case(), sample)
-    for part in ("Suspicious", "What was not checked", "F-1", "T1027", SHA, "00000000  22 3e 3c"):
+    for part in (
+        "1 finding to check",
+        NO_VERDICT,
+        "What was not checked",
+        "F-1",
+        "T1027",
+        SHA,
+        "00000000  22 3e 3c",
+    ):
         assert part in page
     assert "2026-12-25 10:20 UTC" in page
 
@@ -202,7 +210,8 @@ def test_long_lists_are_cut_and_say_so() -> None:
     assert len(re.findall(r">F-\d+</td>", page)) == MAX_ROWS
 
 
-@pytest.mark.parametrize("result", ["malicious", "no-threat-found", "unknown"])
-def test_no_verdict_claims_that_a_file_is_safe(result: str) -> None:
-    page = html(case(result=result), sample).lower()
-    assert not re.search(r"\b(clean|safe|harmless)\b", page)
+@pytest.mark.parametrize("to_check", [(), (1,)])
+def test_the_report_never_judges_the_file(to_check: tuple[int, ...]) -> None:
+    page = html(case(to_check=to_check), sample).lower()
+    assert not re.search(r"\b(clean|safe|harmless|malicious|suspicious|no threat found)\b", page)
+    assert "experimental, hardly tried so far" in page

@@ -43,7 +43,7 @@ def test_only_claims_with_real_evidence_are_kept(office: Office) -> None:
             ("It steals passwords.", ["F-999"]),
             ("The file is safe.", []),
         )
-        before = workspace.overview(case)["verdict"]
+        before = workspace.overview(case)["summary"]
         made = explain(workspace, case, HERE, model)
         assert [item.claim for item in made.kept] == ["It writes a file.\\u{202e}"]
         assert made.kept[0].source == "small-model at 127.0.0.1:1"
@@ -52,7 +52,7 @@ def test_only_claims_with_real_evidence_are_kept(office: Office) -> None:
         assert made.orders
         view = workspace.overview(case)
         assert [item["state"] for item in view["suggestions"]] == ["waiting"]
-        assert view["verdict"] == before
+        assert view["summary"] == before
         # The same answer again adds nothing.
         assert explain(workspace, case, HERE, model).kept == ()
     first, second = model.asked

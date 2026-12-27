@@ -259,7 +259,7 @@ def test_a_connection_can_be_used_again(desk: Desk) -> None:
 # Work on cases
 
 
-def test_an_old_verdict_never_looks_final(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_old_summary_never_looks_final(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     """The scan ends while the case is being read."""
     overview = Workspace.overview
 
@@ -272,14 +272,14 @@ def test_an_old_verdict_never_looks_final(desk: Desk, monkeypatch: pytest.Monkey
     monkeypatch.setattr(Workspace, "overview", slow)
     desk.upload(("top.zip", b"zip(a,b)"))
     view = desk.ask("GET", "/cases/1")
-    assert view["verdict"]["result"] == "no-threat-found" or view["work"]["phase"] != "idle"
+    assert view["summary"]["not_checked"] == [] or view["work"]["phase"] != "idle"
 
 
-def test_a_dropped_file_gets_a_verdict(desk: Desk) -> None:
+def test_a_dropped_file_is_checked(desk: Desk) -> None:
     case = desk.upload(("top.zip", b"zip(a,b)"))
     assert (case["id"], case["title"], case["files"]) == (1, "top.zip", 1)
     view = desk.finished(1)
-    assert view["verdict"]["result"] == "no-threat-found"
+    assert (view["summary"]["to_check"], view["summary"]["not_checked"]) == ([], [])
     assert [file["found"][0]["name"] for file in view["files"]] == ["top.zip", "a", "b"]
     assert not view["unfinished"]
     assert "facts" not in view["runs"][0]
@@ -290,8 +290,8 @@ def test_a_dropped_file_gets_a_verdict(desk: Desk) -> None:
         "unpack",
     ]
     [listed] = desk.ask("GET", "/cases")
-    assert (listed["verdict"], listed["files"], listed["work"]["phase"]) == (
-        "no-threat-found",
+    assert (listed["to_check"], listed["files"], listed["work"]["phase"]) == (
+        0,
         3,
         "idle",
     )
@@ -435,7 +435,7 @@ def test_related_cases_and_search(desk: Desk) -> None:
     assert (relation["case"], relation["strength"]) == (1, "strong")
     found = desk.ask("GET", "/search?text=second")
     assert {row["case"] for row in found["found"]} == {2}
-    assert found["cases"] == [{"id": 2, "title": "second.txt", "verdict": "no-threat-found"}]
+    assert found["cases"] == [{"id": 2, "title": "second.txt", "to_check": 0}]
     assert not found["more"]
 
 
@@ -506,7 +506,7 @@ def test_suggestions_are_judged_and_only_accepted_ones_reported(desk: Desk) -> N
         for claim in ("It <b>steals</b>", "It is safe"):
             workspace.db.add_suggestion(1, claim, ["F-1"], "a model")
     assert b"steals" not in desk.raw("GET", "/api/cases/1/report.html")[2]
-    before = desk.ask("GET", "/cases/1")["verdict"]
+    before = desk.ask("GET", "/cases/1")["summary"]
     path = "/cases/1/suggestions"
     first, second = desk.ask("PUT", f"{path}/1", {"state": "accepted"})
     assert (first["state"], second["state"]) == ("accepted", "waiting")
@@ -517,7 +517,7 @@ def test_suggestions_are_judged_and_only_accepted_ones_reported(desk: Desk) -> N
     assert b"It is safe" not in content
     view = json.loads(desk.raw("GET", "/api/cases/1/report.json")[2])
     assert [item["id"] for item in view["suggestions"]] == [1]
-    assert desk.ask("GET", "/cases/1")["verdict"] == before
+    assert desk.ask("GET", "/cases/1")["summary"] == before
     assert desk.refused("PUT", f"{path}/1", {"state": "true"})[0] == 400
     assert desk.refused("PUT", f"{path}/3", {"state": "accepted"})[0] == 404
 

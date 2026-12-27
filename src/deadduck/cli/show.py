@@ -13,12 +13,10 @@ from deadduck.core.sigma_draft import SigmaDraft
 from deadduck.core.text import defanged, printable
 from deadduck.core.yara_draft import YaraDraft
 
-RESULTS = {name: words[0] for name, words in report.RESULTS.items()}
-SIGNS = {"malicious": "××", "suspicious": "▲", "no-threat-found": "○", "unknown": "?"}
 # Numbers of the terminal's own palette, so that they fit a light and a dark window. Only the orange
 # is fixed, and it is dark enough to be read on white.
-COLOURS = {"malicious": "31;1", "suspicious": "33;1", "no-threat-found": "36;1", "unknown": "35;1"}
 RED, YELLOW, CYAN, BOLD, ORANGE = "31", "33", "36", "1", "38;5;166"
+SOME, NOTHING = "33;1", "35;1"
 SEVERITIES = {"high": RED, "medium": YELLOW}
 WIDTH = 72
 SAMPLE = 256  # bytes of evidence to show
@@ -134,33 +132,34 @@ def claim(finding: dict[str, Any]) -> str:
 
 
 def summary(view: dict[str, Any], *, colour: bool, seconds: float | None = None) -> Iterator[str]:
-    """The verdict of a case, why, what was not checked, and what to do next."""
-    case, verdict = view["case"], view["verdict"]
+    """What stands out in a case, what was not checked, and what to do next."""
+    case, about = view["case"], view["summary"]
     time = "" if seconds is None else f"   {seconds:.0f} s"
     count = files(len(view["files"]))
     paint = painter(colour)
     title = paint(BOLD, printable(case["title"], 60))
     yield f"Case {case_name(case['id'])}   {title}   {count}{time}"
-    name = verdict["result"]
-    result = paint(COLOURS[name], f"{SIGNS[name]} {RESULTS[name]}")
+    sign, code = ("▲", SOME) if about["to_check"] else ("?", NOTHING)
     yield ""
-    yield f"VERDICT  {result}   confidence: {verdict['confidence']}"
-    if name == "no-threat-found":
-        yield "         This is not a guarantee."
+    yield f"RESULT  {paint(code, f'{sign} {report.headline(len(about["to_check"]))}')}"
+    yield f"        {report.meaning(about)}"
+    yield f"        {view['no_verdict']}"
+    if view["experimental"]:
+        yield f"        Experimental, hardly tried so far: {', '.join(view['experimental'])}"
     known = {finding["id"]: finding for finding in view["findings"]}
     for sign, code, reasons in (
-        ("+", RED, verdict["reasons_for"]),
-        ("-", CYAN, verdict["reasons_against"]),
+        ("+", RED, about["to_check"]),
+        ("-", CYAN, about["reassuring"]),
     ):
         for number in reasons:
             finding = known[number]
             severity = paint(SEVERITIES.get(finding["severity"], ""), finding["severity"])
             yield f"  {paint(code, sign)} {claim(finding):{WIDTH}}  F-{number:<4}  {severity}"
-    if verdict["not_checked"]:
+    if about["not_checked"]:
         yield ""
         yield "NOT CHECKED"
         mark = paint(YELLOW, "!")
-        yield from (f"  {mark} {printable(line, 300)}" for line in verdict["not_checked"])
+        yield from (f"  {mark} {printable(line, 300)}" for line in about["not_checked"])
     if view["detonations"]:
         yield ""
         yield "SANDBOX"
@@ -189,8 +188,8 @@ def sandbox(view: dict[str, Any]) -> Iterator[str]:
 
 
 def next_step(view: dict[str, Any]) -> str:
-    case, verdict = case_name(view["case"]["id"]), view["verdict"]
-    reasons = verdict["reasons_for"]
+    case, about = case_name(view["case"]["id"]), view["summary"]
+    reasons = about["to_check"]
     return {
         "password": f"deadduck add-password {case}",
         "continue": f"deadduck resume {case}",
@@ -199,7 +198,7 @@ def next_step(view: dict[str, Any]) -> str:
         "retry": f"deadduck doctor, then deadduck resume {case}",
         "manual": f"deadduck tree {case}, then look at the listed files by hand",
         "none": "",
-    }[verdict["next"]]
+    }[about["next"]]
 
 
 def check(item: Check, *, colour: bool) -> Iterator[str]:
@@ -278,7 +277,7 @@ def comparison(relations: list[dict[str, Any]], view: dict[str, Any]) -> Iterato
     for number, relation in enumerate(relations):
         if number:
             yield ""
-        result = RESULTS.get(str(relation["verdict"]), "Not finished")
+        result = report.headline(relation["to_check"])
         yield (
             f"Case {case_name(relation['case'])}   {printable(relation['title'], 60)}   "
             f"{result}   {relation['strength']} link"

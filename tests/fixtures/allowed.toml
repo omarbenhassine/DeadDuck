@@ -12,7 +12,7 @@ reason = "The duck of DeadDuck's logo, shown while there are no cases. A picture
 
 [[file]]
 path = "docs/images/case.png"
-sha256 = "005534caee4039088d38e1aa08b2e7430592c20ab3ccc725156feae00a45a6bb"
+sha256 = "469a4ee8c3eb33bbf195ce8520d209d8d76fcfc632c9a265c60bba01281675b7"
 reason = "A case in DeadDuck's web interface, for the README. A picture of a harmless, made-up email."
 
 [[file]]

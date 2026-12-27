@@ -5,6 +5,7 @@ Texts in it come from samples. Whoever shows them must make them safe first.
 
 import json
 from collections.abc import Iterable, Sequence
+from fnmatch import fnmatchcase
 from typing import Any
 
 from deadduck import __version__
@@ -24,27 +25,44 @@ from deadduck.core.model import (
 from deadduck.core.plugin import Manifest
 from deadduck.core.verdict import assess, latest_jobs
 
-FORMAT = 1  # goes up when something is renamed or removed, not when something is added
+FORMAT = 2  # goes up when something is renamed or removed, not when something is added
+
+NO_VERDICT = "DeadDuck gives no verdict, because nobody has measured how much malware it finds."
+EXPERIMENTAL = {  # kinds of files that DeadDuck met only a few times, or only in made-up form
+    "windows/lnk": "Windows shortcuts",
+    "windows/msi*": "Installers",
+    "android/*": "Android apps",
+    "macos/*": "macOS programs",
+    "script/applescript": "macOS programs",
+    "firmware/*": "Firmware",
+    "capture/*": "Network captures",
+    "sandbox/*": "Sandbox reports",
+    "memory/*": "Memory captures",
+}
+EXPERIMENTAL_PLUGINS = {  # these have something to say only about such a file
+    "dotnet": ".NET programs",
+    "installer": "Installers",
+}
 
 
 def overview(db: Database, case: Case, plugins: Iterable[Manifest]) -> dict[str, Any]:
     assessment = assess(db, case.id, plugins)
-    verdict = assessment.verdict
+    verdict = assessment.verdict  # saved, but not told: see NO_VERDICT
+    files = _files(db, case.id)
     runs = [db.run(job.run_id) for job in latest_jobs(db, case.id) if job.run_id is not None]
     return {
         "format": FORMAT,
         "deadduck": __version__,
         "case": {"id": case.id, "title": case.title, "created": case.created.isoformat()},
-        "verdict": {
-            "result": verdict.result.value,
-            "confidence": verdict.confidence.value,
-            "rules_version": verdict.rules_version,
-            "reasons_for": list(verdict.reasons_for),
-            "reasons_against": list(verdict.reasons_against),
+        "summary": {
+            "to_check": list(verdict.reasons_for),
+            "reassuring": list(verdict.reasons_against),
             "not_checked": list(verdict.not_checked),
             "next": assessment.advice.value,
         },
-        "files": _files(db, case.id),
+        "no_verdict": NO_VERDICT,
+        "experimental": _experimental(files, runs),
+        "files": files,
         "findings": [describe_finding(finding, run) for run in runs for finding in run.findings],
         "indicators": _indicators(runs),
         "runs": [describe_run(run) for run in runs],
@@ -60,6 +78,20 @@ def overview(db: Database, case: Case, plugins: Iterable[Manifest]) -> dict[str,
             if run.events
         ],
     }
+
+
+def _experimental(files: Iterable[dict[str, Any]], runs: Iterable[Run]) -> list[str]:
+    """The kinds of files in this case that DeadDuck has hardly been tried on."""
+    kinds = {
+        name
+        for file in files
+        for pattern, name in EXPERIMENTAL.items()
+        if fnmatchcase(file["type"] or "", pattern)
+    }
+    kinds |= {
+        EXPERIMENTAL_PLUGINS[r.plugin] for r in runs if r.facts and r.plugin in EXPERIMENTAL_PLUGINS
+    }
+    return sorted(kinds, key=str.casefold)
 
 
 def describe_finding(finding: Finding, run: Run) -> dict[str, Any]:

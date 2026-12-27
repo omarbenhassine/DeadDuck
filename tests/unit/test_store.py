@@ -158,22 +158,44 @@ def test_removed_sample_is_gone(store: Store) -> None:
 
 def test_key_is_created_once_and_private(tmp_path: Path) -> None:
     path = tmp_path / "config" / "store.key"
-    key = load_key(path)
+    key = load_key(path, tmp_path / "samples")
     assert len(key) == 32
-    assert load_key(path) == key
+    assert load_key(path, tmp_path / "samples") == key
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
 def test_exposed_or_damaged_key_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "store.key"
-    load_key(path)
+    load_key(path, tmp_path / "samples")
     path.chmod(0o644)
     with pytest.raises(StoreError, match="other users"):
-        load_key(path)
+        load_key(path, tmp_path / "samples")
     path.chmod(0o600)
     path.write_bytes(b"short")
     with pytest.raises(StoreError, match="damaged"):
-        load_key(path)
+        load_key(path, tmp_path / "samples")
+
+
+def test_lost_key_is_not_replaced_while_samples_need_it(tmp_path: Path) -> None:
+    path, samples = tmp_path / "key", tmp_path / "samples"
+    store = Store(samples, load_key(path, samples))
+    sha256 = add(store, SAMPLE)
+    kept = path.read_bytes()
+    path.unlink()
+    with pytest.raises(StoreError, match="is missing"):
+        load_key(path, samples)
+    assert not path.exists()
+    path.write_bytes(kept)
+    path.chmod(0o600)
+    assert read(Store(samples, load_key(path, samples)), sha256) == SAMPLE
+
+
+def test_lost_key_is_replaced_once_every_sample_is_deleted(tmp_path: Path) -> None:
+    path, samples = tmp_path / "key", tmp_path / "samples"
+    store = Store(samples, load_key(path, samples))
+    store.remove(add(store, SAMPLE))
+    path.unlink()
+    assert len(load_key(path, samples)) == 32
 
 
 def test_part_of_a_large_file(store: Store) -> None:

@@ -40,7 +40,7 @@ test("two analysts share a case with separate rights", async ({ browser }) => {
   await expect(alice.getByLabel("What bob may do")).toHaveValue("reader");
 
   await bob.getByRole("link", { name }).click({ timeout: 10_000 });
-  await expect(bob.getByRole("region", { name: "Verdict" })).toContainText("Malicious");
+  await expect(bob.getByRole("region", { name: "Result" })).toContainText("1 finding to check");
   for (const button of ["Delete case", "Check again"]) {
     await expect(bob.getByRole("button", { name: button })).toHaveCount(0);
     await expect(alice.getByRole("button", { name: button })).toBeVisible();

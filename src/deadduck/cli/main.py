@@ -39,7 +39,6 @@ from deadduck.core.model import (
     EvidenceKind,
     JobState,
     Request,
-    Result,
     Role,
 )
 from deadduck.core.overview import (
@@ -65,17 +64,10 @@ from deadduck.sandbox.cape import Cape
 from deadduck.sandbox.detonate import Detonator, plan
 from deadduck.sandbox.settings import MODES, WORD, SandboxError, load
 
-EXIT = {
-    Result.NO_THREAT_FOUND.value: 0,
-    Result.SUSPICIOUS.value: 10,
-    Result.MALICIOUS.value: 20,
-    Result.UNKNOWN.value: 30,
-}
+INCOMPLETE = 30
 EXIT_HELP = """exit codes:
-  0   no threat found, or a command without a verdict succeeded
-  10  suspicious
-  20  malicious
-  30  unknown
+  0   done. After a scan it says nothing about whether the file is malware
+  30  done, but something in the case was not checked
   1   something went wrong
   2   the command was not understood
   130 stopped with Ctrl-C
@@ -382,7 +374,7 @@ def _print_case(workspace: Workspace, case: Case, asked: Any, seconds: float | N
         _print_json(view)
     else:
         _print(show.summary(view, colour=_colour(), seconds=seconds))
-    return EXIT[view["verdict"]["result"]]
+    return INCOMPLETE if view["summary"]["not_checked"] else 0
 
 
 class _Ticker:
@@ -440,7 +432,7 @@ def _work(workspace: Workspace, case: Case, asked: Any, passwords: Sequence[str]
         ticker.say(f"Case {number}: identifying")
         early = workspace.scan(case, slow=False, limits=limits, options=options, report=ticker)
         if not asked.quick:
-            result = show.RESULTS[early.verdict.result]
+            result = report.headline(len(early.verdict.reasons_for))
             ticker.say()
             if not asked.json and workspace.db.count_jobs(case.id, JobState.WAITING):
                 print(
@@ -476,19 +468,19 @@ def _cases(workspace: Workspace, asked: Any) -> int:
     if asked.case is not None:
         case = _case(workspace, asked.case)
         return _print_case(workspace, case, asked)
-    rows = []
+    rows: list[dict[str, Any]] = []
     for case in workspace.db.cases():
         verdicts = workspace.db.verdicts(case.id)
-        result = verdicts[-1].result.value if verdicts else None
+        count = len(verdicts[-1].reasons_for) if verdicts else None
         created = case.created.isoformat()
-        rows.append({"id": case.id, "title": case.title, "created": created, "verdict": result})
+        rows.append({"id": case.id, "title": case.title, "created": created, "to_check": count})
     if asked.json:
         _print_json(rows)
     else:
         for row in rows:
-            result = show.RESULTS.get(str(row["verdict"]), "Not finished")
-            number, title = show.case_name(int(str(row["id"]))), printable(str(row["title"]), 80)
-            print(f"{number}  {str(row['created'])[:10]}  {result:15}  {title}")
+            result = report.headline(row["to_check"])
+            number, title = show.case_name(row["id"]), printable(row["title"], 80)
+            print(f"{number}  {row['created'][:10]}  {result:20}  {title}")
     return 0
 
 
@@ -1001,8 +993,9 @@ def _team(workspace: Workspace, asked: Any) -> int:
 def _postgres(workspace: Workspace, asked: Any) -> int:
     if address_in(workspace.home):
         raise UsageError(f"the cases are in PostgreSQL already. See {workspace.home / SETTINGS}")
+    key = load_key(workspace.home / "key", workspace.home / "samples")
     workspace.db.close()
-    cases = move(workspace.home, asked.address, owner_of(load_key(workspace.home / "key")))
+    cases = move(workspace.home, asked.address, owner_of(key))
     print(f"Moved {cases} cases. DeadDuck uses PostgreSQL from now on.")
     print("Start every DeadDuck that is still running again, or it will not see new cases.")
     print(f"The old file is now {workspace.home / 'cases-before-postgres.db'}. Delete it once")

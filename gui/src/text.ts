@@ -1,6 +1,8 @@
 // Makes text that came from a sample safe and clear to show. React keeps it from becoming HTML.
 // These do the same as `deadduck.core.text`.
 
+import type { CaseView } from "./types.ts";
+
 const ODD = /[\p{C}\p{Z}]/u;
 
 /** One line, with anything invisible or able to reorder text spelled out. */
@@ -81,14 +83,16 @@ export function kindName(kind: string): string {
   return KINDS[kind] ?? printable(kind, 40);
 }
 
-export const RESULTS = {
-  malicious: ["Malicious", "Strong evidence that this is malware."],
-  suspicious: ["Suspicious", "Signs of malware, but no proof."],
-  "no-threat-found": [
-    "No threat found",
-    "Every check that applies ran and found nothing notable. This is not a guarantee.",
-  ],
-  unknown: ["Unknown", "Too much could not be checked to say more."],
-} as const;
+/** How many findings deserve a look. That is a fact about the case, and not a verdict. */
+export function headline(toCheck: number | null): string {
+  if (toCheck === null) return "Not finished";
+  return toCheck ? `${many(toCheck, "finding")} to check` : "Nothing stands out";
+}
+
+export function meaning({ to_check, not_checked }: CaseView["summary"]): string {
+  if (to_check.length) return "Look at the evidence below and decide.";
+  if (not_checked.length) return "But not everything was checked, see below.";
+  return "Every check that applies ran to the end. Malware can still pass them all.";
+}
 
 export const SEVERITIES = ["high", "medium", "low", "info"] as const;

@@ -2,8 +2,8 @@ import { type DragEvent, useRef, useState } from "react";
 import { upload } from "./api.ts";
 import { FILTERS, fits, ORDERS, type Order, sorted } from "./cases.ts";
 import { messageOf, useAsk, useChoice, useMe, useTitle } from "./hooks.ts";
-import { ProgressBar, Sign, Trouble, Verdict, working } from "./parts.tsx";
-import { caseName, many, moment, printable, RESULTS } from "./text.ts";
+import { ProgressBar, Sign, State, signOf, Trouble, working } from "./parts.tsx";
+import { caseName, headline, many, moment, printable } from "./text.ts";
 import type { CaseRow, Status } from "./types.ts";
 
 export function Inbox({ status }: { status: Status | undefined }) {
@@ -36,6 +36,9 @@ function Nothing() {
     </section>
   );
 }
+
+// A number of findings that stands for each filter.
+const COUNTS = { "to-check": 1, nothing: 0, unfinished: null } as const;
 
 function List({ cases }: { cases: CaseRow[] }) {
   const [filter, setFilter] = useChoice("cases-shown", FILTERS, "all");
@@ -81,8 +84,8 @@ function List({ cases }: { cases: CaseRow[] }) {
             aria-pressed={one === filter}
             onClick={() => setFilter(one)}
           >
-            {one === "all" ? null : <Sign result={one === "unfinished" ? null : one} height={16} />}
-            {one === "all" ? "All" : one === "unfinished" ? "Not finished" : RESULTS[one][0]}
+            {one === "all" ? null : <Sign name={signOf(COUNTS[one])} height={16} />}
+            {one === "all" ? "All" : one === "to-check" ? "To check" : headline(COUNTS[one])}
             <span className="soft">{cases.filter((row) => fits(row, one)).length}</span>
           </button>
         ))}
@@ -112,8 +115,7 @@ function Row({ row }: { row: CaseRow }) {
         <span className="number">{caseName(row.id)}</span>
         <span className="name">{printable(row.title, 120)}</span>
         <span className="result">
-          <Verdict result={row.verdict} />
-          {row.confidence ? <span className="soft">{row.confidence} confidence</span> : null}
+          <State toCheck={row.to_check} />
         </span>
         <Covered row={row} />
         <span className="soft">{many(row.files, "file")}</span>
@@ -134,10 +136,10 @@ function Covered({ row }: { row: CaseRow }) {
       </span>
     );
   }
-  if (!row.not_checked) return <span className="covered soft">Everything was checked</span>;
+  if (!row.not_checked) return <span className="covered soft">Every check ran</span>;
   return (
     <span className="covered gaps">
-      <Sign result="suspicious" height={16} />
+      <Sign name="warning" height={16} />
       {many(row.not_checked, "gap")} in the checks
     </span>
   );

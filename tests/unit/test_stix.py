@@ -3,30 +3,25 @@
 import json
 from typing import Any
 
-import pytest
 import stix2
 
 from deadduck.core import report
 from deadduck.core.model import Notes
+from deadduck.core.overview import NO_VERDICT
 from deadduck.core.stix import bundle
 
 TOP, CHILD = "a" * 64, "b" * 64
 
 
-def view(result: str) -> dict[str, Any]:
+def view() -> dict[str, Any]:
     def finding(number: int, claim: str) -> dict[str, Any]:
         return {"id": number, "severity": "high", "claim": claim, "attack": ["T1059.001"]}
 
     return {
         "deadduck": "1.0",
         "case": {"id": 1, "title": "mail\x1b"},
-        "verdict": {
-            "result": result,
-            "confidence": "high",
-            "reasons_for": [1, 2],
-            "reasons_against": [],
-            "not_checked": ["a locked file"],
-        },
+        "summary": {"to_check": [1, 2], "reassuring": [], "not_checked": ["a locked file"]},
+        "no_verdict": NO_VERDICT,
         "files": [
             {"sha256": TOP, "size": 5, "found": [{"name": "a.eml", "parent": None}]},
             {"sha256": CHILD, "size": 6, "found": [{"name": "b'\u202e.exe", "parent": TOP}]},
@@ -49,9 +44,8 @@ def kinds(made: Any) -> list[str]:
     return sorted(item["type"] for item in made["objects"])
 
 
-@pytest.mark.parametrize("result", ["malicious", "suspicious", "no-threat-found", "unknown"])
-def test_the_reference_library_can_read_it(result: str) -> None:
-    made = bundle(report.chosen(view(result), Notes("Seen before", (2,))))
+def test_the_reference_library_can_read_it() -> None:
+    made = bundle(report.chosen(view(), Notes("Seen before", (2,))))
     parsed = stix2.parse(json.dumps(made), allow_custom=False)
     expected = [
         "attack-pattern",
@@ -66,19 +60,20 @@ def test_the_reference_library_can_read_it(result: str) -> None:
         "report",
         "url",
     ]
-    assert kinds(parsed) == sorted(expected + ["indicator"] * (result == "malicious"))
+    assert kinds(parsed) == expected
     [analysis] = [item for item in parsed.objects if item.type == "malware-analysis"]
-    assert analysis.result == (result if result in ("malicious", "suspicious") else "unknown")
+    assert "result" not in analysis
     summary = parsed.objects[-1].description
     assert "Runs a program" in summary
+    assert NO_VERDICT in summary
     assert "Hides" not in summary
     assert "left 1 findings out" in summary
 
 
 def test_the_same_thing_has_the_same_id_as_elsewhere() -> None:
-    [*_, address] = [i for i in bundle(view("unknown"))["objects"] if i["type"] == "domain-name"]
+    [*_, address] = [i for i in bundle(view())["objects"] if i["type"] == "domain-name"]
     assert address["id"] == stix2.DomainName(value="bad.example").id
-    file = bundle(view("unknown"))["objects"][0]
+    file = bundle(view())["objects"][0]
     assert file["id"] == stix2.File(name="a.eml", hashes={"SHA-256": TOP}).id
 
 
@@ -99,7 +94,7 @@ def test_behaviour_is_told_in_the_words_of_the_standard() -> None:
         event("network", "connect", "a.example:80"),
         event("file", "write", "C:\\x"),
     ]
-    made = bundle({**view("malicious"), "behaviour": [{"events": events}]})
+    made = bundle({**view(), "behaviour": [{"events": events}]})
     parsed = stix2.parse(json.dumps(made), allow_custom=False)
     found: dict[str, list[Any]] = {}
     for item in parsed.objects:

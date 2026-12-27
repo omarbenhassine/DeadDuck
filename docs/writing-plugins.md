@@ -24,7 +24,7 @@ licence = "MIT"
 produces = ["finding", "artefact"]  # also: "type", "facts", "indicator", "event"
 network = "none"                  # nothing else is allowed
 command = ["python", "-I", "/plugin/example.py"]
-slow = false                      # optional: run after the first verdict
+slow = false                      # optional: run after the quick checks
 on_request = false                # optional: run only on a file that the analyst names
 
 [limits]                          # optional: these are the defaults
@@ -68,10 +68,10 @@ Only `contract` is required.
 }
 ```
 
-- **Severity** is `info`, `low`, `medium` or `high`. **Confidence** is `low`, `medium` or `high`. A finding with both at `high` makes the whole case malicious, so keep that for what no ordinary file contains.
+- **Severity** is `info`, `low`, `medium` or `high`. **Confidence** is `low`, `medium` or `high`. A finding with both at `high` comes first in the case, so keep that for what no ordinary file contains.
 - **Evidence** is an `offset` with a length, a `line` counted from 1, a `function` address, or an `event` in the same result, counted from 0.
 - **`rule`**, optional in a finding, names the detection rule behind it.
-- **`reassuring`**, optional in a finding of severity `info`, marks something that speaks against the file being malicious, such as a valid signature. It is shown beside the verdict, but never lowers it.
+- **`reassuring`**, optional in a finding of severity `info`, marks something that speaks against the file being malicious, such as a valid signature. It is shown apart from the findings to check, and removes none of them.
 - **`files`** gives an extracted file its real name and says how it was obtained: `extracted`, `decoded` or `unpacked`. Write the file itself under a name you choose, because a name from a sample may be hostile.
 
 A plugin that reads what a sample did, such as a sandbox report, can also return `events`:
@@ -89,7 +89,7 @@ A plugin that reads what a sample did, such as a sandbox report, can also return
 - **`process`** is a number the plugin gives each process, not the number the system gave it, because systems use those again. Every `start` needs one.
 - A result holds up to 10,000 events. If there were more, keep the telling ones and say so in `incomplete`.
 
-If the file is a report about another file, put the SHA-256 of that file in the facts as `report_on`. When no such file is in the case, the findings are shown but do not count in the verdict.
+If the file is a report about another file, put the SHA-256 of that file in the facts as `report_on`. When no such file is in the case, the findings are shown but do not count among those to check.
 
 DeadDuck refuses a result with the wrong shape. It drops any claim whose evidence lies outside the file, and says so.
 

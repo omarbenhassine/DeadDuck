@@ -81,7 +81,7 @@ export function Live({ view, now }: { view: CaseView; now: Progress }) {
 }
 
 function Mark({ ok }: { ok: boolean }) {
-  return ok ? <Glyph name="check" /> : <Sign result="suspicious" height={16} />;
+  return ok ? <Glyph name="check" /> : <Sign name="warning" height={16} />;
 }
 
 function Steps(props: { view: CaseView; runs: Run[]; phase: Progress["work"]["phase"] }) {
@@ -97,7 +97,7 @@ function Steps(props: { view: CaseView; runs: Run[]; phase: Progress["work"]["ph
   };
   const row = (item: ToDo) => (
     <li key={`${item.plugin} ${item.file}`} className={item.running ? "running" : "waiting"}>
-      <Sign result={null} />
+      <Sign name={null} />
       <strong>{item.plugin}</strong>
       <span className="soft">
         {saying(item)}, on {name(item.file)}

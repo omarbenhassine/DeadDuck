@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAsk } from "./hooks.ts";
-import { SeverityMark, SeverityName, Trouble, Verdict } from "./parts.tsx";
+import { SeverityMark, SeverityName, State, Trouble } from "./parts.tsx";
 import { caseName, claim, defanged, kindName, many, printable, SEVERITIES } from "./text.ts";
 import { nameOf } from "./tree.ts";
 import type { CaseView, Finding, Relation, Severity } from "./types.ts";
@@ -192,7 +192,7 @@ export function Related({ view }: { view: CaseView }) {
   return (
     <section>
       <h2>Related cases</h2>
-      <p className="soft">Hints from your earlier cases. They never change the verdict.</p>
+      <p className="soft">Hints from your earlier cases. They change nothing in this one.</p>
       <Trouble>{error}</Trouble>
       {data?.length === 0 ? <p>No other case has anything in common with this one.</p> : null}
       {data?.map((relation) => (
@@ -204,7 +204,7 @@ export function Related({ view }: { view: CaseView }) {
               </a>
             </h3>
             <p>
-              <Verdict result={relation.verdict} />{" "}
+              <State toCheck={relation.to_check} />{" "}
               <span className="soft">{relation.strength} link</span>
             </p>
           </div>

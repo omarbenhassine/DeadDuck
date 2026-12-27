@@ -1,8 +1,8 @@
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { ask } from "./api.ts";
 import { useAction } from "./hooks.ts";
-import { Glyph, ProgressBar, Sign, Trouble, working } from "./parts.tsx";
-import { caseName, many, moment, printable, RESULTS } from "./text.ts";
+import { Glyph, ProgressBar, Sign, signOf, Trouble, working } from "./parts.tsx";
+import { caseName, headline, many, meaning, moment, printable } from "./text.ts";
 import type { CaseView, Progress } from "./types.ts";
 
 interface Props {
@@ -12,13 +12,13 @@ interface Props {
   onChange: () => void;
 }
 
-/** Before the quick checks are done, "unknown" only means that DeadDuck has just begun. */
+/** Before the quick checks are done, nothing to check only means that DeadDuck has just begun. */
 export function early(view: CaseView, now: Progress): boolean {
   const { phase } = now.work;
-  return (phase === "waiting" || phase === "quick") && view.verdict.result === "unknown";
+  return (phase === "waiting" || phase === "quick") && !view.summary.to_check.length;
 }
 
-/** What the case is, what DeadDuck thinks of it, how sure that is, and what to do next. */
+/** What the case is, what stands out in it, what was not checked, and what to do next. */
 export function Summary({ view, now, full, onChange }: Props) {
   const [run, { busy, error }] = useAction();
   const path = `/cases/${view.case.id}`;
@@ -63,23 +63,23 @@ export function Summary({ view, now, full, onChange }: Props) {
         </div>
       </div>
       <Trouble>{error}</Trouble>
-      <section aria-label="Verdict">
+      <section aria-label="Result">
         <div className={doing ? "doing" : undefined}>
           <p role="status">{doing}</p>
           <ProgressBar {...now} />
         </div>
         {early(view, now) ? (
           <div className="early">
-            <Sign result={null} height={40} />
+            <Sign name={null} height={40} />
             <p>
-              <strong>No verdict yet</strong>
+              <strong>No result yet</strong>
               <span className="soft">You can leave this page. The checks go on.</span>
             </p>
           </div>
         ) : full ? (
           <div className="strip">
             <Word view={view} />
-            <Sure view={view} />
+            <Limits view={view} />
             <section className="panel">
               <h2>What to do next</h2>
               <Next view={view} active={active} busy={busy} start={start} />
@@ -87,11 +87,11 @@ export function Summary({ view, now, full, onChange }: Props) {
           </div>
         ) : (
           <div className="slim">
-            <strong className={`tone ${view.verdict.result}`}>
-              <Sign result={view.verdict.result} />
-              {RESULTS[view.verdict.result][0]}
+            <strong className={`tone ${signOf(view.summary.to_check.length)}`}>
+              <Sign name={signOf(view.summary.to_check.length)} />
+              {headline(view.summary.to_check.length)}
             </strong>
-            <span className="confidence">{view.verdict.confidence} confidence</span>
+            <span>No verdict: detection is not measured</span>
             <Gaps view={view} />
           </div>
         )}
@@ -101,52 +101,39 @@ export function Summary({ view, now, full, onChange }: Props) {
 }
 
 function Word({ view }: { view: CaseView }) {
-  const { result } = view.verdict;
-  const [word, meaning] = RESULTS[result];
+  const count = view.summary.to_check.length;
   return (
-    <div className={`verdict tone ${result}`}>
-      <Sign result={result} height={46} />
+    <div className={`headline tone ${signOf(count)}`}>
+      <Sign name={signOf(count)} height={46} />
       <p>
-        <strong>{word}</strong>
-        <span>{meaning}</span>
+        <strong>{headline(count)}</strong>
+        <span>{meaning(view.summary)}</span>
       </p>
     </div>
   );
 }
 
-function Sure({ view }: { view: CaseView }) {
-  const { confidence, reasons_for, reasons_against } = view.verdict;
-  const against = reasons_against.length;
-  const filled = ["low", "medium", "high"].indexOf(confidence);
+/** What the result cannot tell. */
+function Limits({ view }: { view: CaseView }) {
   return (
     <section className="panel">
-      <h2>How sure is that?</h2>
-      <p className="sure">
-        <span className="meter" aria-hidden="true">
-          {[0, 1, 2].map((part) => (
-            <span key={part} className={part <= filled ? "filled" : undefined} />
-          ))}
-        </span>
-        <strong className="confidence">{confidence} confidence</strong>
-      </p>
+      <h2>What this does not tell</h2>
       <p>
-        {reasons_for.length
-          ? `${many(reasons_for.length, "finding counts", "findings count")} as a reason.`
-          : "No finding was strong enough to count as a reason."}
-        {reasons_for.length || against
-          ? ` ${against ? many(against, "speaks", "speak") : "Nothing speaks"} against it.`
-          : ""}
+        <strong>{view.no_verdict}</strong>
       </p>
+      {view.experimental.length ? (
+        <p>Experimental, hardly tried so far: {view.experimental.join(", ")}.</p>
+      ) : null}
       <Gaps view={view} />
     </section>
   );
 }
 
 function Gaps({ view }: { view: CaseView }) {
-  const count = view.verdict.not_checked.length;
+  const count = view.summary.not_checked.length;
   return count ? (
     <p className="gaps-short some">
-      <Sign result="suspicious" height={16} />
+      <Sign name="warning" height={16} />
       {many(count, "gap")} in the checks
     </p>
   ) : (
@@ -165,7 +152,7 @@ function Next(props: {
   start: (data?: unknown) => Promise<void>;
 }) {
   const { view, active, busy, start } = props;
-  const { next, not_checked, reasons_for } = view.verdict;
+  const { next, not_checked, to_check } = view.summary;
   const [password, setPassword] = useState("");
   const edits = view.access !== "reader";
   const home = `#/case/${view.case.id}`;
@@ -214,7 +201,7 @@ function Next(props: {
       </button>
     ) : null;
   if (next === "read") {
-    const them = reasons_for.length === 1 ? "the reason against its" : "the reasons against their";
+    const them = to_check.length === 1 ? "the finding against its" : "the findings against their";
     return say(
       `Check ${them} evidence, then write the report`,
       active ? "The slower checks may still add to this." : undefined,
@@ -224,11 +211,11 @@ function Next(props: {
       </a>,
     );
   }
-  if (active) return say("Wait for the checks to finish", "They can still change the verdict.");
+  if (active) return say("Wait for the checks to finish", "They can still find more.");
   if (next === "continue") {
     return say(
       "Finish the checks",
-      "What has not run yet can still change the verdict.",
+      "What has not run yet can still find more.",
       again("Continue the checks"),
     );
   }

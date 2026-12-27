@@ -1,5 +1,8 @@
 """Measures DeadDuck's verdicts and speed on a folder of files that all have the same label.
 
+The verdicts are worked out and saved with each case, but not shown to anyone until this tool has
+measured them on real malware.
+
     uv run python tools/measure.py --label clean FOLDER --output clean.json
 
 Scan malware only in an isolated lab, see docs/safe-handling.md. The result holds hashes, types,
@@ -32,10 +35,10 @@ def scan(path: Path, *, quick: bool) -> dict[str, Any]:
         with path.open("rb") as file:
             case = workspace.open_case([(path.name, file)])
         started = time.monotonic()
-        workspace.scan(case, slow=False)
+        verdict = workspace.scan(case, slow=False).verdict
         first = time.monotonic() - started
         if not quick and workspace.db.count_jobs(case.id, JobState.WAITING):
-            workspace.scan(case, slow=True)
+            verdict = workspace.scan(case, slow=True).verdict
         view = workspace.overview(case)
         claims = {finding["id"]: finding["claim"] for finding in view["findings"]}
         return {
@@ -43,10 +46,10 @@ def scan(path: Path, *, quick: bool) -> dict[str, Any]:
             "type": view["files"][0]["type"],
             "size": view["files"][0]["size"],
             "files": len(view["files"]),
-            "verdict": view["verdict"]["result"],
-            "confidence": view["verdict"]["confidence"],
-            "reasons": [claims[number] for number in view["verdict"]["reasons_for"]],
-            "gaps": len(view["verdict"]["not_checked"]),
+            "verdict": verdict.result.value,
+            "confidence": verdict.confidence.value,
+            "reasons": [claims[number] for number in view["summary"]["to_check"]],
+            "gaps": len(view["summary"]["not_checked"]),
             "failed": sorted(
                 {r["plugin"] for r in view["runs"] if r["outcome"] in ("failed", "timed-out")}
             ),

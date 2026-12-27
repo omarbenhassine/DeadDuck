@@ -52,8 +52,8 @@ function Ready({ checks }: { checks: Check[] }) {
   const ready = checks.every((check) => check.ok || !check.required);
   const passed = checks.filter((check) => check.ok).length;
   return (
-    <div className="verdict health">
-      {ready ? <Glyph name="check" /> : <Sign result="suspicious" height={36} />}
+    <div className="headline health">
+      {ready ? <Glyph name="check" /> : <Sign name="warning" height={36} />}
       <p>
         <strong>{ready ? "DeadDuck is ready" : "DeadDuck cannot analyse files yet"}</strong>
         <span>
@@ -78,7 +78,7 @@ function Line({ check }: { check: Check }) {
     <li>
       <strong>{check.name}</strong>
       <span className={kind}>
-        {check.ok ? <Glyph name="check" /> : <Sign result="suspicious" />}
+        {check.ok ? <Glyph name="check" /> : <Sign name="warning" />}
         {word}
       </span>
       <div>

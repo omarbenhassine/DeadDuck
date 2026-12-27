@@ -24,10 +24,10 @@ export function Suggestions({ view, again }: { view: CaseView; again: () => void
     <section>
       <h2>AI suggestions</h2>
       <p className="remark">
-        <Sign result="unknown" />
+        <Sign name="question" />
         <span>
           DeadDuck checked that the evidence exists, and not that the claim follows from it.{" "}
-          <strong>None of these counts for the verdict.</strong>
+          <strong>None of these is a finding.</strong>
         </span>
       </p>
       <Trouble>{error}</Trouble>
@@ -35,7 +35,7 @@ export function Suggestions({ view, again }: { view: CaseView; again: () => void
         {view.suggestions.map((item) => (
           <li key={item.id} className={item.state}>
             <strong>
-              <Sign result="unknown" />
+              <Sign name="question" />
               {STATES[item.state]}
             </strong>
             <p>{printable(item.claim, 1000)}</p>

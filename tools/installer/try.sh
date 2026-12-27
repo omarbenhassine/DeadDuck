@@ -14,9 +14,8 @@ cat > "${work}/steps.sh" <<'END'
 set -eu
 if [ "$(wc -l < /proc/net/route)" -gt 1 ]; then echo "there is still a network" >&2; exit 1; fi
 "${WORK}"/deadduck-*/install.sh --prefix "${WORK}/local"
-code=0
-"${WORK}/local/bin/deadduck" scan "${WORK}/eicar.txt" || code=$?
-[ "${code}" -eq 20 ] || { echo "expected 20 (malicious), got ${code}" >&2; exit 1; }
+"${WORK}/local/bin/deadduck" scan "${WORK}/eicar.txt" > "${WORK}/result"
+grep -q "1 finding to check" "${WORK}/result"
 cd "${WORK}"
 "${WORK}/local/bin/deadduck" report 1
 grep -q "EICAR test file" deadduck-case-0001.html
@@ -27,12 +26,12 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "${WORK}/address" ] && break; sleep 1; do
 address=$(sed 's/.*"\(http[^"]*\)".*/\1/' "${WORK}/address")
 curl --silent --show-error --fail "${address%%#*}" | grep -q 'src="/assets/'
 curl --silent --show-error --fail --header "Authorization: Bearer ${address##*token=}" \
-    "${address%%#*}api/cases" | grep -q '"malicious"'
+    "${address%%#*}api/cases" | grep -q '"to_check": *1'
 kill "${gui}"
 wait "${gui}" || { echo "the web interface did not stop cleanly" >&2; exit 1; }
 
 "${WORK}"/deadduck-*/install.sh --prefix "${WORK}/local" >/dev/null  # an update keeps the cases
-"${WORK}/local/bin/deadduck" case | grep -q "Malicious"
+"${WORK}/local/bin/deadduck" case | grep -q "1 finding to check"
 echo "The bundle works without a network."
 END
 sudo --preserve-env=DEADDUCK_ALLOW_ROOT unshare --net \

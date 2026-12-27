@@ -1,6 +1,6 @@
 # Quick start
 
-From nothing to a first verdict, on a computer that may be disconnected.
+From nothing to a first case, on a computer that may be disconnected.
 
 ## What you need
 
@@ -53,7 +53,7 @@ printf '%s%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR' '-STANDARD-ANTIVIRUS-TEST-FILE
 deadduck scan eicar.txt
 ```
 
-DeadDuck answers "Malicious", with the matching rule as the reason. Look at the bytes behind it with the command after `NEXT`.
+DeadDuck answers "1 finding to check", and names the rule that matched. Look at the bytes behind it with the command after `NEXT`.
 
 ## 4. Open the web interface
 
@@ -64,8 +64,8 @@ deadduck gui
 A browser opens. If none does, copy the address from the terminal. Then:
 
 1. Drop files on the page. Each becomes a case of its own, unless you choose to keep them together.
-2. Watch the verdict appear. Quick checks answer first, and slower ones may change the answer.
-3. Click a reason to see the bytes behind it.
+2. Watch the findings appear. Quick checks answer first, and slower ones may add more.
+3. Click a finding to see the bytes behind it.
 4. Open **Report** to write notes, choose the findings, and save the result as HTML, PDF, JSON or STIX.
 
 Only this computer can reach the page, and only with the address from the terminal. Keep that address to yourself. Press Ctrl-C in the terminal to stop.
@@ -76,7 +76,7 @@ If DeadDuck runs on another computer, for example an isolated one, reach it thro
 
 | To do this | Run |
 |---|---|
-| See the verdict again | `deadduck case 1` |
+| See the result again | `deadduck case 1` |
 | See which file came out of which | `deadduck tree 1` |
 | Open a finding with its evidence | `deadduck show F-1` |
 | List addresses and hashes to search for | `deadduck iocs 1` |
@@ -92,10 +92,10 @@ If DeadDuck runs on another computer, for example an isolated one, reach it thro
 | Let [an AI program](ai.md) read a case | `deadduck share 1` |
 | Delete a case and its samples | `deadduck purge 1` |
 
-[What DeadDuck can read](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/file-types.md) lists the kinds of files and what is looked at in each. [How DeadDuck reaches a verdict](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/verdicts.md) explains the result. "No threat found" never means that a file is safe.
+[What DeadDuck can read](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/file-types.md) lists the kinds of files and what is looked at in each. [What DeadDuck tells you about a case](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/verdicts.md) explains the result. "Nothing stands out" never means that a file is safe.
 
 ## Update or remove DeadDuck
 
 To update, build a new installer and run it. Your cases stay.
 
-To remove the program, delete `~/.local/lib/deadduck` and `~/.local/bin/deadduck`. Your cases and samples are in `~/.local/share/deadduck`. Deleting that folder removes them for good. `docker image ls 'deadduck-*'` lists the analysis tools, which `docker image rm` deletes.
+To remove the program, delete `~/.local/lib/deadduck` and `~/.local/bin/deadduck`. Your cases and samples are in `~/.local/share/deadduck`. Deleting that folder removes them for good. The file `key` in it opens the samples, so a backup needs the whole folder. If the key is missing, DeadDuck stops and says so. `docker image ls 'deadduck-*'` lists the analysis tools, which `docker image rm` deletes.
