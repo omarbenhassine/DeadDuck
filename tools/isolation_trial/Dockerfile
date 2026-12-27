@@ -1,5 +1,5 @@
 # Trial image: gVisor plus three analysis tools. Every download is pinned.
-FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS downloads
+FROM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS downloads
 ADD --checksum=sha256:7a423538180d3a41165843920829b9b6bfa22429d93652d5f8cb54b84242b2f9 https://storage.googleapis.com/gvisor/releases/pool/20261225.0/binary-amd64/runsc.deb /dl/runsc.deb
 ADD --checksum=sha256:2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz /dl/7z.tar.xz
 # Two harmless Windows programs: the ninja build tool, and a launcher that ships with pip.
@@ -10,7 +10,7 @@ RUN dpkg-deb -x /dl/runsc.deb /dl/gvisor \
     && python -c "import zipfile; z = zipfile.ZipFile('/dl/ninja.whl'); n = next(i for i in z.namelist() if i.endswith('ninja.exe')); open('/dl/samples/large.exe', 'wb').write(z.read(n))" \
     && cp "$(python -c 'import pip, pathlib; print(pathlib.Path(pip.__file__).parent)')/_vendor/distlib/t64.exe" /dl/samples/small.exe
 
-FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+FROM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 COPY requirements.txt /tmp/requirements.txt
 # The optional "ca" secret lets the build work behind a company proxy that inspects HTTPS.
 RUN --mount=type=secret,id=ca \
