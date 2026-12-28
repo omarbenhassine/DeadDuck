@@ -30,7 +30,7 @@ With it you can build a new screen that fits, without installing DeadDuck.
 
 **Principles**
 
-1. **Evidence before opinion.** Every finding leads to its bytes, code or event.
+1. **Evidence before opinion.** Every finding leads to what it rests on: bytes, code, an event or the file as a whole.
 2. **No verdict.** DeadDuck counts findings to check. It never says that a file is malicious or safe. [Decision 0004](decisions/0004-launch-goals.md) says why.
 3. **Say what was not checked.** Gaps stand next to the result, never only in a log.
 4. **One main action.** At most one orange button is the next step of a screen.
