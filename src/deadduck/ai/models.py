@@ -101,7 +101,10 @@ def _claude(settings: Settings, system: str, question: str, schema: dict[str, An
     try:
         import anthropic
     except ImportError:
-        raise ModelError('Claude needs one more package: pip install "deadduck[claude]"') from None
+        raise ModelError(
+            "Claude needs one more package, which is not in the installer. In the source"
+            " folder, run: uv run --extra claude deadduck explain"
+        ) from None
     try:
         # Malware can set off the safeguards of a model. The API then tries another one.
         answer = anthropic.Anthropic(timeout=WAIT).beta.messages.create(

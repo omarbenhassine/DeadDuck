@@ -251,11 +251,12 @@ class Drafter:
     def _run(self, asked: dict[str, Any], sample: Any, size: int) -> dict[str, Any]:
         done = self._runner.run(
             self._image,
-            ["python", "-I", "-m", MODULE, json.dumps(asked)],
+            ["python", "-I", "-m", MODULE],
             sample,
             size,
             _keep_nothing,
             LIMITS,
+            json.dumps(asked),
         )
         if done.outcome is not Outcome.OK or done.result is None:
             raise DraftError(done.message or "the worker gave no answer")

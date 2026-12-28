@@ -42,6 +42,7 @@ from deadduck.core.model import (
     Role,
 )
 from deadduck.core.overview import (
+    as_json,
     describe_entry,
     describe_event,
     describe_finding,
@@ -49,7 +50,7 @@ from deadduck.core.overview import (
     describe_suggestion,
     describe_user,
 )
-from deadduck.core.plugin import ManifestError
+from deadduck.core.plugin import OPTIONAL, ManifestError, chosen_extras
 from deadduck.core.postgres import SETTINGS, address_in, move, owner_of
 from deadduck.core.schedule import CaseBusyError, CaseLimits, Progress
 from deadduck.core.store import StoreError, load_key
@@ -76,6 +77,7 @@ EXIT_HELP = """exit codes:
 
 
 MAX_FOUND = 200
+TEAM = "team"
 HOST_NAME = re.compile(r"[A-Za-z0-9.-]{1,253}(?::\d{1,5})?")
 
 
@@ -92,13 +94,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"deadduck {__version__}")
     parser.add_argument(
-        "--home", type=Path, help="folder for cases and samples (default: $DEADDUCK_HOME)"
+        "--home",
+        type=Path,
+        help="folder for cases and samples (default: $DEADDUCK_HOME, or else"
+        " ~/.local/share/deadduck)",
     )
     commands = parser.add_subparsers(dest="command", metavar="COMMAND", title="commands")
 
-    def add(name: str, text: str) -> argparse.ArgumentParser:
-        command = commands.add_parser(name, help=text, description=text)
-        command.add_argument("--json", action="store_true", help="print data for other programs")
+    def add(name: str, text: str, *, listed: bool = True) -> argparse.ArgumentParser:
+        if listed:
+            command = commands.add_parser(name, help=text, description=text)
+        else:
+            command = commands.add_parser(name, description=text)
+        if name != "mcp":  # which always speaks to another program
+            command.add_argument(
+                "--json", action="store_true", help="print data for other programs"
+            )
         return command
 
     def add_work(name: str, text: str) -> argparse.ArgumentParser:
@@ -106,12 +117,24 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--quick", action="store_true", help="leave out the slower checks")
         limits = CaseLimits()
         group = command.add_argument_group("limits of the case")
-        group.add_argument("--depth", type=_count, default=limits.depth, metavar="LEVELS")
-        group.add_argument("--files", type=_count, default=limits.files, metavar="COUNT")
-        group.add_argument("--megabytes", type=_count, default=limits.total_mb, metavar="MB")
-        group.add_argument(
-            "--minutes", type=_count, default=int(limits.seconds / 60), metavar="MINUTES"
-        )
+        for option, default, name, text in (
+            ("--depth", limits.depth, "LEVELS", "how deep to follow files inside files"),
+            ("--files", limits.files, "COUNT", "how many files to check"),
+            ("--megabytes", limits.total_mb, "MB", "how large all files may be together"),
+            (
+                "--minutes",
+                int(limits.seconds / 60),
+                "MINUTES",
+                "when to start no more checks, counted anew for the slower ones",
+            ),
+        ):
+            group.add_argument(
+                option,
+                type=_count,
+                default=default,
+                metavar=name,
+                help=f"{text} (default: {default})",
+            )
         return command
 
     scan = add_work("scan", "Analyse files in a new case")
@@ -130,8 +153,10 @@ def build_parser() -> argparse.ArgumentParser:
     add("tree", "Show which file came out of which").add_argument("case")
     iocs = add("iocs", "List addresses, paths and hashes to search for")
     iocs.add_argument("case")
-    iocs.add_argument("--raw", action="store_true", help="leave addresses clickable")
-    add("compare", "Find earlier cases that have something in common with a case").add_argument(
+    iocs.add_argument(
+        "--raw", action="store_true", help="leave addresses clickable, as --json always does"
+    )
+    add("compare", "Find other cases that have something in common with a case").add_argument(
         "case"
     )
     search = add("search", "Find a text in every case")
@@ -174,7 +199,12 @@ def build_parser() -> argparse.ArgumentParser:
     run = add_work("detonate", "Run a file in your sandbox, after you approve it")
     run.add_argument("file", help="the start of the file's SHA-256")
     run.add_argument("--network", choices=MODES, default=MODES[0], help="(default: simulated)")
-    run.add_argument("--seconds", type=_count, default=200, help="how long to watch it")
+    run.add_argument(
+        "--seconds",
+        type=_count,
+        default=200,
+        help="how long to watch it, from 30 to 1800 (default: 200)",
+    )
     run.add_argument("--machine", type=_word, help="(default: the sandbox chooses)")
     collect = add_work("collect", "Fetch sandbox results that were not ready before")
     collect.add_argument("case")
@@ -204,7 +234,8 @@ def build_parser() -> argparse.ArgumentParser:
     gui = add("gui", "Open the web interface, which only this computer can reach")
     gui.add_argument("--port", type=_port, default=0, help="(default: any that is free)")
     gui.add_argument("--no-browser", action="store_true", help="only print the address")
-    _add_team(add("team", "Manage the people who share this DeadDuck, see docs/team.md"))
+    text = "Manage the people who share this DeadDuck, see docs/team.md"
+    _add_team(add("team", text, listed=TEAM in chosen_extras()))
     add("plugins", "List the analysis plugins")
     add("doctor", "Check that this computer can run DeadDuck")
     return parser
@@ -285,10 +316,9 @@ def _word(text: str) -> str:
 
 
 def _count(text: str) -> int:
-    value = int(text)
-    if not 0 < value < 1_000_000:
-        raise ValueError
-    return value
+    if not (text.isascii() and text.isdigit() and 0 < int(text) < 1_000_000):
+        raise argparse.ArgumentTypeError("must be a number from 1 to 999999")
+    return int(text)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -297,9 +327,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     if asked.command is None:
         parser.print_help()
         return 0
+    home = asked.home or default_home()
+    # Somebody who mistypes the name of a workspace should not wonder where the cases are.
+    new = bool(asked.home or os.environ.get("DEADDUCK_HOME")) and not home.exists()
     try:
-        with Workspace(asked.home or default_home()) as workspace:
-            return COMMANDS[asked.command](workspace, asked)
+        with Workspace(home) as workspace:
+            if new:
+                print(f"Made a new, empty workspace in {home}", file=sys.stderr)
+            code = COMMANDS[asked.command](workspace, asked)
+            sys.stdout.flush()  # so that a reader who has gone is noticed here
+            return code
     except KeyboardInterrupt:
         print("Stopped. Finished work is kept.", file=sys.stderr)
         return 130
@@ -373,6 +410,28 @@ def _print_case(workspace: Workspace, case: Case, asked: Any, seconds: float | N
     else:
         _print(show.summary(view, colour=_colour(), seconds=seconds))
     return INCOMPLETE if view["summary"]["not_checked"] else 0
+
+
+def _question(asked: Any, lines: Iterable[str], question: str) -> str:
+    """Ask the person at the terminal. No answer is an empty one, which never means yes.
+
+    With --json the question is not mixed with the data.
+    """
+    stream = sys.stderr if asked.json else sys.stdout
+    encoding = stream.encoding or "utf-8"
+    for line in lines:
+        print(line.encode(encoding, "replace").decode(encoding), file=stream)
+    print(question, end="", file=stream, flush=True)
+    try:
+        return input().strip()
+    except EOFError:
+        print(file=stream)
+        return ""
+
+
+def _say_no(asked: Any, text: str) -> int:
+    print(text, file=sys.stderr if asked.json else sys.stdout)
+    return 1
 
 
 class _Ticker:
@@ -468,7 +527,11 @@ def _resume(workspace: Workspace, asked: Any) -> int:
 def _add_password(workspace: Workspace, asked: Any) -> int:
     case = _case(workspace, asked.case)
     _require_tools(workspace)
-    password = asked.password or getpass.getpass("Password: ")
+    try:
+        password = asked.password or getpass.getpass("Password: ")
+    except EOFError:
+        print(file=sys.stderr)
+        password = ""
     if not password:
         raise UsageError("no password was given")
     return _work(workspace, case, asked, [password])
@@ -487,6 +550,8 @@ def _cases(workspace: Workspace, asked: Any) -> int:
     if asked.json:
         _print_json(rows)
     else:
+        if not rows:
+            print("There is no case yet. To make one: deadduck scan FILE")
         for row in rows:
             result = report.headline(row["to_check"])
             number, title = show.case_name(row["id"]), printable(row["title"], 80)
@@ -608,8 +673,7 @@ def _export(workspace: Workspace, asked: Any) -> int:
 def _decompile(workspace: Workspace, asked: Any) -> int:
     file = _file(workspace, asked.file)
     case = _case(workspace, str(workspace.db.cases_with(file)[-1]))
-    if asked.target and asked.target.exists():
-        raise UsageError(f"{asked.target} exists already")
+    _new_file(asked.target)
     _require_tools(workspace)
     workspace.readable(case, file)
     ticker = _Ticker()
@@ -711,19 +775,21 @@ def _draft_sigma(workspace: Workspace, asked: Any) -> int:
 def _report(workspace: Workspace, asked: Any) -> int:
     case = _case(workspace, asked.case)
     target = asked.target or Path(f"deadduck-case-{show.case_name(case.id)}.html")
-    view = workspace.overview(case)
+    # The same report as from the web interface, where the analyst writes and chooses.
+    view = report.chosen(workspace.overview(case), workspace.db.notes(case.id))
     if target.suffix == ".json":
-        content = json.dumps(view, indent=2) + "\n"
+        content = as_json(view)
     elif target.suffix in (".html", ".htm"):
         content = report.html(view, workspace.store.read_part)
     else:
         raise UsageError("the report's name must end in .html or .json")
-    with target.open("x", encoding="utf-8") as file:
-        file.write(content)
+    _new_file(target)
+    _write_new(target, content)
     if asked.json:
-        _print_json({"case": case.id, "report": str(target)})
+        chosen = {"left_out": view["left_out"], "notes": bool(view["notes"])}
+        _print_json({"case": case.id, "report": str(target), **chosen})
     else:
-        print(f"Wrote {target}")
+        _print(show.reported(view, target))
     return 0
 
 
@@ -733,10 +799,10 @@ def _purge(workspace: Workspace, asked: Any) -> int:
     if not asked.yes:
         if not sys.stdin.isatty():
             raise UsageError("purge cannot be undone. Add --yes to confirm")
-        print(f"Case {number}  {printable(case.title, 80)}")
-        if input("Delete this case and its samples for good? Type yes: ").strip() != "yes":
-            print("Nothing was deleted.")
-            return 1
+        title = f"Case {number}  {printable(case.title, 80)}"
+        question = "Delete this case and its samples for good? Type yes: "
+        if _question(asked, [title], question) != "yes":
+            return _say_no(asked, "Nothing was deleted.")
     removed = workspace.purge(case)
     if asked.json:
         _print_json({"case": case.id, "samples_deleted": removed})
@@ -748,7 +814,7 @@ def _purge(workspace: Workspace, asked: Any) -> int:
 def _detonate(workspace: Workspace, asked: Any) -> int:
     file = _file(workspace, asked.file)
     made = plan(load(workspace.home), asked.network, asked.seconds, asked.machine or "")
-    _require_person()
+    _require_person(asked, "approve this")
     case = workspace.db.cases_with(file)[-1]
     gate = Gate(workspace.db)
     request = gate.ask(case, file, Action.DETONATE, made, _who())
@@ -816,7 +882,12 @@ def _approvals(workspace: Workspace, asked: Any) -> int:
 
 
 def _approve(workspace: Workspace, asked: Any) -> int:
-    return _answer(workspace, Gate(workspace.db).request(asked.request), asked)
+    gate = Gate(workspace.db)
+    code = _answer(workspace, gate.request(asked.request), asked)
+    if gate.state(gate.request(asked.request)) is State.WAITING:
+        number = asked.request
+        _say_no(asked, f"Request {number} still waits. To end it: deadduck refuse {number}")
+    return code
 
 
 def _answer(workspace: Workspace, request: Request, asked: Any) -> int:
@@ -824,9 +895,8 @@ def _answer(workspace: Workspace, request: Request, asked: Any) -> int:
     gate = Gate(workspace.db)
     settings = load(workspace.home)
     _require_tools(workspace)
-    if not _confirmed(workspace, gate, request):
-        print("Nothing was sent.")
-        return 1
+    if not _confirmed(workspace, gate, request, asked):
+        return _say_no(asked, "Nothing was sent.")
     cape = Cape(settings)
     cape.check()  # so that an approval is not used up for nothing
     approved = gate.decide(request.id, approve=True, who=_who())
@@ -834,40 +904,49 @@ def _answer(workspace: Workspace, request: Request, asked: Any) -> int:
     return _results(workspace, detonator, [detonator.start(approved)], asked)
 
 
-def _confirmed(workspace: Workspace, gate: Gate, request: Request) -> bool:
+def _confirmed(workspace: Workspace, gate: Gate, request: Request, asked: Any) -> bool:
     """Show the analyst what will happen, and ask. Only a person at a terminal can answer."""
-    _require_person()
+    _require_person(asked, "approve this")
     names = [
         a.name for a in workspace.db.appearances(request.case_id) if a.artefact == request.artefact
     ]
     state = gate.state(request).value
-    _print(show.request({**describe_request(request), "state": state}, names))
+    lines = show.request({**describe_request(request), "state": state}, names)
     word = "live" if request.plan.get("network") == "live" else "yes"
-    return input(f"Type {word} to approve: ").strip() == word
+    return _question(asked, lines, f"Type {word} to approve: ") == word
 
 
-def _require_person() -> None:
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        raise UsageError("only a person can approve this. Run it in a terminal, without a pipe")
+def _require_person(asked: Any, act: str) -> None:
+    # The question has to be on the screen, and with --json it does not go where the data goes.
+    screen = sys.stderr if asked.json else sys.stdout
+    if not (sys.stdin.isatty() and screen.isatty()):
+        raise UsageError(f"only a person can {act}. Run it in a terminal, without a pipe")
 
 
 def _refuse(workspace: Workspace, asked: Any) -> int:
     Gate(workspace.db).decide(asked.request, approve=False, who=_who())
-    print(f"Request {asked.request} is refused.")
+    if asked.json:
+        _print_json({"id": asked.request, "state": State.REFUSED.value})
+    else:
+        print(f"Request {asked.request} is refused.")
     return 0
 
 
 def _share(workspace: Workspace, asked: Any) -> int:
     case = _case(workspace, asked.case)
-    _require_person()
+    _require_person(asked, "share a case")
     number = show.case_name(case.id)
-    print(f"Case {number}  {printable(case.title, 80)}")
-    print("An AI program will read its findings, file names, texts from the samples and code.")
-    print("It may send them to the company that runs the AI. It never gets the samples themselves.")
-    if input("Share this case? Type yes: ").strip() != "yes":
-        print("Nothing was shared.")
-        return 1
+    lines = [
+        f"Case {number}  {printable(case.title, 80)}",
+        "An AI program will read its findings, file names, texts from the samples and code.",
+        "It may send them to the company that runs the AI. It never gets the samples themselves.",
+    ]
+    if _question(asked, lines, "Share this case? Type yes: ") != "yes":
+        return _say_no(asked, "Nothing was shared.")
     workspace.db.share(case.id, _who())
+    if asked.json:
+        _print_json({"case": case.id, "shared": True})
+        return 0
     print(f"Case {number} is shared. To stop: deadduck unshare {number}")
     return 0
 
@@ -875,6 +954,9 @@ def _share(workspace: Workspace, asked: Any) -> int:
 def _unshare(workspace: Workspace, asked: Any) -> int:
     case = _case(workspace, asked.case)
     workspace.db.unshare(case.id)
+    if asked.json:
+        _print_json({"case": case.id, "shared": False})
+        return 0
     print(f"Case {show.case_name(case.id)} is not shared. What an AI has read, it may have kept.")
     return 0
 
@@ -885,7 +967,7 @@ def _suggestions(workspace: Workspace, asked: Any) -> int:
     if wrong := [n for n in (*asked.accept, *asked.dismiss) if n not in known]:
         raise UsageError(f"case {asked.case} has no suggestion {wrong[0]}")
     if asked.accept or asked.dismiss:
-        _require_person()
+        _require_person(asked, "judge a suggestion")
     for numbers, answer in ((asked.accept, Answer.ACCEPTED), (asked.dismiss, Answer.DISMISSED)):
         for number in numbers:
             workspace.db.decide_suggestion(number, answer, _who())
@@ -917,7 +999,7 @@ def _explain(workspace: Workspace, asked: Any) -> int:
             }
         )
     else:
-        _print(show.explained(made, kept))
+        _print(show.explained(made, kept, case.id))
     return 0 if kept else 1
 
 
@@ -949,6 +1031,11 @@ def _who() -> str:
 
 
 def _team(workspace: Workspace, asked: Any) -> int:
+    if TEAM not in chosen_extras():
+        raise UsageError(
+            f"team functions are off in the beta. To try them, set {OPTIONAL}={TEAM}. See"
+            " docs/team.md"
+        )
     team = Team(workspace.db)
     action: str = asked.team
     if action == "serve":
@@ -1006,9 +1093,14 @@ def _postgres(workspace: Workspace, asked: Any) -> int:
     key = load_key(workspace.home / "key", workspace.home / "samples")
     workspace.db.close()
     cases = move(workspace.home, asked.address, owner_of(key))
-    print(f"Moved {cases} cases. DeadDuck uses PostgreSQL from now on.")
+    old = workspace.home / "cases-before-postgres.db"
+    if asked.json:
+        _print_json({"cases": cases, "old_file": str(old)})
+        return 0
+    moved = f"{cases} case{'' if cases == 1 else 's'}"
+    print(f"Moved {moved}. DeadDuck uses PostgreSQL from now on.")
     print("Start every DeadDuck that is still running again, or it will not see new cases.")
-    print(f"The old file is now {workspace.home / 'cases-before-postgres.db'}. Delete it once")
+    print(f"The old file is now {old}. Delete it once")
     print("everything works, because it still holds what you delete from now on.")
     return 0
 
@@ -1028,8 +1120,14 @@ def _serve(workspace: Workspace, asked: Any) -> int:
         server = TeamServer(lambda: Workspace(home), name, host, port, context)
     except ValueError as error:
         raise UsageError(str(error)) from None
+    except OSError as error:
+        raise UsageError(error_at(port, error)) from None
     lost = [case for case in workspace.db.cases() if not workspace.db.members(case.id)]
     with server:
+        if asked.json:
+            print(json.dumps({"address": server.address()}), flush=True)
+            _run(server)
+            return 0
         print(f"DeadDuck is open at {server.address()} for everybody with an account.")
         if not workspace.db.users():
             print("Nobody has one yet. To make one: deadduck team add NAME")
@@ -1039,6 +1137,12 @@ def _serve(workspace: Workspace, asked: Any) -> int:
         print("Press Ctrl-C here to stop.", flush=True)
         _run(server)
     return 0
+
+
+def error_at(port: int, error: OSError) -> str:
+    """What went wrong while opening a port, or while reading a file, which names itself."""
+    words = in_plain_words(error)
+    return words if error.filename else f"port {port}: {words}"
 
 
 def _run(server: Server) -> None:
@@ -1052,7 +1156,11 @@ def _run(server: Server) -> None:
 
 def _gui(workspace: Workspace, asked: Any) -> int:
     home = workspace.home
-    with Server(lambda: Workspace(home), asked.port) as server:
+    try:
+        opened = Server(lambda: Workspace(home), asked.port)
+    except OSError as error:
+        raise UsageError(error_at(asked.port, error)) from None
+    with opened as server:
         if asked.json:
             print(json.dumps({"address": server.address()}), flush=True)
         else:

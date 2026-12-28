@@ -1,5 +1,7 @@
 # Using DeadDuck with an AI
 
+**Experimental:** this was never tried with a real AI model or AI program.
+
 DeadDuck works in full without an AI. If you want one, there are two ways, and you can use both:
 
 - An AI program of yours, such as a coding assistant, reads shared cases. This is described first.
@@ -49,7 +51,7 @@ address = "http://127.0.0.1:11434/v1"
 name = "the name of your model"
 ```
 
-For Claude, install DeadDuck with `pip install "deadduck[claude]"`, set `ANTHROPIC_API_KEY`, and write:
+Claude needs a package that is not in the installer, so it works only from the source folder: start DeadDuck there with `uv run --extra claude deadduck` instead of `deadduck`. Set `ANTHROPIC_API_KEY`, and write:
 
 ```toml
 [model]

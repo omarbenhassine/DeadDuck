@@ -5,6 +5,7 @@ import json
 import os
 import re
 import socket
+import subprocess
 import sys
 import webbrowser
 from pathlib import Path
@@ -14,11 +15,13 @@ import pytest
 
 from deadduck import __version__
 from deadduck.api.server import Server
+from deadduck.api.service import Request
 from deadduck.cli import main as cli
 from deadduck.cli import show
 from deadduck.cli.doctor import Check
 from deadduck.core.analyse import Analyser
 from deadduck.core.model import (
+    Answer,
     Appearance,
     Confidence,
     Event,
@@ -28,10 +31,12 @@ from deadduck.core.model import (
     Finding,
     How,
     Indicator,
+    Notes,
     Outcome,
     Run,
     Severity,
 )
+from deadduck.core.suggest import suggest
 from deadduck.core.text import defanged
 from deadduck.core.workspace import Workspace
 
@@ -48,6 +53,7 @@ class Desk:
         self.folder = folder
         self.outcomes: dict[tuple[str, str], Outcome] = {}
         self._capsys = capsys
+        (folder / "home").mkdir(mode=0o700)
         monkeypatch.setattr(cli, "Workspace", self.open)
         monkeypatch.setenv("DEADDUCK_HOME", str(folder / "home"))
 
@@ -287,7 +293,7 @@ def test_export_is_locked_and_never_overwrites(desk: Desk) -> None:
     target = str(desk.folder / "out.zip")
     assert "infected" in desk.run("export", sha[:10], target)[1]
     code, text = desk.run("export", sha[:10], target)
-    assert (code, "already exists" in text) == (1, True)
+    assert (code, "exists already" in text) == (1, True)
 
 
 @pytest.mark.parametrize(
@@ -380,11 +386,116 @@ def test_reports_are_written_and_never_overwritten(desk: Desk) -> None:
     page, data = str(desk.folder / "r.html"), desk.folder / "r.json"
     assert desk.run("report", "1", page) == (0, f"Wrote {page}\n")
     assert "Nothing stands out" in Path(page).read_text()
-    assert desk.run("report", "1", page)[0] == 1
+    assert "r.html exists already" in desk.run("report", "1", page)[1]
     assert desk.run("report", "1", str(data))[0] == 0
-    assert json.loads(data.read_text()) == desk.json("case", "1")
+    everything = desk.json("case", "1")
+    assert json.loads(data.read_text()) == {**everything, "notes": "", "left_out": 0}
     code, text = desk.run("report", "1", str(desk.folder / "r.txt"))
     assert (code, "must end in" in text) == (1, True)
+
+
+def test_a_report_is_the_same_from_the_command_line_and_the_web_interface(desk: Desk) -> None:
+    desk.run("scan", "--quick", desk.file("note", "a"))
+    sha = desk.json("case", "1")["files"][0]["sha256"]
+    desk.add_finding(Evidence(sha, EvidenceKind.LINE, 1), Severity.HIGH, "Seems to call home")
+    with desk.open() as workspace:
+        for claim in ("It steals passwords", "It is safe"):
+            suggest(workspace.db, 1, claim, ["F-1"], "a test")
+        workspace.db.decide_suggestion(1, Answer.ACCEPTED, "Ann")
+        workspace.db.decide_suggestion(2, Answer.DISMISSED, "Ann")
+        workspace.db.save_notes(1, Notes("Only a\ttest", (1,)))
+    with Server(desk.open, 0) as server, desk.open() as workspace:
+        for kind in ("html", "json"):
+            target = desk.folder / f"r.{kind}"
+            code, text = desk.run("report", "1", str(target))
+            assert code == 0
+            assert "It has your notes." in text
+            assert "It leaves out 1 finding, as you chose in the web interface." in text
+            saved = server.service.report(workspace, cast(Request, None), "1", kind)
+            assert target.read_bytes() == saved.content
+            content = target.read_text()
+            assert ("It steals" in content, "Only a" in content) == (True, True)
+            assert not [text for text in ("It is safe", "Seems to call") if text in content]
+    told = desk.json("report", "1", str(desk.folder / "again.html"))
+    assert (told["left_out"], told["notes"]) == (1, True)
+    # What a script reads stays complete.
+    assert len(desk.json("case", "1")["findings"]) == 1
+    assert len(desk.json("case", "1")["suggestions"]) == 2
+
+
+def test_a_new_workspace_is_announced_if_it_has_a_name(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = desk.folder / "misspelt"
+    note = f"Made a new, empty workspace in {other}\n"
+    none = "There is no case yet. To make one: deadduck scan FILE\n"
+    code, text = desk.run("--home", str(other), "case")
+    assert (code, sorted(text.splitlines(True))) == (0, sorted([note, none]))
+    assert desk.run("--home", str(other), "case") == (0, none)
+    assert desk.json("--home", str(other), "case") == []
+    monkeypatch.delenv("DEADDUCK_HOME")
+    monkeypatch.setenv("XDG_DATA_HOME", str(desk.folder / "data"))
+    assert desk.run("case") == (0, none)  # the usual place needs no words
+
+
+def ask_nobody(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A person at a terminal, who presses Ctrl-D."""
+
+    def ends(*_: object) -> str:
+        raise EOFError
+
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("sys.stderr.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("builtins.input", ends)
+    monkeypatch.setattr("getpass.getpass", ends)
+
+
+def test_no_answer_is_never_a_yes(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    desk.run("scan", "--quick", desk.file("note", "a"))
+    ask_nobody(monkeypatch)
+    for command, answer in (
+        ("purge", "Nothing was deleted."),
+        ("share", "Nothing was shared."),
+        ("add-password", "deadduck: no password was given"),
+    ):
+        code, text = desk.run(command, "1")
+        assert (code, text.splitlines()[-1]) == (1, answer)
+    assert len(desk.json("case")) == 1
+
+
+def test_a_question_is_not_mixed_with_data(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    desk.run("scan", "--quick", desk.file("note", "a"))
+    ask_nobody(monkeypatch)
+    monkeypatch.setattr("builtins.input", lambda: "yes")
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+    assert "only a person can share a case" in desk.run("share", "1")[1]
+    assert desk.json("share", "1") == {"case": 1, "shared": True}
+    assert desk.json("unshare", "1") == {"case": 1, "shared": False}
+    assert cli.main(["purge", "1", "--json"]) == 0
+    printed = capsys.readouterr()
+    assert json.loads(printed.out) == {"case": 1, "samples_deleted": 1}
+    assert "Type yes: " in printed.err
+
+
+@pytest.mark.parametrize("number", ["0", "-1", "1000000", "x", "²"])
+def test_a_wrong_number_is_explained(desk: Desk, number: str) -> None:
+    with pytest.raises(SystemExit):
+        desk.run("resume", "1", f"--depth={number}")
+
+
+def test_a_reader_who_has_seen_enough(desk: Desk) -> None:
+    desk.run("scan", "--quick", desk.file("note", "a"))
+    code = "import sys; from deadduck.cli.main import main; sys.exit(main(['case']))"
+    ends = os.pipe()
+    os.close(ends[0])
+    with os.fdopen(ends[1], "wb") as closed:
+        done = subprocess.run(
+            [sys.executable, "-c", code], stdout=closed, stderr=subprocess.PIPE, timeout=60
+        )
+    assert (done.returncode, done.stderr) == (0, b"")
 
 
 def test_compare_names_the_earlier_case(desk: Desk) -> None:

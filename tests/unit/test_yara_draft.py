@@ -33,9 +33,16 @@ class FakeRunner:
         self.outcome = Outcome.OK
 
     def run(
-        self, image: str, command: list[str], sample: Iterable[bytes], size: int, *_: Any
+        self,
+        image: str,
+        _command: list[str],
+        sample: Iterable[bytes],
+        size: int,
+        _keep: Any,
+        _limits: Any,
+        request: str,
     ) -> WorkerResult:
-        data, asked = b"".join(sample), json.loads(command[-1])
+        data, asked = b"".join(sample), json.loads(request)
         assert (image, len(data)) == ("yara-image", size)
         if asked["step"] == "pick":
             answer: dict[str, Any] = {"texts": worker.candidates(data)}

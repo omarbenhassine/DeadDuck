@@ -81,7 +81,7 @@ If DeadDuck runs on another computer, for example an isolated one, reach it thro
 | Open a finding with its evidence | `deadduck show F-1` |
 | List addresses and hashes to search for | `deadduck iocs 1` |
 | Open a locked archive | `deadduck add-password 1` |
-| Find earlier cases that are related | `deadduck compare 1` |
+| Find other cases that are related | `deadduck compare 1` |
 | Find a name, address or hash in every case | `deadduck search bad.example` |
 | Turn a program back into readable code | `deadduck decompile 3fa85f` |
 | [Draft a rule](draft-rules.md) that finds similar files | `deadduck draft-yara 3fa85f` |
@@ -92,9 +92,9 @@ If DeadDuck runs on another computer, for example an isolated one, reach it thro
 | Let [an AI program](ai.md) read a case | `deadduck share 1` |
 | Delete a case and its samples | `deadduck purge 1` |
 
-The [command line guide](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/cli.md) explains every command and option, with examples and a chapter on scripts.
+The [command line guide](cli.md) explains every command and option, with examples and a chapter on scripts. The installer puts a copy of it into `~/.local/lib/deadduck`.
 
-[What DeadDuck can read](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/file-types.md) lists the kinds of files and what is looked at in each. [What DeadDuck tells you about a case](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/verdicts.md) explains the result. "Nothing stands out" never means that a file is safe.
+[What DeadDuck can read](file-types.md) lists the kinds of files and what is looked at in each. [What DeadDuck tells you about a case](verdicts.md) explains the result. "Nothing stands out" never means that a file is safe.
 
 ## Update or remove DeadDuck
 

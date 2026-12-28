@@ -58,7 +58,7 @@ You need an installed DeadDuck. If you have none, follow the [quick start](quick
 Step 3 prints this:
 
 ```text
-Case 0001   eicar.txt   1 file   2 s
+Case 0001   eicar.txt   1 file   1 s
 
 RESULT  ▲ 1 finding to check
         Look at the evidence below and decide.
@@ -99,7 +99,7 @@ Read it from top to bottom: the case and its files, how many findings stand out,
 | [`approvals`](#approvals) | List every request to run a file | |
 | [`approve`](#approve) | Approve a request and carry it out | Docker, your CAPE sandbox |
 | [`refuse`](#refuse) | Turn a request down | |
-| **AI** | | Optional |
+| **AI** | | Optional, experimental |
 | [`share`](#share) | Let AI programs read a case | |
 | [`unshare`](#unshare) | Stop that | |
 | [`suggestions`](#suggestions) | Read and judge what an AI claimed | |
@@ -110,8 +110,8 @@ Read it from top to bottom: the case and its files, how many findings stand out,
 | [`doctor`](#doctor) | Check this computer | |
 | [`plugins`](#plugins) | List the analysis plugins | |
 | [`purge`](#purge) | Delete a case for good | |
-| **Team** | | Optional |
-| [`team`](#team) | Manage accounts and the team server | |
+| **Team** | | Off in the beta |
+| [`team`](#team) | Manage accounts and the team server | `DEADDUCK_OPTIONAL=team`, also for all below |
 | [`team add`](#team-add) | Make an account | |
 | [`team list`](#team-list) | List the accounts | |
 | [`team reset`](#team-reset) | Give somebody a new code | |
@@ -162,12 +162,12 @@ These stand **before** the command: `deadduck --home ~/customer-a case`. After t
 | `--home FOLDER` | `DEADDUCK_HOME`, see below | The folder for cases, samples, the key and settings. DeadDuck makes it if it is missing |
 | `--version` | | Print the version and stop |
 
-`--home` is what keeps [separate workspaces](#keep-separate-workspaces) apart. Check the spelling, because a wrong name gives you a new, empty workspace and no error.
+`--home` is what keeps [separate workspaces](#keep-separate-workspaces) apart. Check the spelling: a wrong name is no error. DeadDuck then says `Made a new, empty workspace in ...` on standard error, once.
 
-Two options work with every command and stand **after** it:
+Two options stand **after** the command:
 
-- `-h`, `--help` prints the help
-- `--json` prints data for programs. Some commands have no such data and ignore it. See [Scripting](#scripting)
+- `-h`, `--help` prints the help. Every command has it
+- `--json` prints data for programs. Every command has it except [`mcp`](#mcp). See [Scripting](#scripting)
 
 `deadduck` without a command prints the help.
 
@@ -176,13 +176,13 @@ Two options work with every command and stand **after** it:
 | Variable | Meaning |
 |---|---|
 | `DEADDUCK_HOME` | The folder for cases and samples. `--home` wins over it. If neither is set, it is `$XDG_DATA_HOME/deadduck`, or else `~/.local/share/deadduck` |
-| `DEADDUCK_OPTIONAL` | Turns on checks that are off by default, with commas between the names. Today there is one, `firmware`, which [has to be built first](file-types.md#firmware-is-off) |
+| `DEADDUCK_OPTIONAL` | Turns on parts that are off by default, with commas between the names. There are two: `team` for the [team functions](#team-server), and `firmware` for a check that [has to be built first](file-types.md#firmware-is-off). Any other name is an error |
 | `NO_COLOR` | If it is set to anything, there is no colour. In a pipe or a file there never is |
 | `ANTHROPIC_API_KEY` | Your key for Claude, only for [`explain`](#explain) |
 | `DEADDUCK_ALLOW_ROOT` | Only for `install.sh`: set it to `1` to install as root, which is not advised |
 | `DEADDUCK_BUILD_OPTIONS` | Only for `tools/make_bundle.py`: more options for `docker build`, for example behind a proxy |
 
-You may see `DEADDUCK_SAMPLE_SIZE` and `DEADDUCK_SECONDS` in a list of processes. DeadDuck sets these itself for its workers.
+You may see `DEADDUCK_SAMPLE_SIZE`, `DEADDUCK_REQUEST_SIZE` and `DEADDUCK_SECONDS` in a list of processes. DeadDuck sets these itself for its workers.
 
 ## Work options
 
@@ -231,7 +231,7 @@ deadduck scan invoice.eml
 ```
 
 ```text
-Case 0002   invoice.eml   5 files   10 s
+Case 0002   invoice.eml   5 files   6 s
 
 RESULT  ▲ 2 findings to check
         Look at the evidence below and decide.
@@ -288,7 +288,7 @@ deadduck resume 7 --depth 10
 ```
 
 ```text
-Case 0007   nested.zip   5 files   2 s
+Case 0007   nested.zip   5 files   1 s
 
 RESULT  ? Nothing stands out
         Every check that applies ran to the end. Malware can still pass them all.
@@ -304,7 +304,7 @@ RESULT  ? Nothing stands out
 Tries a password on the locked files of a case, and checks what comes out.
 
 > [!WARNING]
-> A password that you type as an argument can stay in the history of your shell. **Leave it out, and DeadDuck asks for it** without showing what you type. [Other places can still show it](#open-a-locked-file).
+> A password that you type as an argument can stay in the history of your shell. **Leave it out, and DeadDuck asks for it** without showing what you type. It then appears on no command line either. [Other places still hold it](#open-a-locked-file).
 
 ```text
 deadduck add-password [WORK OPTIONS] [--json] CASE [PASSWORD]
@@ -330,7 +330,7 @@ deadduck scan locked.zip
 ```
 
 ```text
-Case 0003   locked.zip   1 file   2 s
+Case 0003   locked.zip   1 file   1 s
 
 RESULT  ? Nothing stands out
         But not everything was checked, see below.
@@ -350,7 +350,7 @@ deadduck add-password 3
 
 ```text
 Password:
-Case 0003   locked.zip   3 files   5 s
+Case 0003   locked.zip   3 files   3 s
 
 RESULT  ▲ 2 findings to check
         Look at the evidence below and decide.
@@ -389,14 +389,14 @@ deadduck case
 ```
 
 ```text
-0001  2026-12-27  1 finding to check    eicar.txt
-0002  2026-12-27  2 findings to check   invoice.eml
-0003  2026-12-27  2 findings to check   locked.zip
-0004  2026-12-27  Nothing stands out    hello
-0005  2026-12-27  1 finding to check    Two files
-0006  2026-12-27  Nothing stands out    From a pipe
-0007  2026-12-27  Nothing stands out    nested.zip
-0008  2026-12-27  Nothing stands out    Twins
+0001  2026-12-28  1 finding to check    eicar.txt
+0002  2026-12-28  2 findings to check   invoice.eml
+0003  2026-12-28  2 findings to check   locked.zip
+0004  2026-12-28  Nothing stands out    hello
+0005  2026-12-28  1 finding to check    Two files
+0006  2026-12-28  Nothing stands out    From a pipe
+0007  2026-12-28  Nothing stands out    nested.zip
+0008  2026-12-28  Nothing stands out    Twins
 ```
 
 **Realistic example:** see a result again. The exit code is 30 if something in this case was not checked.
@@ -417,7 +417,7 @@ RESULT  ▲ 2 findings to check
 NEXT  deadduck show F-10
 ```
 
-- **Common errors:** `there is no case`. An empty workspace prints nothing at all.
+- **Common errors:** `there is no case`. If the workspace is empty, it says `There is no case yet`.
 - **Related:** [`show`](#show), [`search`](#search)
 
 ### `show`
@@ -467,12 +467,12 @@ deadduck show d18a2fb8adb7
 sha256  d18a2fb8adb770d6490d06e371c3b7cbe6d78a612fd4dc3965da3ba9c85e5bf6
 size    353 bytes
 type    script/javascript
-name    invoice.js  extracted from b06d3659fd44
+name    invoice.js  extracted from 281ca582d3a8
 
 CHECKS
-  identify         ok           1.1 s
-  script           ok           1.1 s
-  yara             ok           0.6 s
+  identify         ok           0.9 s
+  script           ok           0.5 s
+  yara             ok           0.5 s
 
 FINDINGS
   F-4     high    Starts PowerShell with an encoded command, which hides what it does  (invoice.js)
@@ -528,8 +528,8 @@ deadduck tree 2
 ```
 
 ```text
-invoice.eml  web/mht  993 bytes  1b895c0fc3d0
-├─ invoice.zip  archive/zip  450 bytes  b06d3659fd44
+invoice.eml  email/eml  993 bytes  0018b443540f
+├─ invoice.zip  archive/zip  450 bytes  281ca582d3a8
 │  └─ invoice.js  script/javascript  353 bytes  d18a2fb8adb7
 │     └─ decoded-1.txt  script/powershell  176 bytes  8fb2eeb6fb2f decoded
 └─ body.txt  text/plain  49 bytes  67cc0e4c28ef
@@ -567,7 +567,7 @@ deadduck iocs 2
 email         alice[@]example[.]org
 email         billing[@]example[.]com
 url           hxxp://files[.]example[.]com/readme.txt
-sha256        1b895c0fc3d0d9839074ddd9eb6f7ed0e7e25ded5860575c7b12bbf4d506517b
+sha256        0018b443540f20dcb4fa77f8abff0fee8e17b9b355496cb21ecd2dfc7a446d9f
 ...
 ```
 
@@ -581,7 +581,7 @@ deadduck iocs 2 --raw
 email         alice@example.org
 email         billing@example.com
 url           http://files.example.com/readme.txt
-sha256        1b895c0fc3d0d9839074ddd9eb6f7ed0e7e25ded5860575c7b12bbf4d506517b
+sha256        0018b443540f20dcb4fa77f8abff0fee8e17b9b355496cb21ecd2dfc7a446d9f
 ...
 ```
 
@@ -682,7 +682,7 @@ deadduck report [--json] CASE [TARGET]
 |---|---|---|
 | `CASE` | required | The case's number |
 | `TARGET` | `deadduck-case-NUMBER.html` in this folder | A new file. Its ending chooses the format: `.html`, `.htm` or `.json` |
-| `--json` | off | Print `case` and `report`, the file's name. **It does not change the format of the report** |
+| `--json` | off | Print `case`, `report` (the file's name), `left_out` and `notes`. **It does not change the format of the report** |
 
 **Basic example**
 
@@ -694,7 +694,7 @@ deadduck report 1
 Wrote deadduck-case-0001.html
 ```
 
-**Realistic example:** the same case for a person, and for a program.
+**Realistic example:** the same case for a person, and for a program. One finding was left out in the web interface before.
 
 ```sh
 deadduck report 2 invoice-report.html
@@ -702,6 +702,8 @@ deadduck report 2 invoice-report.html
 
 ```text
 Wrote invoice-report.html
+It has your notes.
+It leaves out 1 finding, as you chose in the web interface.
 ```
 
 ```sh
@@ -710,12 +712,15 @@ deadduck report 2 invoice-report.json
 
 ```text
 Wrote invoice-report.json
+It has your notes.
+It leaves out 1 finding, as you chose in the web interface.
 ```
 
 - **Read it before you pass it on.** It holds file names, texts and a few bytes of the samples, any password that opened a file, and maybe a victim's data.
-- **HTML** has no scripts, and its addresses cannot be clicked. **JSON** holds the same as `case CASE --json`, with clickable addresses.
-- **Only the web interface** can add notes, leave findings out, and save PDF or STIX. See [`gui`](#gui).
-- **Common errors:** `File exists`, `the report's name must end in .html or .json`.
+- **It follows what you chose in the web interface:** your notes are in it, and the findings that you left out are not. It says so, as above. Suggestions of an AI are in it only if you accepted them.
+- **HTML** has no scripts, and its addresses cannot be clicked. **JSON** holds the same data as `case CASE --json`, with clickable addresses, your `notes`, and the number of findings `left_out`. For every finding, use `case CASE --json`.
+- **Only the web interface** can write notes, choose what to leave out, and save PDF or STIX. See [`gui`](#gui).
+- **Common errors:** `exists already`, `the report's name must end in .html or .json`.
 - **Related:** [`case`](#case), [`export`](#export)
 
 ### `export`
@@ -758,7 +763,7 @@ Everything is Ok
 ```
 
 - **Writes:** one ZIP. The file in it is named after its SHA-256, so that nothing runs by a double-click on a known name.
-- **Common errors:** `already exists`. The usual `unzip` says `unsupported compression method 99`, because it cannot open this kind of encryption. Use 7-Zip.
+- **Common errors:** `exists already`. The usual `unzip` says `unsupported compression method 99`, because it cannot open this kind of encryption. Use 7-Zip.
 - **Related:** [`tree`](#tree), [`purge`](#purge)
 
 ### `decompile`
@@ -843,8 +848,8 @@ deadduck draft-yara 92852b28f8a3 hello.yar --harmless clean-programs
 ```
 
 ```text
-Harmless files tried: 4876. Matched: 0
-Left out 1 texts that harmless files have too
+Harmless files tried: 4552. Matched: 0
+Left out 1 text that harmless files also have
 Wrote hello.yar. It is a draft: read it first
 ```
 
@@ -858,8 +863,8 @@ rule draft_92852b28f8a3
     meta:
         description = "Draft by DeadDuck. Read it, and try it, before you use it"
         sha256 = "92852b28f8a3f14d4f2c3bdd30a8f32a7cb68a703f36e09d7a37d8174bf3d2fb"
-        date = "2026-12-27"
-        matched = "0 of 4876 harmless files"
+        date = "2026-12-28"
+        matched = "0 of 4552 harmless files"
     strings:
         $s1 = "Harmless example program for the DeadDuck guide" ascii
         $s2 = "It prints three lines and stops" ascii
@@ -969,7 +974,7 @@ deadduck detonate [--network MODE] [--seconds SECONDS] [--machine MACHINE] [WORK
 | `--seconds SECONDS` | `200` | How long to watch, from 30 to 1800 |
 | `--machine MACHINE` | the sandbox chooses | The name of one of the sandbox's machines |
 | `--quick`, `--depth LEVELS`, `--files COUNT`, `--megabytes MB`, `--minutes MINUTES` | off, 10, 5000, 2048, 15 | [Work options](#work-options): leave out slower checks, or change the limits |
-| `--json` | off | Print [the whole case](#what---json-prints), but after the plan and the question. So it is no use for scripts |
+| `--json` | off | Print [the whole case](#what---json-prints). The plan and the question go to standard error |
 
 **Basic example**
 
@@ -989,12 +994,12 @@ REQUEST 1   detonate   waiting
 case        0002
 file        d18a2fb8adb770d6490d06e371c3b7cbe6d78a612fd4dc3965da3ba9c85e5bf6
 name        invoice.js
-sandbox     http://127.0.0.1:36053
+sandbox     http://127.0.0.1:36399
 network     simulated
 route       inetsim
 seconds     60
 
-2026-12-27 23:42 UTC  asked     analyst (command line)
+2026-12-28 00:49 UTC  asked     analyst (command line)
 Type yes to approve: yes
 The sandbox carries on. To fetch the results: deadduck collect 0002
 Stopped. Finished work is kept.
@@ -1034,7 +1039,7 @@ deadduck collect 2
 The sandbox gave no network.pcap
 The sandbox gave no payloads.zip
 The sandbox gave no dropped-files.zip
-Case 0002   invoice.eml   6 files   2 s
+Case 0002   invoice.eml   6 files   1 s
 
 RESULT  ▲ 3 findings to check
         Look at the evidence below and decide.
@@ -1080,18 +1085,18 @@ deadduck approvals
 
 ```text
    3  waiting   detonate d18a2fb8adb7
-      case 0002, sandbox http://127.0.0.1:36053, network simulated, route inetsim, seconds 200
-      2026-12-27 23:42 UTC  asked     an AI program (MCP)
+      case 0002, sandbox http://127.0.0.1:36399, network simulated, route inetsim, seconds 200
+      2026-12-28 00:49 UTC  asked     an AI program (MCP)
 
    2  waiting   detonate d18a2fb8adb7
-      case 0002, sandbox http://127.0.0.1:36053, network simulated, route inetsim, seconds 200
-      2026-12-27 23:42 UTC  asked     an AI program (MCP)
+      case 0002, sandbox http://127.0.0.1:36399, network simulated, route inetsim, seconds 200
+      2026-12-28 00:49 UTC  asked     an AI program (MCP)
 
    1  used      detonate d18a2fb8adb7
-      case 0002, sandbox http://127.0.0.1:36053, network simulated, route inetsim, seconds 60
-      2026-12-27 23:42 UTC  asked     analyst (command line)
-      2026-12-27 23:42 UTC  approved  analyst (command line)
-      2026-12-27 23:42 UTC  used      analyst (command line)
+      case 0002, sandbox http://127.0.0.1:36399, network simulated, route inetsim, seconds 60
+      2026-12-28 00:49 UTC  asked     analyst (command line)
+      2026-12-28 00:49 UTC  approved  analyst (command line)
+      2026-12-28 00:49 UTC  used      analyst (command line)
 ```
 
 A request is `waiting`, `approved`, `refused`, `used` or `expired`. It expires after a day without an answer. The list stays when you delete the case.
@@ -1114,7 +1119,7 @@ deadduck approve [WORK OPTIONS] [--json] REQUEST
 |---|---|---|
 | `REQUEST` | required | The number from `approvals` |
 | `--quick`, `--depth LEVELS`, `--files COUNT`, `--megabytes MB`, `--minutes MINUTES` | off, 10, 5000, 2048, 15 | [Work options](#work-options): leave out slower checks, or change the limits |
-| `--json` | off | Print [the whole case](#what---json-prints), but after the plan and the question |
+| `--json` | off | Print [the whole case](#what---json-prints). The request and the question go to standard error |
 
 **Basic example**
 
@@ -1134,12 +1139,12 @@ REQUEST 3   detonate   waiting
 case        0002
 file        d18a2fb8adb770d6490d06e371c3b7cbe6d78a612fd4dc3965da3ba9c85e5bf6
 name        invoice.js
-sandbox     http://127.0.0.1:36053
+sandbox     http://127.0.0.1:36399
 network     simulated
 route       inetsim
 seconds     200
 
-2026-12-27 23:42 UTC  asked     an AI program (MCP)
+2026-12-28 00:49 UTC  asked     an AI program (MCP)
 Type yes to approve: yes
 ...
 Case 0002   invoice.eml   6 files   0 s
@@ -1168,7 +1173,7 @@ deadduck refuse [--json] REQUEST
 | Argument or option | Default | Meaning |
 |---|---|---|
 | `REQUEST` | required | The number from `approvals` |
-| `--json` | off | Has no effect |
+| `--json` | off | Print `id` and `state` |
 
 **Basic example**
 
@@ -1192,7 +1197,7 @@ deadduck approvals --json | jq '.[] | select(.state == "waiting") | .id'
 
 ## AI
 
-**Optional, and off until you share a case or set up a model.** DeadDuck works in full without an AI. [Using DeadDuck with an AI](ai.md) says how to set it up, and what an AI can and cannot do.
+**Experimental, optional, and off until you share a case or set up a model.** DeadDuck works in full without an AI. [Using DeadDuck with an AI](ai.md) says how to set it up, and what an AI can and cannot do.
 
 > [!NOTE]
 > **Not tested with a real AI model or AI program.** `explain` ran against a small imitation of a model, and `mcp` against a small test client. The claim in the output is made up.
@@ -1211,7 +1216,7 @@ deadduck share [--json] CASE
 | Argument or option | Default | Meaning |
 |---|---|---|
 | `CASE` | required | The case's number |
-| `--json` | off | Has no effect |
+| `--json` | off | Print `case` and `shared`. The question goes to standard error |
 
 **Basic example**
 
@@ -1248,7 +1253,7 @@ deadduck unshare [--json] CASE
 | Argument or option | Default | Meaning |
 |---|---|---|
 | `CASE` | required | The case's number |
-| `--json` | off | Has no effect |
+| `--json` | off | Print `case` and `shared` |
 
 **Basic example**
 
@@ -1339,7 +1344,7 @@ deadduck explain 2
    1  AI suggestion, unconfirmed
       The script hides a PowerShell command that downloads a text file.
       rests on F-4, F-15, from example-model at 127.0.0.1:11434
-To judge them: deadduck suggestions CASE --accept NUMBER --dismiss NUMBER
+To judge them: deadduck suggestions 2 --accept NUMBER --dismiss NUMBER
 Claims thrown away: 1, for example: not in this case: F-99999
 ```
 
@@ -1355,13 +1360,12 @@ Serves the shared cases to an AI program, over the Model Context Protocol (MCP).
 > Whatever program starts this command can read every case that you shared, start checks, and ask for sandbox runs. It cannot approve them, download samples or delete anything. [This list](ai.md#what-an-ai-can-do) has the details.
 
 ```text
-deadduck mcp [--harmless FOLDER] [--json]
+deadduck mcp [--harmless FOLDER]
 ```
 
 | Argument or option | Default | Meaning |
 |---|---|---|
 | `--harmless FOLDER` | only DeadDuck's own harmless files | Try drafted YARA rules on every file in this folder too. Repeat it for more folders |
-| `--json` | off | Has no effect. It always speaks MCP |
 
 **Basic example:** the settings of many AI programs take this.
 
@@ -1442,7 +1446,7 @@ deadduck doctor
 
 ```text
   ✓ Linux            Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39
-  ✓ Disk space       50 GB free
+  ✓ Disk space       46 GB free
   ✓ Memory           16 GB
   ✓ Docker           29.10.2
   ✓ Analysis tools   25 of 25 ready
@@ -1518,7 +1522,7 @@ deadduck purge [--yes] [--json] CASE
 |---|---|---|
 | `CASE` | required | The case's number |
 | `--yes` | off | Do not ask. Without a terminal, you must give it |
-| `--json` | off | Print `case` and `samples_deleted`. Use it with `--yes`, because the question is printed too |
+| `--json` | off | Print `case` and `samples_deleted`. A question goes to standard error |
 
 **Basic example**
 
@@ -1546,7 +1550,14 @@ deadduck purge 7 --yes --json
 
 ## Team server
 
-**Optional, and off until you start it.** Several people share one DeadDuck through their browsers. [Working as a team](team.md) explains the roles, the server and PostgreSQL.
+> [!NOTE]
+> **Off in the beta.** `deadduck --help` does not list `team`, and its actions stop with an error until you turn them on:
+>
+> ```sh
+> export DEADDUCK_OPTIONAL=team
+> ```
+
+Several people share one DeadDuck through their browsers. [Working as a team](team.md) explains the roles, the server and PostgreSQL.
 
 These commands work without the server too. Whoever can run them on this computer can read every case, with or without an account. In the output below, codes are replaced by `THE-CODE`.
 
@@ -1575,7 +1586,7 @@ deadduck team --json list
 deadduck team list --json
 ```
 
-- **Common errors:** without an action: `the following arguments are required: ACTION`, with exit code 2.
+- **Common errors:** without an action: `the following arguments are required: ACTION`, with exit code 2. `team functions are off in the beta`: set `DEADDUCK_OPTIONAL` as above.
 - **Related:** [`gui`](#gui), for one person
 
 ### `team add`
@@ -1843,7 +1854,7 @@ deadduck team postgres [--json] ADDRESS
 | Argument or option | Default | Meaning |
 |---|---|---|
 | `ADDRESS` | required | Such as `postgresql://deadduck@db.example/deadduck`. The database must be empty |
-| `--json` | off | Has no effect |
+| `--json` | off | Print `cases`, the number of them, and `old_file` |
 
 **Basic example:** this ran with PostgreSQL 16 on the same computer.
 
@@ -1852,7 +1863,7 @@ deadduck team postgres postgresql://deadduck@127.0.0.1/deadduck
 ```
 
 ```text
-Moved 1 cases. DeadDuck uses PostgreSQL from now on.
+Moved 1 case. DeadDuck uses PostgreSQL from now on.
 Start every DeadDuck that is still running again, or it will not see new cases.
 ...
 ```
@@ -1886,7 +1897,7 @@ deadduck team serve --name NAME --behind-proxy [--listen ADDRESS:PORT] [--json]
 | `--key FILE` | none | Its key, as PEM and without a password |
 | `--behind-proxy` | off | A proxy on this computer does the encryption |
 | `--listen ADDRESS:PORT` | `0.0.0.0:443`, or `127.0.0.1:8080` with `--behind-proxy` | Where to listen, such as `192.0.2.1:8443` or `[::]:8443` |
-| `--json` | off | Has no effect |
+| `--json` | off | Print the `address` as data |
 
 **Basic example**
 
@@ -1908,7 +1919,7 @@ Press Ctrl-C here to stop.
 ```
 
 - **Good to know:** give either `--certificate` and `--key`, or `--behind-proxy`. If it says that cases belong to nobody, no colleague can see those. `deadduck` in this terminal and `deadduck gui` can.
-- **Common errors:** `Permission denied` if your user may not use port 443: choose a port above 1023 with `--listen`. `No such file or directory` if the certificate or key is not there.
+- **Common errors:** `port 443: Permission denied` if your user may not use that port: choose one above 1023 with `--listen`. `No such file or directory` names the certificate or key that is not there.
 - **Related:** [Start the server](team.md#start-the-server), [`team add`](#team-add)
 
 ### `team journal`
@@ -1931,9 +1942,9 @@ deadduck team journal --last 3
 ```
 
 ```text
-2026-12-27T23:42:17  analyst (command line)  switched bob off
-2026-12-27T23:42:18  analyst (command line)  switched bob on
-2026-12-27T23:42:18  analyst (command line)  gave bob a new code
+2026-12-28T00:49:31  analyst (command line)  switched bob off
+2026-12-28T00:49:32  analyst (command line)  switched bob on
+2026-12-28T00:49:32  analyst (command line)  gave bob a new code
 ```
 
 **Realistic example:** only the failed attempts to sign in.
@@ -1988,7 +1999,7 @@ deadduck scan locked.zip --password GreenLantern9
 | Place | How to avoid it |
 |---|---|
 | The history of your shell | Leave the password out, and let DeadDuck ask |
-| The list of processes, which other users of this computer can read while the check runs. This happens **also when DeadDuck asks for it** | Use a computer that you do not share |
+| The list of processes, which other users of this computer can read | Leave the password out here too. DeadDuck itself never puts one there |
 | The case database, `--json` and reports | Treat them like the sample |
 
 So use this only for passwords of samples, and never for one that you use elsewhere.
@@ -2005,7 +2016,6 @@ Case 0004   hello   1 file   2 s
 RESULT  ? Nothing stands out
         But not everything was checked, see below.
         DeadDuck gives no verdict, because nobody has measured how much malware it finds.
-        Experimental, hardly tried so far: Installers
 
 NOT CHECKED
   ! hello: capa has not run (a slower check)
@@ -2021,12 +2031,11 @@ deadduck resume 4
 
 ```text
 Case 0004: Nothing stands out so far. The slower checks are running, and Ctrl-C keeps what is finished.
-Case 0004   hello   1 file   16 s
+Case 0004   hello   1 file   12 s
 
 RESULT  ? Nothing stands out
         Every check that applies ran to the end. Malware can still pass them all.
         DeadDuck gives no verdict, because nobody has measured how much malware it finds.
-        Experimental, hardly tried so far: Installers
 ```
 
 ### Raise or lower the limits, and finish a case
@@ -2162,7 +2171,7 @@ Only commands that print a case can end with 30: `scan`, `resume`, `add-password
 
 ### What `--json` prints
 
-`scan`, `resume`, `add-password`, `collect`, `case CASE` and `show CASE` print one object. `report CASE file.json` writes the same.
+`scan`, `resume`, `add-password`, `collect`, `case CASE` and `show CASE` print one object. `report CASE file.json` writes the same, but [as you want to report it](#report).
 
 | Key | What it holds |
 |---|---|
@@ -2178,7 +2187,7 @@ Only commands that print a case can end with 30: `scan`, `resume`, `add-password
 | `suggestions`, `detonations`, `behaviour` | From an AI, and from a sandbox |
 
 - **Data goes to standard output, messages to standard error.** If the code is 1 or 2, there is usually no JSON.
-- **No effect:** `share`, `unshare`, `refuse`, `mcp`, `team postgres` and `team serve` ignore `--json`.
+- **Questions go to standard error** with `--json`, so that they do not mix with the data.
 - **Addresses are clickable, and passwords are included.** Keep the output as safe as the sample.
 - **Names and texts come from samples.** DeadDuck prints them in a safe form, but `jq -r` turns them back into raw text, which can disturb a terminal. Leave out `-r` when you print names or titles.
 - **Write options out in full.** Shortened ones such as `--pass` work today, but a new option can break them.
@@ -2246,16 +2255,18 @@ Messages begin with `deadduck:`. Start with `deadduck doctor`, which finds most 
 | `... has not run (more than 2 levels deep)` | A limit was reached | `deadduck resume` with [a higher limit](#work-options) |
 | `no detailed check exists for this kind of file` | DeadDuck knows the type, but has no special check for it | Look at the file by hand. [What it can read](file-types.md) |
 | `another DeadDuck is already working on this case` | A scan or the web interface is busy with it | Wait, or stop the other one |
-| `File exists`, `already exists`, `exists already` | DeadDuck does not overwrite | Choose another name |
-| `argument --depth: invalid _count value: '0'` | The number must be from 1 to 999999 | Correct it |
+| `... exists already` | DeadDuck does not overwrite | Choose another name |
+| `argument --depth: must be a number from 1 to 999999` | A number that is too small, too large or no number | Correct it |
+| `DEADDUCK_OPTIONAL names ..., but there is only: firmware, team` | A name in that variable is wrong | Correct it, or unset the variable |
+| `team functions are off in the beta` | `DEADDUCK_OPTIONAL` does not name `team` | [Turn them on](#team-server) |
 | `unrecognized arguments: --home ...` | `--home` stands after the command | Put it before: `deadduck --home FOLDER case` |
-| `only a person can approve this. Run it in a terminal, without a pipe` | The command asks a question, and was started by a script or in a pipe | Run it yourself in a terminal |
+| `only a person can ... Run it in a terminal, without a pipe` | The command asks a question, and was started by a script or in a pipe | Run it yourself in a terminal |
 | `no sandbox is set up`, `no AI model is set up` | An optional part is not set up | [Sandbox](sandbox.md), [AI](ai.md) |
 | `.../key can be read by other users` | The file's rights are too open | Run the `chmod` command in the message |
 | `The key ... is missing` | The key of the samples is gone | [Put it back from a backup](backup.md#if-something-is-wrong). Without it, the samples are lost |
 | `The disk is full` | No room is left | Make room, then `deadduck resume` |
 
-If you press Ctrl-D at a question or at `Password:`, DeadDuck stops with a long Python error that ends in `EOFError`. Nothing was changed. Run the command again.
+No answer never means yes. If you press Ctrl-D at a question, nothing is changed.
 
 ## What was not tested
 

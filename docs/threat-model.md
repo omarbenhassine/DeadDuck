@@ -37,6 +37,8 @@ Each check opens one file in a new worker. The worker is a Docker container with
 | Use up the computer | `test_time_limit`, `test_memory_limit`, `test_disk_limit`, `test_process_flood`, `test_endless_text_is_cut` |
 | Stay after the check | `test_nothing_is_left_behind`, `test_a_worker_stops_when_deadduck_is_killed`, `test_a_worker_keeps_its_own_time` |
 
+Other users of the computer can read the command lines of all its programs. The passwords of samples are therefore on none: `test_a_request_with_a_password_is_on_no_command_line`.
+
 **No test:** an attack on gVisor, Docker or the Linux kernel itself. The tests show that ordinary attempts fail. An unknown flaw in all of these walls at once would let a sample out. The outer container without gVisor is not tested by itself either.
 
 ### 2. Between a worker's answer and DeadDuck

@@ -196,6 +196,8 @@ SCRIPTS = [
         "script/applescript",
         rb"\bdo\s+shell\s+script\b|\btell\s+app(?:lication)?\s+\"|\bdisplay\s+dialog\s+\"",
     ),
+    # Both languages use the same objects of Windows, but only one of them says it like this.
+    ("script/javascript", rb"\bnew\s+activexobject\b|^\s*var\s+\w+\s*="),
     (
         "script/vbscript",
         rb"\b(?:wscript\.\w+|createobject\s*\(|on\s+error\s+resume\s+next|end\s+(?:sub|function))"
@@ -226,6 +228,8 @@ MESSAGE = re.compile(
     rb"(?=(?:[\w-]+:[^\n]*\n(?:[ \t][^\n]*\n)*)*?subject:)",
     re.IGNORECASE,
 )
+# What browsers and Word write into a web page saved as one file.
+WEB_PAGE = re.compile(rb"multipart/related|^snapshot-content-location:", re.I | re.M)
 APPLE = ("macos/plist", "macos/installer-steps")
 UNSURE = {"text/plain", "unknown", "text/ini", "text/csv"}
 
@@ -368,6 +372,8 @@ def _decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> 
         ) + (name or "unknown")
     if kind == "email/eml" and not HEADER.match(as_text(head)):
         return "text/plain"  # A quoted message inside a text is no message.
+    if kind == "web/mht" and MESSAGE.match(as_text(head)) and not WEB_PAGE.search(head):
+        return "email/eml"  # The model takes short emails with attachments for saved web pages.
     if kind in ("web/html", "text/xml", "script/vbscript"):
         found = by_words(head)
         if found in ("script/hta", "script/wsf", "web/svg", *APPLE):

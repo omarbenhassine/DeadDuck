@@ -16,6 +16,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from functools import cached_property
 from importlib.resources import as_file, files
+from itertools import chain
 from typing import BinaryIO, cast
 
 from deadduck.core.model import Artefact, Outcome
@@ -138,7 +139,9 @@ class Runner:
         """The exact version of an image, which changes whenever its contents do."""
         return self._ask("image", "inspect", "--format", "{{.Id}}", image)
 
-    def _options(self, name: str, limits: Limits, sample_size: int, seccomp: str) -> list[str]:
+    def _options(
+        self, name: str, limits: Limits, sample_size: int, request_size: int, seccomp: str
+    ) -> list[str]:
         # The sample and results live in the container's memory-backed /tmp.
         disk_mb = sample_size // MB + limits.output_mb + 16
         memory = f"{limits.memory_mb + disk_mb}m"
@@ -146,6 +149,7 @@ class Runner:
             *("--rm", "--interactive", "--name", name, "--label", "deadduck=worker"),
             *("--pull", "never", "--log-driver", "none"),
             *("--env", f"DEADDUCK_SAMPLE_SIZE={sample_size}"),
+            *("--env", f"DEADDUCK_REQUEST_SIZE={request_size}"),
             *("--env", f"DEADDUCK_SECONDS={limits.seconds + GRACE}"),
             *("--network", "none", "--read-only"),
             *("--user", "1000:1000", "--cap-drop", "ALL", "--cap-add", "SYS_CHROOT"),
@@ -166,13 +170,19 @@ class Runner:
         sample_size: int,
         keep: Keep,
         limits: Limits | None = None,
+        request: str = "",
     ) -> WorkerResult:
-        """Run ``command`` in ``image`` on the sample, and store each file it extracts."""
+        """Run ``command`` in ``image`` on the sample, and store each file it extracts.
+
+        ``request`` becomes the command's last argument inside gVisor. It can hold passwords, so it
+        never stands on a command line that other users of this computer can read.
+        """
         limits = limits or Limits()
         name = f"deadduck-{uuid.uuid4().hex}"
         started = time.monotonic()
         with as_file(files("deadduck.worker_image") / "seccomp.json") as seccomp:
-            options = self._options(name, limits, sample_size, str(seccomp))
+            asked = request.encode()
+            options = self._options(name, limits, sample_size, len(asked), str(seccomp))
             try:
                 process = subprocess.Popen(
                     [self._docker, "run", *options, image, *command],
@@ -183,7 +193,7 @@ class Runner:
             except FileNotFoundError:
                 raise DockerError(MISSING) from None
             session = _Session(process, lambda: self._kill(name), limits, started, self._stop)
-            result = session.run(sample, keep)
+            result = session.run(chain(sample, [asked]), keep)
         if result.outcome is Outcome.FAILED:
             self.version()  # raises DockerError if Docker itself stopped, not the file
         return result

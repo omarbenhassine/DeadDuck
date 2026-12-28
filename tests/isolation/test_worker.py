@@ -6,7 +6,9 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import uuid
 from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
@@ -186,8 +188,37 @@ def test_a_worker_stops_when_deadduck_is_killed(lab: Lab, target: str) -> None:
         scan.wait()
 
 
+def test_a_request_with_a_password_is_on_no_command_line(lab: Lab) -> None:
+    """Every user of this computer can read those, also of what runs inside a container."""
+    secret = f"secret-{uuid.uuid4().hex}"
+    seen: list[str] = []
+
+    def look() -> None:
+        while not done.is_set():
+            for line in Path("/proc").glob("[0-9]*/cmdline"):
+                with suppress(OSError):
+                    seen.append(line.read_bytes().replace(b"\0", b" ").decode(errors="replace"))
+            done.wait(0.05)
+
+    done = threading.Event()
+    watcher = threading.Thread(target=look)
+    watcher.start()
+    try:
+        code = "import sys, time; print(sys.argv[-1]); time.sleep(2)"
+        command = ["python", "-c", code]
+        result = Runner().run(
+            lab.image, command, [SAMPLE], len(SAMPLE), lab.store.add, None, secret
+        )
+    finally:
+        done.set()
+        watcher.join()
+    assert result.log.strip() == secret
+    assert any(code in line for line in seen), "the worker itself was never seen"
+    assert not [line for line in seen if secret in line]
+
+
 def test_a_worker_keeps_its_own_time(lab: Lab) -> None:
-    options = Runner()._options("deadduck-own-time", Limits(seconds=-5), 1, "unconfined")
+    options = Runner()._options("deadduck-own-time", Limits(seconds=-5), 1, 0, "unconfined")
     command = ["docker", "run", *options, lab.image, "python", "-c", "while True: pass"]
     worker = subprocess.Popen(command, stdin=subprocess.PIPE)
     try:

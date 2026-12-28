@@ -179,6 +179,7 @@ def test_moving_the_cases(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("deadduck.core.database.connect_sqlite", connect_sqlite)
+    monkeypatch.setenv("DEADDUCK_OPTIONAL", "team")
     home = tmp_path / "home"
     with Workspace(home) as workspace:
         cases = [workspace.open_case([(name, io.BytesIO(b"text"))]) for name in ("a", "b", "c")]

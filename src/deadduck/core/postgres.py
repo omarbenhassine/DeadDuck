@@ -108,7 +108,8 @@ class Postgres:
             import psycopg
         except ImportError:
             raise DatabaseError(
-                'PostgreSQL needs one more package: pip install "deadduck[postgres]"'
+                "PostgreSQL needs one more package, which is not in the installer. In the source"
+                " folder, start DeadDuck with: uv run --extra postgres deadduck"
             ) from None
         self._error: type[Exception] = psycopg.Error
         self._db = self._open(psycopg)

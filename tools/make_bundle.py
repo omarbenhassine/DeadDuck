@@ -68,11 +68,20 @@ UNUSED = [
 ]
 PAGES = [
     "LICENSE",
+    # The quick start and the command line guide, with every page that they link to.
+    "docs/ai.md",
     "docs/backup.md",
-    "docs/quick-start.md",
+    "docs/cli.md",
+    "docs/draft-rules.md",
     "docs/file-types.md",
+    "docs/lab.md",
     "docs/licences.md",
+    "docs/quick-start.md",
     "docs/safe-handling.md",
+    "docs/sandbox.md",
+    "docs/team.md",
+    "docs/testing.md",
+    "docs/verdicts.md",
 ]
 
 

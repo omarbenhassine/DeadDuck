@@ -32,7 +32,7 @@ DeadDuck takes a suspicious file apart on your own computer, and shows blue team
 - **It follows what is hidden inside.** An email can lead to an archive, a script and a decoded command. Each one is checked in the same case.
 - **It says what it did not see.** Failed and missing checks are listed in every case.
 - **It works offline.** Building needs a network, scanning does not. A sample goes to a sandbox only after you approve that run.
-- **AI is optional.** An AI can suggest findings in cases that you share with it. [It cannot add or change a finding](docs/ai.md).
+- **AI is optional and experimental.** An AI can suggest findings in cases that you share with it. [It cannot add or change a finding](docs/ai.md).
 
 Use it from the command line, in a local web GUI, or from an AI program through its MCP server.
 
@@ -174,7 +174,7 @@ DeadDuck does not run samples itself. It can [send one to your own CAPEv2 sandbo
 | Understand a result | [What DeadDuck tells you](docs/verdicts.md) and [file types](docs/file-types.md) |
 | Run samples in a sandbox | [Sandbox](docs/sandbox.md) and [lab setup](docs/lab.md) |
 | Connect an AI program or model | [AI and MCP](docs/ai.md) |
-| Share cases with colleagues | [Team server](docs/team.md) |
+| Share cases with colleagues (off in the beta) | [Team server](docs/team.md) |
 | Write detection rules | [Draft rules](docs/draft-rules.md) and [rule bundles](docs/rule-bundles.md) |
 | See what DeadDuck protects, and what no test covers | [Threat model](docs/threat-model.md) |
 | Add support for a file type | [Writing a plugin](docs/writing-plugins.md) |

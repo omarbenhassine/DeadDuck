@@ -14,6 +14,7 @@ from deadduck.core.worker import Limits
 SUPPORTED_CONTRACTS = (1,)  # the current major version, and the previous one once there is one
 PRODUCTS = frozenset({"type", "facts", "finding", "indicator", "artefact", "event"})
 OPTIONAL = "DEADDUCK_OPTIONAL"
+EXTRAS = frozenset({"team"})  # parts of DeadDuck that are off as well, but are no plugins
 LEVELS = frozenset({"L0", "L1", "L2", "L4"})
 NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
@@ -62,10 +63,23 @@ def built_in() -> list[tuple[Manifest, Path]]:
     return [(load_manifest(path), path.parent) for path in sorted(root.glob("*/plugin.toml"))]
 
 
+def _chosen() -> set[str]:
+    return {name.strip() for name in os.environ.get(OPTIONAL, "").split(",")} - {""}
+
+
+def chosen_extras() -> frozenset[str]:
+    return EXTRAS & _chosen()
+
+
 def switched_on() -> list[Manifest]:
     """The built-in plugins without the optional ones, unless DEADDUCK_OPTIONAL names them."""
-    chosen = {name.strip() for name in os.environ.get(OPTIONAL, "").split(",")}
-    return [plugin for plugin, _ in built_in() if not plugin.optional or plugin.name in chosen]
+    plugins, chosen = [plugin for plugin, _ in built_in()], _chosen()
+    known = EXTRAS | {plugin.name for plugin in plugins if plugin.optional}
+    if unknown := sorted(chosen - known):
+        raise ManifestError(
+            f"{OPTIONAL} names {', '.join(unknown)}, but there is only: {', '.join(sorted(known))}"
+        )
+    return [plugin for plugin in plugins if not plugin.optional or plugin.name in chosen]
 
 
 def load_manifest(path: Path) -> Manifest:

@@ -43,6 +43,23 @@ def test_a_sample_that_was_cut_off_is_not_analysed(
         entry.take_sample(io.BytesIO(b"short"))
 
 
+def test_the_request_follows_the_sample(
+    pipe: tuple[int, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEADDUCK_SAMPLE_SIZE", "6")
+    monkeypatch.setenv("DEADDUCK_REQUEST_SIZE", "3")
+    os.write(pipe[1], "sample{é".encode())  # and the writing end stays open
+    with os.fdopen(pipe[0], "rb", closefd=False) as source:
+        entry.take_sample(source)
+        assert entry.take_request(source) == ["{é"]
+        monkeypatch.setenv("DEADDUCK_REQUEST_SIZE", "0")
+        assert entry.take_request(source) == []
+    assert entry.SAMPLE.read_bytes() == b"sample"
+    monkeypatch.setenv("DEADDUCK_REQUEST_SIZE", "3")
+    with pytest.raises(SystemExit, match="cut off"):
+        entry.take_request(io.BytesIO(b"{"))
+
+
 FAKE_RUNSC = '#!/bin/sh\necho $$ > "$PID_FILE"\nexec sleep 60\n'
 WORKER = """
 import sys
@@ -68,6 +85,7 @@ def start(tmp_path: Path, seconds: float) -> subprocess.Popen[bytes]:
             "PATH": f"{tmp_path}:{os.environ['PATH']}",
             "PID_FILE": str(tmp_path / "pid"),
             "DEADDUCK_SAMPLE_SIZE": "6",
+            "DEADDUCK_REQUEST_SIZE": "0",
             "DEADDUCK_SECONDS": str(seconds),
         },
     )
