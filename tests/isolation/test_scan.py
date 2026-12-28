@@ -121,7 +121,7 @@ def test_from_message_to_what_the_shortcut_does_in_a_sandbox(
     info = {**sandbox.report()["info"], "route": "inetsim"}
     monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
     monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
-    monkeypatch.setattr("builtins.input", lambda _: "yes")
+    monkeypatch.setattr("builtins.input", lambda: "yes")
     monkeypatch.setenv("NO_COLOR", "1")
     monkeypatch.setattr("deadduck.sandbox.detonate.time.sleep", lambda _: None)
     with fake_cape() as cape:
