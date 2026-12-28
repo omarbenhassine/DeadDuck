@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="76" height="36" viewBox="0 0 76 36" role="img" aria-label="Three bars, 3 filled. Left on the dark theme, right on the light theme.">
+  <title>Three bars, 3 filled. Left on the dark theme, right on the light theme.</title>
+  <rect x="0.5" y="0.5" width="35" height="35" rx="6" fill="#1a1b1f" stroke="#7d7b88"/>
+  <g transform="translate(8 8)" color="#ff6f61" fill="none" stroke="#ff6f61" stroke-width="2"><rect x="1.5" y="12.5" width="4" height="4" stroke-width="1" fill="currentColor"/><rect x="7.5" y="8.5" width="4" height="8" stroke-width="1" fill="currentColor"/><rect x="13.5" y="4.5" width="4" height="12" stroke-width="1" fill="currentColor"/></g>
+  <rect x="40.5" y="0.5" width="35" height="35" rx="6" fill="#ffffff" stroke="#85838f"/>
+  <g transform="translate(48 8)" color="#b3261e" fill="none" stroke="#b3261e" stroke-width="2"><rect x="1.5" y="12.5" width="4" height="4" stroke-width="1" fill="currentColor"/><rect x="7.5" y="8.5" width="4" height="8" stroke-width="1" fill="currentColor"/><rect x="13.5" y="4.5" width="4" height="12" stroke-width="1" fill="currentColor"/></g>
+</svg>

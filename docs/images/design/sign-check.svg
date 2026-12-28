@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="76" height="36" viewBox="0 0 76 36" role="img" aria-label="Tick. Left on the dark theme, right on the light theme.">
+  <title>Tick. Left on the dark theme, right on the light theme.</title>
+  <rect x="0.5" y="0.5" width="35" height="35" rx="6" fill="#1a1b1f" stroke="#7d7b88"/>
+  <g transform="translate(8 8)" color="#93c4f5" fill="none" stroke="#93c4f5" stroke-width="2"><path d="m3 10.500 4.500 4.500L17 5"/></g>
+  <rect x="40.5" y="0.5" width="35" height="35" rx="6" fill="#ffffff" stroke="#85838f"/>
+  <g transform="translate(48 8)" color="#1d5c94" fill="none" stroke="#1d5c94" stroke-width="2"><path d="m3 10.500 4.500 4.500L17 5"/></g>
+</svg>
