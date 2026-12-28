@@ -89,7 +89,10 @@ def _experimental(files: Iterable[dict[str, Any]], runs: Iterable[Run]) -> list[
         if fnmatchcase(file["type"] or "", pattern)
     }
     kinds |= {
-        EXPERIMENTAL_PLUGINS[r.plugin] for r in runs if r.facts and r.plugin in EXPERIMENTAL_PLUGINS
+        EXPERIMENTAL_PLUGINS[run.plugin]
+        for run in runs
+        # An empty list, such as "no commands", says nothing yet.
+        if run.plugin in EXPERIMENTAL_PLUGINS and any(run.facts.values())
     }
     return sorted(kinds, key=str.casefold)
 

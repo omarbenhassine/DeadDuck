@@ -8,6 +8,7 @@ from tests.devices import uimage
 
 PE_START = 0x80
 PLIST, APPLESCRIPT = "macos/plist", "script/applescript"
+MAIL = b"From: a\nSubject: b\nContent-Type: multipart/%s\n\nhi"
 OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 
@@ -57,6 +58,11 @@ def disk(state: bytes, kind: int) -> bytes:
         (b"IEX (New-Object Net.WebClient)", "txt", "text", 1, "script/powershell"),
         ("IEX $a".encode("utf-16"), "txt", "text", 1, "script/powershell"),
         (b'Set s = CreateObject("WScript.Shell")', "txt", "text", 1, "script/vbscript"),
+        (b"// x\nvar s = WScript.CreateObject('a')", "txt", "text", 1, "script/javascript"),
+        (b"s = new ActiveXObject('WScript.Shell')", "txt", "text", 1, "script/javascript"),
+        (b"Const a = 1\nWScript.Echo a", "txt", "text", 1, "script/vbscript"),
+        (MAIL % b"mixed", "mht", "code", 1, "email/eml"),
+        (MAIL % b"related", "mht", "code", 1, "web/mht"),
         (b"var a = 1; eval(a)", "txt", "text", 0.3, "script/javascript"),
         (b"@echo off\r\ncopy a b", "txt", "text", 1, "script/batch"),
         (b"<html><HTA:APPLICATION id=x>", "html", "code", 1, "script/hta"),
