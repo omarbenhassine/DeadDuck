@@ -105,7 +105,8 @@ def test_the_command_writes_nothing_but_messages(desk: Desk) -> None:
         timeout=60,
         env={**os.environ, "DEADDUCK_HOME": str(desk.folder / "served")},
     )
-    assert (done.returncode, done.stderr) == (0, b"")
+    assert (done.returncode, done.stderr.count(b"\n")) == (0, 1)
+    assert b"Made a new, empty workspace" in done.stderr
     [line] = done.stdout.splitlines()
     assert json.loads(line)["result"]["structuredContent"]["cases"] == []
     assert "no folder" in desk.run("mcp", "--harmless", "/no/such/folder")[1]

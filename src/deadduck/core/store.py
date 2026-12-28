@@ -227,7 +227,7 @@ class Store:
                     for chunk in self.read(sha256):
                         entry.write(chunk)
         except FileExistsError:
-            raise StoreError(f"{target} already exists") from None
+            raise StoreError(f"{target} exists already") from None
         except BaseException:
             target.unlink(missing_ok=True)
             raise

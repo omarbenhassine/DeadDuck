@@ -9,7 +9,7 @@ deadduck draft-yara 3fa85f rule.yar --harmless FOLDER
 ```
 
 1. An isolated worker picks the most telling texts out of the file.
-2. The rule is tried on every file in `FOLDER`, and on about 3,000 harmless files that DeadDuck brings along. Texts that any of them has are left out.
+2. The rule is tried on every file in `FOLDER`, and on the harmless files that DeadDuck brings along, several thousand of them. Texts that any of them has are left out.
 3. The finished rule must match your file and none of the harmless ones. Otherwise you get no rule, and the reason why.
 
 **Give a folder of harmless files of the same kind.** The files that DeadDuck brings along are parts of Linux and Python, so they say little about a Windows program. A good choice is a copy of `C:\Windows\System32` and `C:\Program Files` from a clean computer. DeadDuck says how many files of the same kind it tried, and warns you if there were fewer than 100.

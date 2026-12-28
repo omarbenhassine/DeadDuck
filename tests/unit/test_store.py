@@ -134,7 +134,7 @@ def test_export_needs_the_password(store: Store, tmp_path: Path) -> None:
 def test_export_never_overwrites(store: Store, tmp_path: Path) -> None:
     target = tmp_path / "report.docx"
     target.write_text("important")
-    with pytest.raises(StoreError, match="already exists"):
+    with pytest.raises(StoreError, match="exists already"):
         store.export(add(store, SAMPLE), target)
     assert target.read_text() == "important"
 

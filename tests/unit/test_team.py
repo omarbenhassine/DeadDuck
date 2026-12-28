@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from deadduck.cli.main import build_parser
 from deadduck.core import team as module
 from deadduck.core.database import Database
 from deadduck.core.model import Access, Role, User
@@ -277,7 +278,12 @@ def test_what_access_covers() -> None:
     assert held == [[True, False, False], [True, True, False], [True, True, True]]
 
 
-def test_the_commands(desk: Desk) -> None:
+def test_the_commands(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    code, text = desk.run("team", "add", "alice")
+    assert (code, "set DEADDUCK_OPTIONAL=team" in text) == (1, True)
+    assert "team" not in build_parser().format_help()
+    monkeypatch.setenv("DEADDUCK_OPTIONAL", "team")
+    assert "Manage the people" in build_parser().format_help()
     assert "Nobody has an account" in desk.run("team", "list")[1]
     desk.run("scan", "--quick", desk.file("note", "secret title"))
     code, text = desk.run("team", "add", "alice")

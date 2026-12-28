@@ -2,7 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from deadduck.core.plugin import ManifestError, built_in, load_manifest, parse_manifest, switched_on
+from deadduck.core.plugin import (
+    ManifestError,
+    built_in,
+    chosen_extras,
+    load_manifest,
+    parse_manifest,
+    switched_on,
+)
 from deadduck.core.worker import CEILING, Limits
 
 GOOD = """
@@ -79,5 +86,9 @@ def test_an_optional_plugin_is_off_until_it_is_named(monkeypatch: pytest.MonkeyP
     everything = {plugin.name for plugin, _ in built_in()}
     monkeypatch.delenv("DEADDUCK_OPTIONAL", raising=False)
     assert everything - {plugin.name for plugin in switched_on()} == {"firmware"}
-    monkeypatch.setenv("DEADDUCK_OPTIONAL", "other, firmware")
+    monkeypatch.setenv("DEADDUCK_OPTIONAL", "team, firmware")
     assert {plugin.name for plugin in switched_on()} == everything
+    assert chosen_extras() == {"team"}
+    monkeypatch.setenv("DEADDUCK_OPTIONAL", "Team")
+    with pytest.raises(ManifestError, match="names Team, but there is only: firmware, team"):
+        switched_on()

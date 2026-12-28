@@ -1,5 +1,11 @@
 # Working as a team
 
+**Off in the beta.** Version 1.0 will not have it on either, see [decision 4](decisions/0004-launch-goals.md). To try it, set this before the commands on this page:
+
+```sh
+export DEADDUCK_OPTIONAL=team
+```
+
 Several people can share one DeadDuck. Each has an account, and sees only the cases that somebody gave them.
 
 Accounts are made only in a terminal of the computer that holds the cases. Whoever uses that terminal can read every case there, so choose this computer and its users with care.
@@ -59,7 +65,7 @@ Nobody has a case at first, except those that they open themselves. Owners share
 
 DeadDuck keeps its cases in one SQLite file. That is enough for most teams, and needs no care. Use PostgreSQL if your organisation already runs it, and wants the cases in its backups and under its watch.
 
-1. Install the extra package: `pip install "deadduck[postgres]"`.
+1. PostgreSQL needs a package that is not in the installer. Get DeadDuck's source code, and start DeadDuck in that folder with `uv run --extra postgres deadduck` instead of `deadduck`, from now on.
 2. Make an empty database, with a user that owns it and is not an administrator.
 3. Stop DeadDuck everywhere, and run `deadduck team postgres "postgresql://deadduck@db.example/deadduck"`.
 

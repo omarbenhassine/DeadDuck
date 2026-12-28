@@ -43,7 +43,14 @@ def encryption(certificate: Path, key: Path) -> ssl.SSLContext:
     def no_question() -> NoReturn:
         raise ValueError("the key has a password. Take one without, and protect the file")
 
-    context.load_cert_chain(certificate, key, no_question)
+    for file in (certificate, key):
+        file.open("rb").close()  # says which one is missing or cannot be read
+    try:
+        context.load_cert_chain(certificate, key, no_question)
+    except ssl.SSLError:
+        raise ValueError(
+            f"{certificate} and {key} are not a certificate and its key, both as PEM"
+        ) from None
     return context
 
 

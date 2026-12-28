@@ -67,7 +67,7 @@ def yara_draft(made: YaraDraft, target: Path | None) -> Iterator[str]:
     trial = made.trial
     yield f"Harmless files tried: {trial.files}. Matched: {trial.matched}"
     if made.dropped:
-        yield f"Left out {made.dropped} texts that harmless files have too"
+        yield f"Left out {some(made.dropped, 'text')} that harmless files also have"
     if trial.skipped:
         yield f"  ! {files(trial.skipped)} could not be tried"
     if made.caution:
@@ -79,24 +79,24 @@ def sigma_draft(made: SigmaDraft, text: str, target: Path | None) -> Iterator[st
     if not made.rules:
         yield "Nothing to draft from: no finding points to something that a sandbox recorded"
         if made.dropped:
-            yield f"Left out {made.dropped} because harmless programs do the same"
+            yield f"Left out {some(made.dropped, 'part')}, because harmless programs do the same"
         return
     yield from () if target else [*text.splitlines(), ""]
-    yield f"Rules: {len(made.rules)}. Tried on {made.events} events of harmless programs"
+    yield f"Rules: {len(made.rules)}. Tried on {some(made.events, 'event')} of harmless programs"
     if made.dropped:
-        yield f"Left out {made.dropped} parts that harmless programs match too"
+        yield f"Left out {some(made.dropped, 'part')} that harmless programs also match"
     if made.caution:
         yield f"  ! {made.caution}. To add one: --harmless CASE"
     yield f"Wrote {target}. It is a draft: read it first" if target else "This is a draft."
 
 
-def explained(made: Explained, kept: Sequence[dict[str, Any]]) -> Iterator[str]:
+def explained(made: Explained, kept: Sequence[dict[str, Any]], case: int) -> Iterator[str]:
     """What the model claimed, and what became of the rest."""
     if made.orders:
         yield "  ! Something in this case reads like orders to an AI. Doubt what follows."
     if kept:
         yield from suggestions(kept)
-        yield "To judge them: deadduck suggestions CASE --accept NUMBER --dismiss NUMBER"
+        yield f"To judge them: deadduck suggestions {case} --accept NUMBER --dismiss NUMBER"
     else:
         yield "The model said nothing that can be kept."
     if made.thrown_away:
@@ -120,7 +120,20 @@ def suggestions(made: Sequence[dict[str, Any]]) -> Iterator[str]:
 
 
 def files(count: int) -> str:
-    return "1 file" if count == 1 else f"{count} files"
+    return some(count, "file")
+
+
+def some(count: int, what: str) -> str:
+    return f"{count} {what}{'' if count == 1 else 's'}"
+
+
+def reported(view: dict[str, Any], target: Path) -> Iterator[str]:
+    """Where the report is, and what the analyst's choices in the web interface did to it."""
+    yield f"Wrote {target}"
+    if view["notes"]:
+        yield "It has your notes."
+    if out := view["left_out"]:
+        yield f"It leaves out {some(out, 'finding')}, as you chose in the web interface."
 
 
 def claim(finding: dict[str, Any]) -> str:
@@ -270,7 +283,7 @@ SHARED = {
 
 
 def comparison(relations: list[dict[str, Any]], view: dict[str, Any]) -> Iterator[str]:
-    """Earlier cases with something in common. ``view`` gives the names of this case's files."""
+    """Other cases with something in common. ``view`` gives the names of this case's files."""
     names = {file["sha256"]: file["found"][0]["name"] for file in view["files"]}
     if not relations:
         yield "No other case has anything in common with this one."

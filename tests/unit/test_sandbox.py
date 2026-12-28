@@ -304,7 +304,7 @@ def test_the_file_with_the_token_must_be_private(tmp_path: Path) -> None:
 def person(monkeypatch: pytest.MonkeyPatch, says: str) -> None:
     monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
     monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
-    monkeypatch.setattr("builtins.input", lambda _: says)
+    monkeypatch.setattr("builtins.input", lambda: says)
     monkeypatch.setenv("NO_COLOR", "1")
 
 
@@ -367,6 +367,7 @@ def test_a_program_asks_and_a_person_answers(
     assert (code, fake.files, "\x1b" in text) == (1, [], False)
     for part in (sha256, "Nothing was sent", "attack others", "a program", "vpn0"):
         assert part in text
+    assert "Request 1 still waits. To end it: deadduck refuse 1" in text
     person(monkeypatch, "live")
     fake.states = ["reported"]
     assert "network live, finished" in desk.run("approve", "1", "--quick")[1]

@@ -326,6 +326,7 @@ def test_the_command(
 ) -> None:
     served: list[TeamServer] = []
     monkeypatch.setattr(cli, "_run", served.append)
+    monkeypatch.setenv("DEADDUCK_OPTIONAL", "team")
     files = [f"--certificate={certificate}/cert.pem", f"--key={certificate}/key.pem"]
     serve = ("team", "serve", "--name", "Dead.Example")
     desk.run("scan", "--quick", desk.file("note", "a"))
@@ -342,7 +343,8 @@ def test_the_command(
         (("--behind-proxy", *files), "give --certificate"),
         (("--behind-proxy", "--listen", "0.0.0.0:0"), "only this computer"),
         ((files[0], f"--key={certificate}/locked.pem"), "has a password"),
-        ((files[0], "--key=/nothing"), "No such file"),
+        ((files[0], "--key=/nothing"), "/nothing: No such file"),
+        ((files[1].replace("key=", "certificate="), files[1]), "not a certificate and its key"),
     ):
         code, text = desk.run(*serve, *wrong)
         assert (code, why in text) == (1, True), text
