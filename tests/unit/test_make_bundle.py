@@ -1,4 +1,5 @@
 import hashlib
+import re
 from email.message import Message
 from pathlib import Path
 from urllib.error import HTTPError
@@ -16,6 +17,13 @@ def test_optional_plugins_are_packed_only_when_asked() -> None:
     assert {plugin.name for plugin, _ in packed(["firmware"])} == usual | {"firmware"}
     with pytest.raises(SystemExit, match="not an optional plugin: yara"):
         packed(["yara"])
+
+
+def test_the_packed_guides_lead_to_packed_pages() -> None:
+    docs = Path(make_bundle.ROOT / "docs")
+    for guide in ("quick-start.md", "cli.md"):
+        linked = re.findall(r"\]\((?!https?:)([^)#]+)", (docs / guide).read_text("utf-8"))
+        assert not {f"docs/{page}" for page in linked} - set(make_bundle.PAGES)
 
 
 def test_a_download_that_is_not_the_expected_file_is_refused(tmp_path: Path) -> None:
