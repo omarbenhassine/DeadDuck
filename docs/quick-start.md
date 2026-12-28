@@ -92,6 +92,8 @@ If DeadDuck runs on another computer, for example an isolated one, reach it thro
 | Let [an AI program](ai.md) read a case | `deadduck share 1` |
 | Delete a case and its samples | `deadduck purge 1` |
 
+The [command line guide](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/cli.md) explains every command and option, with examples and a chapter on scripts.
+
 [What DeadDuck can read](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/file-types.md) lists the kinds of files and what is looked at in each. [What DeadDuck tells you about a case](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/verdicts.md) explains the result. "Nothing stands out" never means that a file is safe.
 
 ## Update or remove DeadDuck
