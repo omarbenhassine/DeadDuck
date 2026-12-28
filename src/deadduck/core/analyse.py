@@ -69,11 +69,12 @@ class Analyser:
         started = now()
         answer = self.runner.run(
             json.loads(settings)["image"],  # exactly the image that the settings name
-            [*manifest.command, request],
+            manifest.command,
             self._store.read(artefact.sha256),
             artefact.size,
             self._store.add,
             manifest.limits,
+            request,
         )
 
         def record(outcome: Outcome, message: str, **found: Any) -> Run:

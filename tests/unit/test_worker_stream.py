@@ -42,6 +42,26 @@ def run(tmp_path: Path, store: Store, output: bytes, limits: Limits | None = Non
     return Runner(str(fake)).run("image", ["tool"], [b"sample"], 6, store.add, limits)
 
 
+def test_a_request_is_no_argument_that_others_can_read(tmp_path: Path, store: Store) -> None:
+    (tmp_path / "output").write_bytes(b"")
+    fake = tmp_path / "docker"
+    fake.write_text(
+        f"#!{sys.executable}\n"
+        "import pathlib, sys\n"
+        "if sys.argv[1] == 'info': print('[]')\n"
+        "elif sys.argv[1] == 'run':\n"
+        f"    pathlib.Path({str(tmp_path / 'line')!r}).write_text(' '.join(sys.argv))\n"
+        f"    pathlib.Path({str(tmp_path / 'input')!r}).write_bytes(sys.stdin.buffer.read(17))\n"
+    )
+    fake.chmod(0o700)
+    Runner(str(fake)).run("image", ["tool"], [b"sample"], 6, store.add, None, "GreenLanté")
+    assert (tmp_path / "input").read_bytes() == b"sample" + "GreenLanté".encode()
+    line = (tmp_path / "line").read_text()
+    assert line.endswith(" image tool")
+    assert "Green" not in line
+    assert "DEADDUCK_REQUEST_SIZE=11" in line
+
+
 def test_complete_answer(tmp_path: Path, store: Store) -> None:
     output = (
         frame(b"J", b"{}")

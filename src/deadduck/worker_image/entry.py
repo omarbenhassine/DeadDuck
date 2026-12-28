@@ -2,7 +2,9 @@
 
 The sample arrives on standard input, and results leave on standard output, so neither is written
 to the computer's disk. The command sees the sample at /in/sample, and may write /out/result.json
-and any extracted files under /out/files.
+and any extracted files under /out/files. What DeadDuck asks for follows the sample, and becomes the
+command's last argument. It can hold passwords, so it must not be an argument of this program:
+other users of the computer can read those, but not what runs inside gVisor.
 
 The input stays open for as long as DeadDuck wants the answer. If it ends, or if the time is up, the
 worker stops by itself, so none stays behind when DeadDuck is killed.
@@ -116,6 +118,15 @@ def take_sample(source: BinaryIO) -> None:
             left -= len(piece)
 
 
+def take_request(source: BinaryIO) -> list[str]:
+    """What DeadDuck asks for, as one more argument, or nothing if it asks for nothing."""
+    size = int(os.environ["DEADDUCK_REQUEST_SIZE"])
+    asked = source.read(size)
+    if len(asked) < size:
+        raise SystemExit("the request was cut off")
+    return [asked.decode()] if asked else []
+
+
 def stop_when_unwanted(source: int, seconds: float) -> None:
     """End this program, and with it the container, once the input ends or the time is up."""
 
@@ -136,9 +147,10 @@ def main() -> None:
         folder.mkdir()
     take_sample(sys.stdin.buffer)
     SAMPLE.chmod(0o444)
+    request = take_request(sys.stdin.buffer)
     stop_when_unwanted(sys.stdin.fileno(), float(os.environ["DEADDUCK_SECONDS"]))
 
-    code, log = run(sys.argv[1:])
+    code, log = run([*sys.argv[1:], *request])
 
     output = sys.stdout.buffer
     result = OUT / "result.json"
