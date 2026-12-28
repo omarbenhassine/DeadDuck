@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="76" height="36" viewBox="0 0 76 36" role="img" aria-label="Dotted circle. Left on the dark theme, right on the light theme.">
+  <title>Dotted circle. Left on the dark theme, right on the light theme.</title>
+  <rect x="0.5" y="0.5" width="35" height="35" rx="6" fill="#1a1b1f" stroke="#7d7b88"/>
+  <g transform="translate(8 8)" color="#aeabb8" fill="none" stroke="#aeabb8" stroke-width="2"><circle cx="10" cy="10" r="8" stroke-dasharray="1.5 3"/></g>
+  <rect x="40.5" y="0.5" width="35" height="35" rx="6" fill="#ffffff" stroke="#85838f"/>
+  <g transform="translate(48 8)" color="#5a5964" fill="none" stroke="#5a5964" stroke-width="2"><circle cx="10" cy="10" r="8" stroke-dasharray="1.5 3"/></g>
+</svg>

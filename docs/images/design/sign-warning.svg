@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="76" height="36" viewBox="0 0 76 36" role="img" aria-label="Triangle with an exclamation mark. Left on the dark theme, right on the light theme.">
+  <title>Triangle with an exclamation mark. Left on the dark theme, right on the light theme.</title>
+  <rect x="0.5" y="0.5" width="35" height="35" rx="6" fill="#1a1b1f" stroke="#7d7b88"/>
+  <g transform="translate(8 8)" color="#ffdc52" fill="none" stroke="#ffdc52" stroke-width="2"><path d="M10 2 18.500 17.500H1.500ZM10 7.500v4.500M10 14v1.800"/></g>
+  <rect x="40.5" y="0.5" width="35" height="35" rx="6" fill="#ffffff" stroke="#85838f"/>
+  <g transform="translate(48 8)" color="#735400" fill="none" stroke="#735400" stroke-width="2"><path d="M10 2 18.500 17.500H1.500ZM10 7.500v4.500M10 14v1.800"/></g>
+</svg>

@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="664" viewBox="0 0 500 664" role="img" aria-label="Every colour of the web interface in the light and the dark theme">
+  <title>Every colour of the web interface in the light and the dark theme</title>
+  <rect width="500" height="664" rx="8" fill="#ffffff"/>
+  <g font-family="ui-monospace,Consolas,monospace" font-size="14" fill="#17181b">
+  <text x="16" y="28" font-weight="bold">Name</text>
+  <text x="150" y="28" font-weight="bold">Light</text>
+  <text x="330" y="28" font-weight="bold">Dark</text>
+  <text x="16" y="61">--ink</text>
+  <rect x="150" y="44" width="60" height="24" rx="4" fill="#17181b" stroke="#85838f"/>
+  <text x="220" y="61">#17181b</text>
+  <rect x="330" y="44" width="60" height="24" rx="4" fill="#f3ebe4" stroke="#85838f"/>
+  <text x="400" y="61">#f3ebe4</text>
+  <text x="16" y="95">--soft</text>
+  <rect x="150" y="78" width="60" height="24" rx="4" fill="#5a5964" stroke="#85838f"/>
+  <text x="220" y="95">#5a5964</text>
+  <rect x="330" y="78" width="60" height="24" rx="4" fill="#aeabb8" stroke="#85838f"/>
+  <text x="400" y="95">#aeabb8</text>
+  <text x="16" y="129">--line</text>
+  <rect x="150" y="112" width="60" height="24" rx="4" fill="#d3d2da" stroke="#85838f"/>
+  <text x="220" y="129">#d3d2da</text>
+  <rect x="330" y="112" width="60" height="24" rx="4" fill="#343740" stroke="#85838f"/>
+  <text x="400" y="129">#343740</text>
+  <text x="16" y="163">--edge</text>
+  <rect x="150" y="146" width="60" height="24" rx="4" fill="#85838f" stroke="#85838f"/>
+  <text x="220" y="163">#85838f</text>
+  <rect x="330" y="146" width="60" height="24" rx="4" fill="#7d7b88" stroke="#85838f"/>
+  <text x="400" y="163">#7d7b88</text>
+  <text x="16" y="197">--page</text>
+  <rect x="150" y="180" width="60" height="24" rx="4" fill="#f5f5f7" stroke="#85838f"/>
+  <text x="220" y="197">#f5f5f7</text>
+  <rect x="330" y="180" width="60" height="24" rx="4" fill="#111215" stroke="#85838f"/>
+  <text x="400" y="197">#111215</text>
+  <text x="16" y="231">--panel</text>
+  <rect x="150" y="214" width="60" height="24" rx="4" fill="#ffffff" stroke="#85838f"/>
+  <text x="220" y="231">#ffffff</text>
+  <rect x="330" y="214" width="60" height="24" rx="4" fill="#1a1b1f" stroke="#85838f"/>
+  <text x="400" y="231">#1a1b1f</text>
+  <text x="16" y="265">--raised</text>
+  <rect x="150" y="248" width="60" height="24" rx="4" fill="#ececf0" stroke="#85838f"/>
+  <text x="220" y="265">#ececf0</text>
+  <rect x="330" y="248" width="60" height="24" rx="4" fill="#24262c" stroke="#85838f"/>
+  <text x="400" y="265">#24262c</text>
+  <text x="16" y="299">--field</text>
+  <rect x="150" y="282" width="60" height="24" rx="4" fill="#ffffff" stroke="#85838f"/>
+  <text x="220" y="299">#ffffff</text>
+  <rect x="330" y="282" width="60" height="24" rx="4" fill="#111215" stroke="#85838f"/>
+  <text x="400" y="299">#111215</text>
+  <text x="16" y="333">--orange</text>
+  <rect x="150" y="316" width="60" height="24" rx="4" fill="#fe9814" stroke="#85838f"/>
+  <text x="220" y="333">#fe9814</text>
+  <rect x="330" y="316" width="60" height="24" rx="4" fill="#fe9814" stroke="#85838f"/>
+  <text x="400" y="333">#fe9814</text>
+  <text x="16" y="367">--on-orange</text>
+  <rect x="150" y="350" width="60" height="24" rx="4" fill="#17181b" stroke="#85838f"/>
+  <text x="220" y="367">#17181b</text>
+  <rect x="330" y="350" width="60" height="24" rx="4" fill="#17181b" stroke="#85838f"/>
+  <text x="400" y="367">#17181b</text>
+  <text x="16" y="401">--ring</text>
+  <rect x="150" y="384" width="60" height="24" rx="4" fill="#b35c00" stroke="#85838f"/>
+  <text x="220" y="401">#b35c00</text>
+  <rect x="330" y="384" width="60" height="24" rx="4" fill="#fe9814" stroke="#85838f"/>
+  <text x="400" y="401">#fe9814</text>
+  <text x="16" y="435">--chosen</text>
+  <rect x="150" y="418" width="60" height="24" rx="4" fill="#fff1de" stroke="#85838f"/>
+  <text x="220" y="435">#fff1de</text>
+  <rect x="330" y="418" width="60" height="24" rx="4" fill="#2c2a28" stroke="#85838f"/>
+  <text x="400" y="435">#2c2a28</text>
+  <text x="16" y="469">--evidence</text>
+  <rect x="150" y="452" width="60" height="24" rx="4" fill="#ffc069" stroke="#85838f"/>
+  <text x="220" y="469">#ffc069</text>
+  <rect x="330" y="452" width="60" height="24" rx="4" fill="#fe9814" stroke="#85838f"/>
+  <text x="400" y="469">#fe9814</text>
+  <text x="16" y="503">--high</text>
+  <rect x="150" y="486" width="60" height="24" rx="4" fill="#b3261e" stroke="#85838f"/>
+  <text x="220" y="503">#b3261e</text>
+  <rect x="330" y="486" width="60" height="24" rx="4" fill="#ff6f61" stroke="#85838f"/>
+  <text x="400" y="503">#ff6f61</text>
+  <text x="16" y="537">--medium</text>
+  <rect x="150" y="520" width="60" height="24" rx="4" fill="#735400" stroke="#85838f"/>
+  <text x="220" y="537">#735400</text>
+  <rect x="330" y="520" width="60" height="24" rx="4" fill="#ffdc52" stroke="#85838f"/>
+  <text x="400" y="537">#ffdc52</text>
+  <text x="16" y="571">--clear</text>
+  <rect x="150" y="554" width="60" height="24" rx="4" fill="#1d5c94" stroke="#85838f"/>
+  <text x="220" y="571">#1d5c94</text>
+  <rect x="330" y="554" width="60" height="24" rx="4" fill="#93c4f5" stroke="#85838f"/>
+  <text x="400" y="571">#93c4f5</text>
+  <text x="16" y="605">--question</text>
+  <rect x="150" y="588" width="60" height="24" rx="4" fill="#5c4896" stroke="#85838f"/>
+  <text x="220" y="605">#5c4896</text>
+  <rect x="330" y="588" width="60" height="24" rx="4" fill="#c9b8f2" stroke="#85838f"/>
+  <text x="400" y="605">#c9b8f2</text>
+  <text x="16" y="639">--on-tone</text>
+  <rect x="150" y="622" width="60" height="24" rx="4" fill="#ffffff" stroke="#85838f"/>
+  <text x="220" y="639">#ffffff</text>
+  <rect x="330" y="622" width="60" height="24" rx="4" fill="#17181b" stroke="#85838f"/>
+  <text x="400" y="639">#17181b</text>
+  </g>
+</svg>

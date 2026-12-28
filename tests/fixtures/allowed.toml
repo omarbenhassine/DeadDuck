@@ -16,6 +16,211 @@ sha256 = "469a4ee8c3eb33bbf195ce8520d209d8d76fcfc632c9a265c60bba01281675b7"
 reason = "A case in DeadDuck's web interface, for the README. A picture of a harmless, made-up email."
 
 [[file]]
+path = "docs/images/design/account.webp"
+sha256 = "6780130dbb75c69ab5f0817f639bb52576a38374e312efb71db01c2387b47bac"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-addresses.webp"
+sha256 = "f70c4a0913bc9656cc0de7e119a7db35f6c8fb98817295e6cbc47852903c9673"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-behaviour.webp"
+sha256 = "fb7deb33c9ecea6f9faf4b96a15666ca7b3aa37d5e7de858d3c31169a4415575"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-checks.webp"
+sha256 = "55db29ecf49c25825ddd5d9a01c21d4cc9b59178b00d016c59b2fafb7f8f991d"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-code-after.webp"
+sha256 = "06d3bce3a0600d832e34efda23680552be9909f4248dfada451b504ec1020f0e"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-code-before.webp"
+sha256 = "9e9b1c2434bf9a030898282bb4c46f24c7bbccda907ef32fcebc7c2a964eaa4c"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-delete.webp"
+sha256 = "328256ae757c3f7dc48c014b3587c128c8d64ca9a8dc1f883bf6eda615845133"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-file-light.webp"
+sha256 = "d1e8b874112bf6f5fab983bfa0c2f99b3d7cd14468ebb2786c0d7ddb3dee653e"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-file.webp"
+sha256 = "4f6c62cc8a7aee049e3870304990e8ffffc37c9b1cddab40456ce7e27cf8eb52"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-findings-light.webp"
+sha256 = "6cbd12833df438794d4f36bc666bbeae2ff8a2a20b6c3a71fa22934bee66486b"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-findings.webp"
+sha256 = "1387e93fa092c84bd9041fee9474c2ad4977bdeb000bc194478db99a8c8bd686"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-gaps.webp"
+sha256 = "429d2595bfb7bee7629106812489195e26b477106363de6bdfdeb147a1a1d56d"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-locked.webp"
+sha256 = "e388d3942690f3fcf5142d9e8a04cda06cc3b1e838ac274d930b0fe392e4f523"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-nothing.webp"
+sha256 = "7d5f204d71b612e852c214df9d5aebc46e07888c116ac1a5a4dc83d392b35877"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-people.webp"
+sha256 = "56a13b4f4a36f1d8356a740a6ccb09bbc943e97a72a45a8c6dcbc0427666fbbe"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-related.webp"
+sha256 = "b79b6c53498ef0bc524d1d5c5b74f58bf88a479f7f3e762c6c1b23b8a513373e"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-report-light.webp"
+sha256 = "fc3c3f56bdf2e29fd05940c4591521b715c2fbabdcb2d1ca801d5e11d71e4b03"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-report.webp"
+sha256 = "412686211c22890541f8e2b1d60e842d2b7e37aff1a9a8ba08d80203f386aa92"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-running.webp"
+sha256 = "f5553e5936c538d0998f8c186d2fba2e393bdd281829073a1a6368b2e4b6eaa4"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-suggestions.webp"
+sha256 = "b5085d9aa0e28174d205ca585562b9ffe4cee4fe2a78b72a67dbf4fb8ec80712"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-to-check-light.webp"
+sha256 = "9f30cd809d448bd67599403976530e7e7cea2f300ca01737ffde592db2ad5a65"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/case-to-check.webp"
+sha256 = "ee756719dc4874294724670371750b845cf548ea76674a2bae8859066a211cb0"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/cases-drop.webp"
+sha256 = "00b088c43b3a54f9a5cfc636ae6193ee8e5dd5da130befa21ab744e560c590cc"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/cases-empty.webp"
+sha256 = "ef9f92558e3c4e072e554feb064e6f631f586b21301898a6cf47abe8afe53daa"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/cases-error.webp"
+sha256 = "ef3a53afcaf6a543eb6d4c11a8317a3854a88f31b3ad5933a9c602e8d15907ee"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/cases-light.webp"
+sha256 = "5c4508638d0b5744711ddfa9f4dd323e3c98e192c04b6cda99eb62a8c3e0986e"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/cases.webp"
+sha256 = "99e90f6d8b500168dbff67734670e9b8a3834c0889e7c3a47757702deb7e8654"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/choose-password.webp"
+sha256 = "e11327104a98eb05f6225703b34b7cee294adfae399a45202497289f3543c16d"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/computer-problem.webp"
+sha256 = "8423046b04416bed0bf49c8b8c487f8a2c1f1952c08b5800206907d6b3e4d380"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/computer-ready-light.webp"
+sha256 = "eee4e4b1cce1d5ec081f0244985b079e632e2879c39a01011290ee14c3768d92"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/computer-ready.webp"
+sha256 = "c88d7f0b8a3a2b7568ce70fd39c8b0902c2a164343295a981bfb20e6d745f47e"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/front-no-key.webp"
+sha256 = "b30cef8d4b5c58f284c45ae5c91262ce9713f2c7733c6e73754357364f52a22c"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/report-file-light.webp"
+sha256 = "9a488941c9cb0d45f16fcea093ac1355ffa1c04b4f9c774a09148f01e7efff9a"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/report-file.webp"
+sha256 = "3075cef12367435345ce17950a6940802e936f38adba89a28a085f052b876b6a"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/report-preview-light.webp"
+sha256 = "2ae51dcf7f774b8c48cd8670f65fdf60c64336b88a33c79d631d93457cb524fe"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/report-preview.webp"
+sha256 = "39b596ef8e5bd384558034076ba634d9fc71b0256ca1d8aabcf97783c03179e8"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/search-light.webp"
+sha256 = "cc164eb09e925070a9afc87f2cc6a07505dd811d25148d59bde845eca793b54d"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/search-none.webp"
+sha256 = "d4a69940e1d8342e1a80096841d71e21ad6c14fe091d1651cdbf7dfe36251895"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/search.webp"
+sha256 = "706efadef29c44ae4cc88f53aeb2415526d92d3d3da0302b145605aad3797d38"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/sign-in-light.webp"
+sha256 = "1d1073f68036b64cf3ec1463110dd911069cdc3b94a4d9a73d261120df5412f4"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
+path = "docs/images/design/sign-in.webp"
+sha256 = "a20cd0960de216bfcdf8fe97ea360a0a5986ed75e1e959c2fa973a0364fc4cf4"
+reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
+
+[[file]]
 path = "docs/images/logo-on-dark.png"
 sha256 = "700ae9f22281a614c66a485484105aa0365579a666e645cd03ccbac828b22435"
 reason = "DeadDuck's logo for a dark page, for the README. A picture, made from the project's own logo."
