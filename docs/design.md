@@ -49,14 +49,14 @@ With it you can build a new screen that fits, without installing DeadDuck.
 | Full logo | The duck, a report about a bug, a magnifier, the wordmark and the tagline | [on dark](images/logo-on-dark.png), [on light](images/logo-on-light.png) | README |
 | Drawing | The full logo without words | [duck-full.webp](../gui/public/duck-full.webp) | Sign-in page, empty case list |
 | Head mark | The duck's head with two crossed eyes | [duck.svg](../gui/public/duck.svg) | Top of every page, 42 × 37 |
-| Tab icon | The head, simplified. No tile behind it | [icon.svg](../gui/public/icon.svg) | Browser tab |
+| Tab icon | The same head. Below 40 pixels wide it is a plainer drawing with bolder eyes. No tile behind it | [icon.svg](../gui/public/icon.svg) | Browser tab |
 | Wordmark | DEAD in the colour of the text, DUCK in orange | [Wordmark.tsx](../gui/src/Wordmark.tsx), [wordmark.svg](../src/deadduck/core/wordmark.svg) | Web interface, report |
 | Tagline | "Malware analysis tool" | [Front.tsx](../gui/src/Front.tsx) | Sign-in page, full logo |
 
 <p>
   <img src="images/logo-on-light.png" width="300" alt="Full logo for a light page: the duck, the wordmark in black and orange, and the tagline.">
   <img src="../gui/public/duck.svg" width="100" alt="Head mark: a white duck's head with two crosses for eyes, an orange bill and a tongue.">
-  <img src="../gui/public/icon.svg" width="64" alt="Tab icon: the same head with fewer details and a dark outline.">
+  <img src="../gui/public/icon.svg" width="64" alt="Tab icon: the same head, with a thin light line around its dark outline.">
 </p>
 
 The first logo above is made for a light page. Its black letters are hard to see on a dark one, so the README switches between two files.
