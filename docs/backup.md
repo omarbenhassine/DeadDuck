@@ -71,6 +71,6 @@ Then delete the copy of the backup in your home folder.
 | The database was made by a newer DeadDuck | Update DeadDuck on this computer |
 | The disk is full | Make room, then run `deadduck resume` with the number of the case |
 
-Before an update changes the database, DeadDuck copies it to a file such as `cases.db.v10.bak` in the same folder. That protects you from a failed update, not from a broken disk.
+Before an update changes the database, DeadDuck copies it to a file such as `cases.db.v10.bak` in the same folder. With it you can [go back after a bad update](quick-start.md#go-back-after-a-bad-update). It does not protect you from a broken disk. Purging any case deletes these copies.
 
 A team that uses PostgreSQL has to back up that database as well, see [Working as a team](https://github.com/omarbenhassine/DeadDuck/blob/main/docs/team.md).

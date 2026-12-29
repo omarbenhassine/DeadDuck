@@ -22,18 +22,21 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import zlib
 from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
 import deadduck.worker_image
 from deadduck import __version__
+from deadduck.core.connection import load_migrations
 from deadduck.core.plugin import Manifest, built_in
 
 PYTHON = "3.13.14"
 ROOT = Path(__file__).resolve().parent.parent
 WORKER = Path(next(iter(deadduck.worker_image.__path__)))
 CHUNK = 1024 * 1024
+SCRIPTS = ("install.sh", "go-back.sh", "remove.sh", "common.sh", "cases.py")
 LONGEST_WAIT = 300  # seconds
 # The licences of what is built into that Python. Its own one is already in it.
 PYTHON_LICENCES = (
@@ -140,13 +143,29 @@ def build_images(plugins: list[tuple[Manifest, Path]]) -> list[str]:
     return [plugin.image for plugin, _ in plugins]
 
 
-def save_images(images: list[str], target: Path) -> None:
-    process = subprocess.Popen(["docker", "save", *images], stdout=subprocess.PIPE)
-    assert process.stdout is not None  # noqa: S101 - set by stdout=PIPE
-    with gzip.open(target, "wb", compresslevel=1) as file:
-        shutil.copyfileobj(process.stdout, file, CHUNK)
-    if process.wait() != 0:
-        raise SystemExit("docker save failed")
+def save_images(images: list[str], folder: Path) -> None:
+    """Pack the images, and list them.
+
+    They travel under names that nothing else has. So loading them never takes a name away from an
+    image that is on the other computer already.
+    """
+    names = {}
+    for image in images:
+        ask = ["docker", "image", "inspect", "--format", "{{.Id}}", image]
+        exact = subprocess.run(ask, check=True, capture_output=True, text=True).stdout.strip()
+        names[image] = f"{image.split(':')[0]}:release-{exact.removeprefix('sha256:')[:16]}"
+        run("docker", "tag", image, names[image])
+    try:
+        process = subprocess.Popen(["docker", "save", *names.values()], stdout=subprocess.PIPE)
+        assert process.stdout is not None  # noqa: S101 - set by stdout=PIPE
+        with gzip.open(folder / "images.tar.gz", "wb", compresslevel=1) as file:
+            shutil.copyfileobj(process.stdout, file, CHUNK)
+        if process.wait() != 0:
+            raise SystemExit("docker save failed")
+    finally:
+        subprocess.run(["docker", "image", "rm", *names.values()], stdout=subprocess.DEVNULL)
+    lines = [f"{image} {name}\n" for image, name in names.items()]
+    (folder / "images.txt").write_text("".join(lines), encoding="utf-8")
 
 
 def build_interface() -> None:
@@ -188,7 +207,34 @@ def slim(python: Path) -> None:
         fetch(PYTHON_LICENCES.format(name), sha256, python / "licences" / f"{name}.txt")
 
 
+def images_size(packed_images: Path) -> int:
+    """How many bytes the images take in Docker, which can keep each layer packed and unpacked."""
+    size = 0
+    with tarfile.open(packed_images, "r|gz") as archive:
+        for member in archive:
+            layer = archive.extractfile(member)
+            if layer is None:
+                continue
+            start = layer.read(2)
+            size += member.size
+            if start == b"\x1f\x8b":
+                unpack = zlib.decompressobj(wbits=31)
+                size += len(unpack.decompress(start))
+                while chunk := layer.read(CHUNK):
+                    size += len(unpack.decompress(chunk))
+    return size
+
+
+def write_needs(folder: Path) -> None:
+    """How many MB the program and the images take. The installer looks for that much room."""
+    program = sum(path.lstat().st_size for path in (folder / "python").rglob("*"))
+    sizes = (program, images_size(folder / "images.tar.gz"))
+    text = " ".join(str(round(size * 1.1 / CHUNK)) for size in sizes)
+    (folder / "needs").write_text(text + "\n", encoding="utf-8")
+
+
 def write_sums(folder: Path) -> None:
+    (folder / "SHA256SUMS").unlink(missing_ok=True)
     lines = []
     for path in sorted(folder.rglob("*")):
         if path.is_file() and not path.is_symlink():
@@ -211,15 +257,18 @@ def main() -> int:
         folder = Path(temporary) / name
         folder.mkdir()
         print("Building the analysis tools. The first time takes several minutes.", flush=True)
-        save_images(build_images(plugins), folder / "images.tar.gz")
+        save_images(build_images(plugins), folder)
         print("Packing the program.", flush=True)
         build_interface()
         add_program(folder)
         shutil.copy(WORKER / "apparmor.profile", folder)
-        shutil.copy(ROOT / "tools/installer/install.sh", folder)
+        for script in SCRIPTS:
+            shutil.copy(ROOT / "tools/installer" / script, folder)
         for page in PAGES:
             shutil.copy(ROOT / page, folder)
         (folder / "VERSION").write_text(__version__ + "\n", encoding="utf-8")
+        (folder / "layout").write_text(f"{len(load_migrations())}\n", encoding="utf-8")
+        write_needs(folder)
         write_sums(folder)
         with tarfile.open(target, "w") as archive:
             archive.add(folder, name)

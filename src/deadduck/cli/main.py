@@ -800,8 +800,11 @@ def _purge(workspace: Workspace, asked: Any) -> int:
         if not sys.stdin.isatty():
             raise UsageError("purge cannot be undone. Add --yes to confirm")
         title = f"Case {number}  {printable(case.title, 80)}"
+        lines = [title]
+        if workspace.copies():
+            lines.append("Copies of the whole database from an update go too, as it is in them.")
         question = "Delete this case and its samples for good? Type yes: "
-        if _question(asked, [title], question) != "yes":
+        if _question(asked, lines, question) != "yes":
             return _say_no(asked, "Nothing was deleted.")
     removed = workspace.purge(case)
     if asked.json:

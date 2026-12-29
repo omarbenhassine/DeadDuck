@@ -69,11 +69,12 @@ module = ["pyzipper", "magika", "numpy", "lief", "yara_x", "anthropic", "stix2",
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-addopts = "--strict-markers --strict-config -ra -m 'not isolation and not lab'"
+addopts = "--strict-markers --strict-config -ra -m 'not isolation and not lab and not installer'"
 markers = [
     "sqlite: about the SQLite file itself, so it does not run with --postgres",
     "postgres: about PostgreSQL itself, so it runs only with --postgres",
     "isolation: needs Docker and the isolation layer; run with -m isolation",
+    "installer: installs and removes a built installer; needs Docker; run with -m installer",
     "lab: tries the lab's firewall rules; needs root, nft and ip; run with -m lab",
 ]
 testpaths = ["tests"]

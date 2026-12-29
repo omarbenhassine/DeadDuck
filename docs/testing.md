@@ -94,6 +94,20 @@ Each of these was caused on purpose, on Ubuntu 24.04 in December 2026. "Good" me
 
 The power cuts were imitated: the disk was copied while the update was held, without what Linux had not written yet. No real plug was pulled. A drive that loses data which it reported as written can still damage the database, so [keep a backup](backup.md). The [guide for that](backup.md) is followed word for word by a test.
 
+## Installing, updating, going back and removing
+
+GitHub's checks do this with two real installers, on Ubuntu 24.04. The second one is made for the test: another version, every analysis tool changed, another security profile, and one more step in the layout of the database. `tests/installer` holds the tests.
+
+| What | Result |
+|---|---|
+| Install, scan, update, scan, go back | The earlier program runs its own tools again, and opens its cases and samples |
+| The same after purging a case | Refused with the reason. The purged case does not return |
+| The update is killed at 8 different steps, and going back at 7 | One version always worked, and running the script again finished the work |
+| Remove, also with a broken program and after an installation that was killed | Only the cases are left. The folders, Docker's images and `/etc/apparmor.d` are compared before and after |
+| A folder with spaces and quotes in its name, and two installations side by side | Good |
+
+**Not tested:** Windows, a computer that was not set up by GitHub, and a power cut during an update of the program. The database was tested for that, see above.
+
 ## The reviews
 
 Each one says what was tried, what is not known, and what differs from the plan.

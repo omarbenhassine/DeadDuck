@@ -42,7 +42,9 @@ cd deadduck-*-linux-x86_64
 ./install.sh
 ```
 
-The installer needs no network. On Ubuntu and Debian it asks for `sudo` once, to allow DeadDuck's isolation layer. It ends with a check of the computer, which you can repeat with `deadduck doctor`.
+The installer needs no network. It first checks your computer, the free space and its own files, and changes nothing if something is missing. On Ubuntu and Debian it asks for `sudo` once, to allow DeadDuck's isolation layer. It ends with a check of the computer, which you can repeat with `deadduck doctor`.
+
+DeadDuck goes into `~/.local`. For another folder, use `./install.sh --prefix FOLDER`. If the installer is stopped, run it again.
 
 ## 3. Scan a harmless test file
 
@@ -92,12 +94,53 @@ If DeadDuck runs on another computer, for example an isolated one, reach it thro
 | Let [an AI program](ai.md) read a case | `deadduck share 1` |
 | Delete a case and its samples | `deadduck purge 1` |
 
-The [command line guide](cli.md) explains every command and option, with examples and a chapter on scripts. The installer puts a copy of it into `~/.local/lib/deadduck`.
+The [command line guide](cli.md) explains every command and option, with examples and a chapter on scripts. The installer puts a copy of it into `~/.local/lib/deadduck/current`.
 
 [What DeadDuck can read](file-types.md) lists the kinds of files and what is looked at in each. [What DeadDuck tells you about a case](verdicts.md) explains the result. "Nothing stands out" never means that a file is safe.
 
-## Update or remove DeadDuck
+## Update
 
-To update, build a new installer and run it. Your cases stay.
+Close DeadDuck, then run the installer of the new version. Your cases stay. If the update is stopped in the middle, one complete version still works, and running the installer again finishes the work.
 
-To remove the program, delete `~/.local/lib/deadduck` and `~/.local/bin/deadduck`. Your cases and samples are in `~/.local/share/deadduck`. Deleting that folder removes them for good. The file `key` in it opens the samples, so [back up the whole folder](backup.md). If the key is missing, DeadDuck stops and says so. `docker image ls 'deadduck-*'` lists the analysis tools, which `docker image rm` deletes.
+An update keeps one earlier version: its program, its exact analysis tools and its security profile. If the update changes the layout of the case database, a copy of the database from before stays too. At the end, the installer says how much space the earlier version takes. To free it:
+
+```sh
+~/.local/lib/deadduck/remove.sh --earlier
+```
+
+## Go back after a bad update
+
+```sh
+~/.local/lib/deadduck/go-back.sh
+```
+
+It works without a network, and also if the new version does not start. It asks before it changes anything. You can go back once, and only to the version from just before the last update. The newer version is then deleted.
+
+If the update changed the layout of the case database, the earlier version cannot open it. Then `go-back.sh` puts back the copy from before the update. **Cases, notes and results since the update are not in that copy.** It lists those cases first. The newer database stays in the same folder, under a name such as `cases.db.v12.set-aside-20261229-101500.bak`.
+
+Two things to know:
+
+- **Purging a case deletes these copies**, because the case is in them too. After a purge there may be no way back, and `go-back.sh` then says so. If you purge a case after you went back, the newer database with its newer cases is deleted as well.
+- Samples from cases that only the newer database has stay in the folder `samples`, encrypted. Purging another case does not delete them.
+
+If you keep cases in another folder, name it with `--home FOLDER`.
+
+## Remove DeadDuck
+
+```sh
+~/.local/lib/deadduck/remove.sh
+```
+
+This removes the program, the start command, the analysis tools of this installation, the earlier version and the security profile. It uses `sudo` if there is a security profile. **Your cases stay**, and it prints where they are. Docker, other images and other installations of DeadDuck are not touched. It also works if DeadDuck is broken. If the script itself is gone, start `remove.sh` from the unpacked installer.
+
+To delete the cases, samples and key as well:
+
+```sh
+~/.local/lib/deadduck/remove.sh --cases
+```
+
+It names the folder and the number of cases, and asks you to type a word. Nobody can bring them back afterwards. A drive can keep old copies of deleted data, and so can your [backups](backup.md).
+
+### From version 0.0.1
+
+That version did not record its analysis tools. So there is no way back to it after an update, and nothing deletes its tools for you. `docker image ls 'deadduck-*'` lists every image. Those of 0.0.1 have a plain version such as `1.0.0` as their tag, and so do images that you built from the source code. `docker image rm NAME:TAG` deletes one. Its security profile is `/etc/apparmor.d/deadduck-worker`.

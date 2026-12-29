@@ -1512,7 +1512,7 @@ deadduck plugins --json | jq -r '.[] | select(.slow and (.on_request | not)) | .
 Deletes a case, and every sample that no other case has.
 
 > [!WARNING]
-> **This cannot be undone.** With `--yes` it does not even ask. It also deletes DeadDuck's own copies of the database from before an update.
+> **This cannot be undone.** With `--yes` it does not even ask. It also deletes DeadDuck's own copies of the database [from an update](quick-start.md#update), and from [going back after one](quick-start.md#go-back-after-a-bad-update). With such a copy there, the question says so.
 
 ```text
 deadduck purge [--yes] [--json] CASE
