@@ -1,10 +1,11 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Account, SignIn } from "./Account.tsx";
 import { CasePage } from "./CasePage.tsx";
 import { Computer } from "./Computer.tsx";
 import { Front } from "./Front.tsx";
 import { MeProvider, useAsk, useMe, useRoute, useSignedOut } from "./hooks.ts";
 import { Inbox } from "./Inbox.tsx";
+import { anyUnsaved, dropDrafts } from "./notes.ts";
 import { Trouble } from "./parts.tsx";
 import { SearchPage } from "./SearchPage.tsx";
 import type { Me, Status } from "./types.ts";
@@ -16,10 +17,18 @@ export function App() {
   const [name, setName] = useState<string>();
   const [out, setOut] = useState(0); // how many times the answer to signing out was dealt with
   const signedOut = useSignedOut();
+  useEffect(() => {
+    const ask = (event: BeforeUnloadEvent) => anyUnsaved() && event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, []);
   if (me.refused?.status === 401 && !me.refused.team) return <SignedOut />;
   if (me.data && name === undefined) setName(me.data.name);
   const done = (now: string) => {
-    if (name !== undefined && now !== name) location.reload(); // nothing of another's may stay
+    if (name !== undefined && now !== name) {
+      dropDrafts(); // or the browser would offer to stay
+      location.reload(); // nothing of another's may stay
+    }
     setOut(signedOut);
     me.again();
   };

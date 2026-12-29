@@ -162,8 +162,21 @@ ZIP_PARTS = [
 # What the report of a CAPE sandbox always has. Its size and order differ between versions.
 CAPE = (b'"info"', b'"target"', b'"signatures"', b'"malscore"')
 
+# A comment ends at the first chance. A looser pattern would try every way to share out a thousand
+# comments, which never ends.
+COMMENT = r"<!--(?:(?!-->).)*+-->"
 # What can come before the first element of an XML file.
-XML_START = r"(?:<\?xml[^>]*>\s*)?(?:<!--.*?-->\s*)*"
+XML_START = rf"(?:<\?xml[^>]*>\s*)?(?:{COMMENT}\s*)*+"
+
+# The body of an email is often only a part of a page: words, then the first tag. No code may come
+# before that tag, so a script that writes a page stays a script.
+PART_OF_PAGE = (
+    rb"\A(?:[^<>={}();$\"`|&]|&#?\w+;|&|" + COMMENT.encode() + rb"){0,2000}+<(?:"
+    rb"(?:p|div|span|br|hr|table|tbody|tr|td|center|font|b|i|u|strong|em|h[1-6]|ul|ol|li|img|form"
+    rb"|input|button|iframe|style|meta|title|base|script|section|article|blockquote)(?=[\s/>])"
+    rb"|a\s[^<>]*\bhref\s*=)[^<>]*>"
+)
+PAGE = re.compile(PART_OF_PAGE, re.IGNORECASE | re.DOTALL)
 
 # Short scripts look like plain text to the model, so obvious ones are recognised by their words.
 SCRIPTS = [
@@ -177,10 +190,11 @@ SCRIPTS = [
     ("script/shell", rb"\A#![^\n]*\b(?:ba|da|z|k|a)?sh\b"),
     ("script/python", rb"\A#![^\n]*\bpython"),
     ("script/applescript", rb"\A#![^\n]*\bosascript"),
-    ("web/html", rb"\A\s*(?:<!--.*?-->\s*)?<(?:!doctype\s+html|html|head|body)\b"),
+    ("web/html", rf"\A\s*(?:{COMMENT}\s*)?<(?:!doctype\s+html|html|head|body)\b".encode()),
+    ("web/html", PART_OF_PAGE),
     (
         "web/svg",
-        rb"\A\s*(?:<\?xml[^>]*>\s*)?(?:<!--.*?-->\s*)*(?:<!doctype\s+svg[^>]*>\s*)?(?:<!--.*?-->\s*)*<svg\b",
+        rf"\A\s*{XML_START}(?:<!doctype\s+svg[^>]*>\s*)?(?:{COMMENT}\s*)*+<svg\b".encode(),
     ),
     (
         "script/powershell",
@@ -217,6 +231,11 @@ SCRIPTS = [
         "script/shell",
         rb"^\s*(?:cd\s+/\w+\s*(?:\|\||&&|;)|(?:curl|wget)\s[^\n]*\|\s*(?:ba)?sh\b|chmod\s+[+\d]"
         rb"|export\s+\w+=|nohup\s|crontab\s)|/dev/tcp/|\bbase64\s+-(?:d|-decode)\b",
+    ),
+    # Whatever stands around them, these are what the checks of web pages look for.
+    (
+        "web/html",
+        rb"<(?:form|iframe)\s[^<>]*>|<a\s[^<>]*\bhref\s*=|<meta\s[^<>]*\bhttp-equiv\s*=",
     ),
     ("script/batch", rb"^\s*(?:powershell|cmd|certutil|mshta|rundll32|regsvr32|curl)(?:\.exe)?\s"),
 ]
@@ -378,6 +397,8 @@ def _decide(head: bytes, whole: bytes, guess: str, group: str, score: float) -> 
         found = by_words(head)
         if found in ("script/hta", "script/wsf", "web/svg", *APPLE):
             return found
+    if kind.startswith("code/") and is_text(head) and PAGE.match(as_text(head)):
+        return "web/html"  # The model takes a part of a page for a template.
     if (kind in UNSURE or score < 0.5) and is_text(head):
         return by_words(head) or (kind if kind.startswith("text/") else "text/plain")
     return kind if score >= 0.5 else "unknown"

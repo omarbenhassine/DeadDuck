@@ -1,39 +1,46 @@
 import { useEffect, useRef, useState } from "react";
 import { ask, bytes, save } from "./api.ts";
 import { useAction, useAsk } from "./hooks.ts";
+import { isUnsaved, keepDraft, savedDraft, tidyDraft, useDraft } from "./notes.ts";
 import { Trouble } from "./parts.tsx";
 import { caseName, claim, printable, SEVERITIES } from "./text.ts";
 import { nameOf } from "./tree.ts";
 import type { CaseView, Notes } from "./types.ts";
 
 export function Report({ view }: { view: CaseView }) {
-  const { data, error } = useAsk<Notes>(`/cases/${view.case.id}/notes`);
+  const { id } = view.case;
+  const { data, error } = useAsk<Notes>(`/cases/${id}/notes`);
+  useEffect(() => {
+    tidyDraft(id);
+    return () => tidyDraft(id);
+  }, [id]);
   if (!data) return error ? <Trouble>{error}</Trouble> : null;
   return <Editor view={view} saved={data} />;
 }
 
 function Editor({ view, saved }: { view: CaseView; saved: Notes }) {
-  const path = `/cases/${view.case.id}`;
-  const [text, setText] = useState(saved.text);
-  const [out, setOut] = useState(() => new Set(saved.left_out));
-  const [kept, setKept] = useState(saved);
+  const { id } = view.case;
+  const path = `/cases/${id}`;
+  const reads = view.access === "reader"; // and gets the report that the editors made
+  const draft = useDraft(id);
+  const mine = draft && !reads ? draft : { ...saved, was: saved };
+  const out = new Set(mine.left_out);
   const [preview, setPreview] = useState("");
   const [run, { busy, error }] = useAction();
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => () => URL.revokeObjectURL(preview), [preview]);
 
-  const reads = view.access === "reader"; // and gets the report that the editors made
   const keep = async () => {
     if (reads) return;
-    const wanted = { text, left_out: [...out], was: kept };
-    setKept(await ask<Notes>("PUT", `${path}/notes`, wanted));
+    keepDraft(id, mine); // so that there is something to mark as saved
+    savedDraft(id, await ask<Notes>("PUT", `${path}/notes`, mine));
   };
   const make = (kind: "html" | "json" | "stix") =>
     run(async () => {
       await keep();
       const end = kind === "stix" ? "-stix.json" : `.${kind}`;
-      save(`deadduck-case-${caseName(view.case.id)}${end}`, await bytes(`${path}/report.${kind}`));
+      save(`deadduck-case-${caseName(id)}${end}`, await bytes(`${path}/report.${kind}`));
     });
   const show = () =>
     run(async () => {
@@ -41,7 +48,7 @@ function Editor({ view, saved }: { view: CaseView; saved: Notes }) {
       const page = new Blob([await bytes(`${path}/report.html`)], { type: "text/html" });
       setPreview(URL.createObjectURL(page));
     });
-  const unsaved = text !== kept.text || [...out].sort().join() !== [...kept.left_out].sort().join();
+  const unsaved = isUnsaved(mine);
   const ordered = [...view.findings].sort(
     (a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) || a.id - b.id,
   );
@@ -55,8 +62,8 @@ function Editor({ view, saved }: { view: CaseView; saved: Notes }) {
             rows={6}
             readOnly={reads}
             maxLength={50_000}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
+            value={mine.text}
+            onChange={(event) => keepDraft(id, { ...mine, text: event.target.value })}
           />
         </label>
         <fieldset className="choose" disabled={reads}>
@@ -68,10 +75,9 @@ function Editor({ view, saved }: { view: CaseView; saved: Notes }) {
                 type="checkbox"
                 checked={!out.has(finding.id)}
                 onChange={(event) => {
-                  const next = new Set(out);
-                  if (event.target.checked) next.delete(finding.id);
-                  else next.add(finding.id);
-                  setOut(next);
+                  if (event.target.checked) out.delete(finding.id);
+                  else out.add(finding.id);
+                  keepDraft(id, { ...mine, left_out: [...out] });
                 }}
               />
               <span>

@@ -110,8 +110,32 @@ export function excerptStart(mark: number): number {
   return Math.floor(Math.max(mark - 48, 0) / 16) * 16;
 }
 
+/**
+ * The text in letters of two bytes that the marked bytes belong to, without what surrounds it. In a
+ * program or shortcut such letters can begin at any place, and the marked ones tell where. From one
+ * byte too early, every letter would be another one.
+ */
+function wideRun(data: Uint8Array, from: number, length: number) {
+  const marked = data.subarray(from, from + length);
+  const encoding = encodingOf(marked);
+  if (marked.length < 8 || !encoding.startsWith("utf-16")) return undefined;
+  const second = encoding === "utf-16le" ? 1 : 0; // where the empty half of a letter is
+  const isLetter = (at: number) => {
+    const value = data[at + 1 - second] ?? 0;
+    const shown = value > 31 ? value < 127 || value > 159 : value > 8 && value < 14;
+    return data[at + second] === 0 && shown;
+  };
+  let start = from;
+  while (start >= 2 && isLetter(start - 2)) start -= 2;
+  let end = from + marked.length;
+  while (end + 2 <= data.length && isLetter(end)) end += 2;
+  return { start, data: data.subarray(start, end), encoding };
+}
+
 /** A few bytes from the middle of a file, as text if they look like it. */
 export function excerpt(data: Uint8Array, start: number, mark: Span): Excerpt {
+  const wide = wideRun(data, mark.start - start, mark.length);
+  if (wide) return { ...wide, start: start + wide.start, mark };
   if (!looksLikeText(data)) return { start, mark, data };
   // The first bytes can be the rest of a letter that began earlier.
   let skip = 0;

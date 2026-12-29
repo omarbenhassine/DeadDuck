@@ -3,6 +3,7 @@ import { Behaviour } from "./Behaviour.tsx";
 import { Checks, Live } from "./Checks.tsx";
 import { FilePanel } from "./FilePanel.tsx";
 import { useAsk, useMe, useTitle } from "./hooks.ts";
+import { isUnsaved, useDraft } from "./notes.ts";
 import { People } from "./People.tsx";
 import { SeverityMark, Trouble } from "./parts.tsx";
 import { Reasons } from "./Reasons.tsx";
@@ -34,6 +35,7 @@ function stepOf({ work }: Progress): string {
 
 export function CasePage({ id, rest }: { id: number; rest: string[] }) {
   const me = useMe();
+  const draft = useDraft(id);
   const { data: view, error, again } = useAsk<CaseView>(`/cases/${id}`);
   const [watching, setWatching] = useState(true);
   const state = useAsk<Progress>(`/cases/${id}/state`, watching ? 1000 : 0);
@@ -80,6 +82,9 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
           >
             {title}
             {counts[name] ? <span className="soft"> {counts[name]}</span> : null}
+            {name === "report" && draft && isUnsaved(draft) ? (
+              <span className="soft"> not saved</span>
+            ) : null}
           </a>
         ))}
       </nav>
