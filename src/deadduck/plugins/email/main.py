@@ -8,6 +8,7 @@ from deadduck_plugin import SAMPLE, Result, offset, request
 from deadduck_text import indicators
 
 from deadduck.plugins.email import eml, msg
+from deadduck.plugins.email.links import MAX_LINKS, host, links, shown
 from deadduck.plugins.email.message import Message
 
 LARGEST = 200 * 1024 * 1024
@@ -24,6 +25,7 @@ PASSWORD = re.compile(
 SENTENCE = re.compile(r"^[a-z]+[.,;!?]?$")  # "password reset", not a password
 FAILED = re.compile(r"\b(spf|dkim|dmarc)\s*=\s*(fail|softfail|permerror)\b", re.I)
 PASSED = re.compile(r"\bdmarc\s*=\s*pass\b", re.I)
+CHECKED = re.compile(r"\b(spf|dkim|dmarc)\s*=\s*([a-z]{1,20})\b", re.I)
 
 
 def domain(address: str) -> str:
@@ -73,6 +75,7 @@ class Check:
         self.checks_by_the_server()
         self.route()
         self.attachments()
+        self.links()
         self.parts()
 
     def sender(self) -> None:
@@ -103,6 +106,10 @@ class Check:
         # Only the first one was added by the receiver. A sender can add others below it.
         found = self.message.all("authentication-results")[:1]
         text = found[0] if found else ""
+        checks: dict[str, str] = {}
+        for name, answer in CHECKED.findall(re.sub(r"\([^()]*\)", " ", text)):
+            checks.setdefault(name.lower(), answer.lower())
+        self.result.facts["sender_checks"] = checks
         failed = sorted({match[1].upper() for match in FAILED.finditer(text)})
         if failed:
             self.result.finding(
@@ -141,6 +148,30 @@ class Check:
                     where,
                     ("T1566.001",),
                 )
+
+    def links(self) -> None:
+        if any(len(html) > MAX_TEXT for html in self.message.html):
+            self.result.incomplete("links were looked for only in the first 1 MB of the text")
+        found = [link for html in self.message.html for link in links(html[:MAX_TEXT])]
+        listed = []
+        for text, target in dict.fromkeys(found):
+            real = host(target)
+            names = shown(text)
+            other = bool(names) and all(domain(name) != domain(real) for name in names)
+            listed.append({"text": text, "target": target, "other": other})
+        # The ones that show another address come first, so that no limit hides them.
+        listed.sort(key=lambda link: not link["other"])
+        self.result.facts["links"] = listed[:MAX_LINKS]
+        self.result.facts["links_found"] = len(listed)
+        if listed and listed[0]["other"]:
+            text, target = str(listed[0]["text"]), str(listed[0]["target"])
+            self.result.finding(
+                f"A link shows {shown(text)[0]}, but leads to {host(target)}"[:400],
+                "medium",
+                "low",  # newsletters do it too, to count who opens a link
+                self.find(target, text, "href"),
+                ("T1566.002",),
+            )
 
     def parts(self) -> None:
         message = self.message

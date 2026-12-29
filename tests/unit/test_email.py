@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from deadduck.plugins.email import eml, msg
+from deadduck.plugins.email.links import links
 from deadduck.plugins.email.main import Check, domain, passwords
 from deadduck.plugins.email.message import Message
 from tests import messages
@@ -131,6 +132,12 @@ def test_owner_of_a_domain() -> None:
             },
         ),
         (messages.eml("Password: Ab12"), {}),
+        (
+            messages.eml(html='<a href="http://bad.example.net/a">www.mybank.com</a>'),
+            {"A link shows www.mybank.com, but leads to bad.example.net": "medium"},
+        ),
+        (messages.eml(html='<a href="http://mail.mybank.com/a">mybank.com</a>'), {}),
+        (messages.eml(html='<a href="http://bad.example.net/a">Sign in here</a>'), {}),
     ],
 )
 def test_findings(
@@ -144,6 +151,39 @@ def test_findings(
     check = Check(data, eml.read(data))
     check.run()
     same(severities(check.result), expected)
+
+
+def test_links_with_what_they_show() -> None:
+    page = (
+        b"<a href=http://a.example.com/x>  Click <b>here</b>\n now</a>"
+        b"<a href='mailto:a@b.com'>c</a>"
+        b'<a href="https://b.example.com/"><img alt="Logo"></a><a name=x>d</a><a href="#top">e</a>'
+        b"<A HREF='https://eur01.safelinks.protection.outlook.com/?url=http%3A%2F%2Fc.com%2Fa&d=1'>"
+        b"f</A><a href='https://urldefense.com/v3/__https://d.com/a__;!!x!y$'>g</a>"
+        b"<a href='https://urldefense.proofpoint.com/v2/url?u=http-3A__e.com_a&d=x'>h"
+    )
+    assert links(page) == [
+        ("Click here now", "http://a.example.com/x"),
+        ("Logo", "https://b.example.com/"),
+        ("f", "http://c.com/a"),
+        ("g", "https://d.com/a"),
+        ("h", "http://e.com/a"),
+    ]
+
+
+def test_what_the_server_said_about_the_sender(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    said = "mx.example.org; spf=pass (dkim=fail is no answer) smtp.from=a; dkim=none; DMARC=Fail"
+    data = messages.eml(Authentication_Results=said)
+    monkeypatch.setattr("deadduck_plugin.FILES", tmp_path)
+    monkeypatch.setattr(
+        "deadduck.plugins.email.main.request",
+        lambda: {"limits": {"output_mb": 1, "files": 10}},
+    )
+    check = Check(data, eml.read(data))
+    check.run()
+    assert check.result.facts["sender_checks"] == {"spf": "pass", "dkim": "none", "dmarc": "fail"}
 
 
 def test_damaged_messages_are_answered() -> None:

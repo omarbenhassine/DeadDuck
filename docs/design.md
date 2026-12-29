@@ -321,6 +321,7 @@ There are no pills or badges with a background of their own, except the short re
 | `slim` | The same result on one line, above every other tab |
 | `early` | "No result yet", while the first checks run |
 | `evidence` | The bytes behind a finding, with a title and buttons |
+| `email` | Who sent an email and where its links lead. What does not fit has a sign and yellow words, such as "shows another address" |
 | `remark` | A note that must be read before a list, as above the AI suggestions |
 
 ### Dialogs
@@ -401,7 +402,7 @@ The head mark and wordmark lead to the case list. Then come "Cases" and "This co
 ### Case: to check
 
 **Purpose:** answer what stands out, what that is worth, and what to do now.
-**Layout:** the result, "What this does not tell" and "What to do next" side by side. Below are the file tree, the findings and the evidence of the chosen one.
+**Layout:** the result, "What this does not tell" and "What to do next" side by side. Below are the file tree, the findings and the evidence of the chosen one. If the case began with an email, "The email" comes first: sender, address for answers, subject, sender check and links.
 **Main action:** the one in "What to do next".
 
 The dark theme is shown in [section 1](#1-design-in-one-minute).
@@ -637,7 +638,7 @@ One HTML page that opens without a network. It has no scripts, links or image fi
 | `--nothing` | `#5c4896` | `#c9b8f2` | "Nothing stands out" |
 | `--on-tone` | `#ffffff` | `#17181b` | Text on yellow or violet |
 
-The font is Segoe UI or the system's own, 1rem with a line height of 1.55. The page is at most 62rem wide. Severity is a word without bars.
+The font is Segoe UI or the system's own, 1rem with a line height of 1.55. The page is at most 62rem wide. Severity is a word without bars. Evidence that is text appears as text with its line, and the marked part is bold and underlined, so that it survives printing. Other evidence appears as bytes.
 
 ### Command line
 

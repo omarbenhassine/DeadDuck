@@ -1490,7 +1490,7 @@ archive          1.1.0    archive/*, windows/msix, linux/deb, linux/rpm, macos/d
 capa             1.2.0    windows/exe, windows/dll, windows/driver, linux/elf  (slower check)
 cape             1.0.0    sandbox/cape
 dotnet           1.0.0    windows/exe, windows/dll
-email            1.0.1    email/*, web/mht
+email            1.1.0    email/*, web/mht
 floss            1.0.0    windows/exe, windows/dll  (slower check)
 ghidra           1.1.0    windows/exe, windows/dll, windows/driver, linux/elf, macos/macho  (only when asked)
 ...

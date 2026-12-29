@@ -1,5 +1,5 @@
 name = "email"
-version = "1.0.1"
+version = "1.1.0"
 contract = 1
 accepts = ["email/*", "web/mht"]
 level = "L2"
