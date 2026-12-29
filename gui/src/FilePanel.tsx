@@ -3,7 +3,7 @@ import { bytes, save } from "./api.ts";
 import { readable } from "./bytes.ts";
 import { Code } from "./Code.tsx";
 import { useAction, useAsk } from "./hooks.ts";
-import { Trouble } from "./parts.tsx";
+import { Loading, Trouble } from "./parts.tsx";
 import { FindingList } from "./sections.tsx";
 import { printable, size } from "./text.ts";
 import { nameOf } from "./tree.ts";
@@ -124,7 +124,7 @@ function Facts({ path }: { path: string }) {
   const { data, error } = useAsk<{ plugin: string; facts: Record<string, unknown> }[]>(path);
   return (
     <>
-      <Trouble>{error}</Trouble>
+      {data ? <Trouble>{error}</Trouble> : <Loading error={error} />}
       {data
         ?.filter((run) => Object.keys(run.facts).length)
         .map((run) => {

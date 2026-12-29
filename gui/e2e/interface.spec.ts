@@ -290,10 +290,58 @@ test("a sample is saved only in a locked ZIP", async ({ page }) => {
   expect((await saved).suggestedFilename()).toMatch(/^[0-9a-f]{16}\.zip$/);
 });
 
+test("the focus goes to the title of what opens", async ({ page }) => {
+  await expect(page.locator("body")).toBeFocused();
+  const name = await open(page, "something evil");
+  await expect(page.getByRole("heading", { level: 1, name })).toBeFocused();
+  // The tabs stay, and so does the focus on them.
+  await page.getByRole("link", { name: /^Findings/ }).press("Enter");
+  await expect(page.getByRole("link", { name: /^Findings/ })).toBeFocused();
+  // A finding goes away with its list.
+  await page.getByRole("link", { name: "Is short" }).press("Enter");
+  await expect(page.locator(".pane h2").first()).toBeFocused();
+  await page.getByRole("link", { name: "Cases", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Cases" })).toBeFocused();
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeFocused();
+});
+
+test("a slow answer is announced, and a mark is more than a colour", async ({ page }) => {
+  await open(page, "something evil");
+  const mark = page.locator(".evidence mark");
+  await expect(mark).toHaveCSS("border-bottom-width", "2px");
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(/\/related$/, async (route) => {
+    await asked;
+    await route.continue();
+  });
+  await page.getByRole("link", { name: "Related cases" }).click();
+  await expect(page.getByText("Loading", { exact: true })).toBeVisible();
+  answer();
+  await expect(page.getByText("Loading", { exact: true })).toHaveCount(0);
+});
+
+test("a contrast theme shows what is chosen", async ({ page }) => {
+  await open(page, "something evil");
+  await page.emulateMedia({ forcedColors: "active" });
+  const colour = (name: RegExp) =>
+    page.getByRole("link", { name }).evaluate((link) => getComputedStyle(link).borderBottomColor);
+  await expect // the colour changes little by little
+    .poll(async () => (await colour(/^To check/)) !== (await colour(/^Findings/)))
+    .toBe(true);
+  await expect(page.locator(".choices button")).toHaveCSS("outline-style", "solid");
+});
+
 test("a deleted case is gone", async ({ page }) => {
   const name = await open(page, "to be deleted");
   await page.getByRole("button", { name: "Delete case" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Keep it" }).click();
+  // One Enter too many deletes nothing.
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Keep it" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("button", { name: "Delete case" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete case" }).click();
   await expect(page.getByText("Drop suspicious files here")).toBeVisible();

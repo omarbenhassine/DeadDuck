@@ -95,6 +95,16 @@ export function Trouble({ children }: { children: ReactNode }) {
   ) : null;
 }
 
+/** Stands where an answer of the server will be. A quick answer comes before it can be seen. */
+export function Loading({ error }: { error: string }) {
+  if (error) return <Trouble>{error}</Trouble>;
+  return (
+    <p className="loading soft" role="status">
+      Loading
+    </p>
+  );
+}
+
 /** What is going on with a case, in words. */
 export function working({ work, unfinished }: Progress): string {
   if (work.phase === "waiting") return "Waiting for its turn";

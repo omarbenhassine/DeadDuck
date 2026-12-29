@@ -3,10 +3,10 @@ import { Account, SignIn } from "./Account.tsx";
 import { CasePage } from "./CasePage.tsx";
 import { Computer } from "./Computer.tsx";
 import { Front } from "./Front.tsx";
-import { MeProvider, useAsk, useMe, useRoute, useSignedOut } from "./hooks.ts";
+import { MeProvider, useAsk, useFocusOnTitle, useMe, useRoute, useSignedOut } from "./hooks.ts";
 import { Inbox } from "./Inbox.tsx";
 import { anyUnsaved, dropDrafts } from "./notes.ts";
-import { Trouble } from "./parts.tsx";
+import { Loading, Trouble } from "./parts.tsx";
 import { SearchPage } from "./SearchPage.tsx";
 import type { Me, Status } from "./types.ts";
 import { Wordmark } from "./Wordmark.tsx";
@@ -33,7 +33,7 @@ export function App() {
     me.again();
   };
   const away = me.refused?.status === 401 || (name !== "" && signedOut > out);
-  if (!me.data) return away ? <SignIn onDone={done} /> : <Trouble>{me.error}</Trouble>;
+  if (!me.data) return away ? <SignIn onDone={done} /> : <Loading error={me.error} />;
   return (
     <MeProvider value={me.data}>
       {away ? <SignIn onDone={done} /> : null}
@@ -46,6 +46,7 @@ export function App() {
 
 function Desk() {
   const route = useRoute();
+  useFocusOnTitle(route.slice(0, 2).join("/"), route.slice(2).join("/"));
   const status = useAsk<Status>("/status");
   return (
     <>

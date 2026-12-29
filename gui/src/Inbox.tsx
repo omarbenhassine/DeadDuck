@@ -2,7 +2,7 @@ import { type DragEvent, useRef, useState } from "react";
 import { upload } from "./api.ts";
 import { FILTERS, fits, ORDERS, type Order, sorted } from "./cases.ts";
 import { messageOf, useAsk, useChoice, useMe, useTitle } from "./hooks.ts";
-import { ProgressBar, Sign, State, signOf, Trouble, working } from "./parts.tsx";
+import { Loading, ProgressBar, Sign, State, signOf, Trouble, working } from "./parts.tsx";
 import { caseName, headline, many, moment, printable } from "./text.ts";
 import type { CaseRow, Status } from "./types.ts";
 
@@ -16,7 +16,7 @@ export function Inbox({ status }: { status: Status | undefined }) {
   return (
     <>
       {me.role === "analyst" ? <Drop status={status} onChange={again} /> : null}
-      <Trouble>{error}</Trouble>
+      {cases ? <Trouble>{error}</Trouble> : <Loading error={error} />}
       {cases?.length === 0 ? <Nothing /> : null}
       {cases?.length ? <List cases={cases} /> : null}
     </>

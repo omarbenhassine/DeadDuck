@@ -1,5 +1,5 @@
 import { useAsk, useTitle } from "./hooks.ts";
-import { State, Trouble } from "./parts.tsx";
+import { Loading, State, Trouble } from "./parts.tsx";
 import { caseName, defanged, kindName, many, printable } from "./text.ts";
 import type { Found } from "./types.ts";
 
@@ -16,7 +16,7 @@ export function SearchPage({ text }: { text: string }) {
           Addresses are written so that they cannot be opened by accident.
         </p>
       ) : null}
-      <Trouble>{error}</Trouble>
+      {data ? <Trouble>{error}</Trouble> : <Loading error={error} />}
       {data && !data.found.length ? (
         <p className="empty">No case has this. Try a shorter part of it.</p>
       ) : null}

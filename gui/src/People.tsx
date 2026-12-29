@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { ask } from "./api.ts";
 import { useAction, useAsk, useMe } from "./hooks.ts";
-import { Trouble } from "./parts.tsx";
+import { Loading, Trouble } from "./parts.tsx";
 import type { Access, CaseView, Member, Person } from "./types.ts";
 
 const MEANING: Record<Access, string> = {
@@ -27,6 +27,7 @@ export function People({ view, again }: { view: CaseView; again: () => void }) {
     <section>
       <h2>People</h2>
       <Trouble>{error || members.error}</Trouble>
+      {members.data || members.error ? null : <Loading error="" />}
       <table className="people">
         <thead>
           <tr>

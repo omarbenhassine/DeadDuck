@@ -6,7 +6,7 @@ import { FilePanel } from "./FilePanel.tsx";
 import { useAsk, useMe, useTitle } from "./hooks.ts";
 import { isUnsaved, useDraft } from "./notes.ts";
 import { People } from "./People.tsx";
-import { SeverityMark, Trouble } from "./parts.tsx";
+import { Loading, SeverityMark, Trouble } from "./parts.tsx";
 import { Reasons } from "./Reasons.tsx";
 import { Report } from "./Report.tsx";
 import { Suggestions } from "./Suggestions.tsx";
@@ -53,7 +53,7 @@ export function CasePage({ id, rest }: { id: number; rest: string[] }) {
     setWatching(state.data.work.phase !== "idle");
   }, [state.data, view, again]);
 
-  if (!view || !now) return error ? <Trouble>{error}</Trouble> : <p role="status">Opening</p>;
+  if (!view || !now) return <Loading error={error} />;
   const changed = () => {
     seen.current = "asked"; // so that work that ends before the next look is not missed
     setWatching(true);

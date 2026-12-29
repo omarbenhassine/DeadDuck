@@ -95,6 +95,50 @@ export function useRoute(): string[] {
   return hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(safeDecode);
 }
 
+const PATIENCE = 10_000; // milliseconds to wait for a title
+
+/**
+ * Moves the focus to the title of a page that opens, for people who use the keyboard or listen.
+ * Within a case it moves only if what had the focus is gone, so that the tabs keep it.
+ */
+export function useFocusOnTitle(page: string, part: string): void {
+  const last = useRef(page);
+  const loaded = useRef(false);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `part` looks again.
+  useEffect(() => {
+    const same = last.current === page;
+    last.current = page;
+    if (!loaded.current) {
+      loaded.current = true;
+      return; // the browser begins at the top by itself
+    }
+    const before = document.activeElement;
+    if (same && before !== document.body && before !== null) return;
+    const main = document.getElementById("main");
+    const move = () => {
+      const title = main?.querySelector<HTMLElement>(same ? ".pane h2" : "h1");
+      if (!title) return false;
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+      return true;
+    };
+    if (!main || move()) return;
+    // The title comes with the answer of the server.
+    const watcher = new MutationObserver(() => {
+      if (document.activeElement !== before && document.activeElement !== document.body) stop();
+      else if (move()) stop();
+    });
+    const timer = window.setTimeout(() => stop(), PATIENCE);
+    const stop = () => {
+      watcher.disconnect();
+      window.clearTimeout(timer);
+    };
+    watcher.observe(main, { childList: true, subtree: true });
+    return stop;
+  }, [page, part]);
+}
+
 function safeDecode(part: string): string {
   try {
     return decodeURIComponent(part);

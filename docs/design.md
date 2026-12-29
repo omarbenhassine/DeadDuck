@@ -34,11 +34,11 @@ With it you can build a new screen that fits, without installing DeadDuck.
 2. **No verdict.** DeadDuck counts findings to check. It never says that a file is malicious or safe. [Decision 0004](decisions/0004-launch-goals.md) says why.
 3. **Say what was not checked.** Gaps stand next to the result, never only in a log.
 4. **One main action.** At most one orange button is the next step of a screen.
-5. **Never colour alone.** A state has a word, and nearly always a sign. [Known faults](#known-faults) lists the exceptions.
+5. **Never colour alone.** A state has a word, and nearly always a sign.
 6. **Samples are text.** Nothing from a sample is run, loaded or made into a link.
 7. **It works offline.** Fonts, pictures and styles come with DeadDuck.
 
-![A case in the dark theme. A large yellow block with a warning triangle says "3 findings to check". Beside it are the limits of the result and the next step. Below are the files, the findings, and the bytes behind the chosen finding.](images/design/case-to-check.webp)
+![A case in the dark theme. A large yellow block with a warning triangle says "3 findings to check". Beside it are the limits of the result and the next step. Below are the files, the email, the findings, and the bytes behind the chosen finding.](images/design/case-to-check.webp)
 
 *The case page: result, limits and next step on top, evidence below.*
 
@@ -103,7 +103,7 @@ The web interface follows the light or dark setting of the system. It has no swi
 | `--on-orange` | `#17181b` | `#17181b` | Text on orange and on marked evidence |
 | `--ring` | `#b35c00` | `#fe9814` | Focus, selection, underlines of links, progress, ticked boxes |
 | `--chosen` | `#fff1de` | `#2c2a28` | Background of what is selected |
-| `--evidence` | `#ffc069` | `#fe9814` | Marked bytes |
+| `--evidence` | `#ffc069` | `#fe9814` | Marked bytes, with a line in `--ring` under them |
 | `--high` | `#b3261e` | `#ff6f61` | High severity, errors, deleting |
 | `--medium` | `#735400` | `#ffdc52` | Medium severity, findings to check, gaps |
 | `--clear` | `#1d5c94` | `#93c4f5` | A check that ran to the end. Blue, not green |
@@ -329,7 +329,7 @@ There are no pills or badges with a background of their own, except the short re
 There is one: deleting a case. It uses the browser's `<dialog>`, so the page behind it cannot be used.
 
 - **Content:** a question as title, what will be lost, the danger button, then "Keep it".
-- **Keyboard:** Escape closes it, and the focus returns to the button that opened it.
+- **Keyboard:** the focus begins on "Keep it", so that one Enter too many deletes nothing. Escape closes it, and the focus returns to the button that opened it.
 - **Use it only** for a step that cannot be undone.
 - **Source:** `Delete` in [Summary.tsx](../gui/src/Summary.tsx).
 
@@ -376,7 +376,7 @@ The head mark and wordmark lead to the case list. Then come "Cases" and "This co
 
 - **No answer from the server:** the error "DeadDuck does not answer. Is it still running?" What was already loaded stays visible.
 - **DeadDuck cannot analyse files:** an error on top that links to "Check this computer". Not shown in a picture.
-- **Loading:** most screens show nothing until the answer comes. The case page says "Opening".
+- **Loading:** "Loading" stands where the answer will be. It shows only after 0.4 seconds, so that quick pages do not flicker.
 
 ### Cases
 
@@ -622,7 +622,7 @@ flowchart LR
 
 One HTML page that opens without a network. It has no scripts, links or image files. It follows the system's theme on a screen, and prints in the light one.
 
-![The report in the dark theme: wordmark, case, a yellow block with the result, notes and evidence as bytes.](images/design/report-file.webp)
+![The report in the dark theme: wordmark, case, a yellow block with the result, notes, and evidence as text with a marked part.](images/design/report-file.webp)
 
 ![The report in the light theme.](images/design/report-file-light.webp)
 
@@ -653,7 +653,7 @@ Colours are the terminal's own, except orange, so they fit a light and a dark wi
 | `!` | `33` | Yellow | Not checked, or advice from `doctor` |
 | `✓` | `36` | Cyan | A check of the computer passed |
 | `×` | `31` | Red | A required check of the computer failed. It is not about a sample |
-| `NEXT` | `38;5;166` | Orange | The next command to type |
+| `NEXT` | `38;5;130` | Orange | The next command to type |
 
 Real output for the case in the pictures, shortened with "...":
 
@@ -770,32 +770,20 @@ Disabled text is exempt from the rule. It is as low as 2.4 in the light theme an
 | `--chosen` | 1.02 / 1.31 | 1.11 / 1.20 | 1.11 / 1.31 |
 | `--evidence` | 1.48 / 8.67 | 1.62 / 7.96 | 1.62 / 8.67 |
 
-Below 3 on purpose or by mistake: `--line` only divides, except around [filters](#known-faults). `--orange` in the light theme always carries dark text, which has its own contrast. `--raised` and `--chosen` need a border or heavier text beside them. The severity and result signs use the text colours above.
+Below 3 on purpose: `--line` only divides. `--evidence` in the light theme has a line in `--ring` under it. `--orange` in the light theme always carries dark text, which has its own contrast. `--raised` and `--chosen` need a border or heavier text beside them. The severity and result signs use the text colours above.
 
 ### What was tried
 
 | What | Result |
 |---|---|
 | Automatic check with axe-core, all screens, both themes | One moderate fault: the tagline is outside a landmark |
-| Keyboard | Every control can be reached in a sensible order, with a visible focus of 3 px |
+| Keyboard | Every control can be reached in a sensible order, with a visible focus of 3 px. When another page opens, its title gets the focus |
 | Dialog | Escape closes it, and the focus returns |
 | Less motion | The change of border colour is off |
 | Narrow windows of 320, 390 and 768 px | No sideways scrolling of the page. The pages of the team server were not tried |
-| High contrast ("forced colours"), imitated in the browser | Usable, with the fault below |
+| High contrast ("forced colours"), imitated in the browser | Usable. An outline marks what is chosen, and only the open tab has a line |
 
 **Not tested:** screen readers, Safari, Firefox, a real Windows contrast theme, text at 200 %, touch, printing, and use by people with disabilities.
-
-### Known faults
-
-Do not copy these into a new screen.
-
-1. After you open another page, the focus goes back to the top instead of to the new content.
-2. The dialog for deleting puts the first focus on "Delete case".
-3. In high contrast mode, the open tab and the chosen finding look like the others.
-4. In the light theme, marked evidence differs from its background by only 1.62, and nothing but colour marks it.
-5. The orange of the command line reaches only 3.80 on a white terminal.
-6. Borders of filters use `--line`, which is below 3.
-7. Most screens say nothing while they load.
 
 ## 11. Adding a screen
 

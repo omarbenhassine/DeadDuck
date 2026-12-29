@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ask, bytes, save } from "./api.ts";
 import { useAction, useAsk } from "./hooks.ts";
 import { isUnsaved, keepDraft, savedDraft, tidyDraft, useDraft } from "./notes.ts";
-import { Trouble } from "./parts.tsx";
+import { Loading, Trouble } from "./parts.tsx";
 import { caseName, claim, printable, SEVERITIES } from "./text.ts";
 import { nameOf } from "./tree.ts";
 import type { CaseView, Notes } from "./types.ts";
@@ -14,7 +14,7 @@ export function Report({ view }: { view: CaseView }) {
     tidyDraft(id);
     return () => tidyDraft(id);
   }, [id]);
-  if (!data) return error ? <Trouble>{error}</Trouble> : null;
+  if (!data) return <Loading error={error} />;
   return <Editor view={view} saved={data} />;
 }
 
