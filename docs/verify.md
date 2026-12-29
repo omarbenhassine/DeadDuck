@@ -89,4 +89,4 @@ The same command checks every file of the release. Put its name in place of the 
 
 ## How this page was tested
 
-GitHub's checks run these commands before each release, on a file that another project has signed the same way. They accept that file, and refuse it with one changed byte, with another repository, with another workflow and with another version. The full check of DeadDuck's own file was not tested yet, because no version has been signed so far.
+GitHub's checks run these commands before each release, on a file that another project has signed the same way. They accept that file, and refuse it with one changed byte, with another repository, with another workflow and with another version. For version 0.1.0b1, the check of DeadDuck's own file could not be tested before it was signed. Nothing had been signed until then.

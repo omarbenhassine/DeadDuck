@@ -13,6 +13,7 @@ GOOD: dict[str, Any] = {
     "checks": [GREEN],
     "rules": [WAITS],
     "releases": ["v0.9"],
+    "date": "2027-01-01",
 }
 
 
@@ -25,6 +26,7 @@ def test_a_good_commit_passes() -> None:
     [
         ({"tag": "1.0"}, "the tag is 1.0, and pyproject.toml says 1.0"),
         ({"tag": "v1.1"}, "the tag is v1.1, and pyproject.toml says 1.0"),
+        ({"date": "Unreleased"}, "CHANGELOG.md still says 'Unreleased' instead of the date"),
         ({"on_main": False}, "this commit is not on main"),
         ({"checks": []}, "all-checks did not run for this commit"),
         ({"checks": [GREEN | {"conclusion": None}]}, "all-checks is not green for this commit"),

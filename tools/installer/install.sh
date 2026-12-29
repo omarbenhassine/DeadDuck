@@ -58,7 +58,7 @@ check() {
         fail "this file is for Linux on x86-64 computers. On Windows, use it inside WSL2"
     [ "$(id -u)" -ne 0 ] || [ -n "${DEADDUCK_ALLOW_ROOT:-}" ] ||
         fail "run this as the user who will analyse files, not as root"
-    command -v docker >/dev/null || fail "Docker is missing. Install it first, see quick-start.md"
+    command -v docker >/dev/null || fail "Docker is missing. Install it first, see docs/quick-start.md"
     docker_answers
     ! uses_profiles || [ "$(id -u)" -eq 0 ] || command -v sudo >/dev/null ||
         fail "sudo is missing. An administrator has to allow DeadDuck's isolation layer once"
@@ -194,7 +194,7 @@ main() {
     step "images recorded"
 
     echo "3/4  Installing the program in ${prefix}"
-    (cd "${here}" && cp -R python LICENSE ./*.md VERSION layout needs \
+    (cd "${here}" && cp -R python docs tools LICENSE ./*.md VERSION layout needs \
         common.sh cases.py go-back.sh remove.sh "${new}/")
     chmod 755 "${new}"
     echo "${release}" > "${new}/release"
@@ -223,7 +223,7 @@ main() {
     if [ -d "${root}/python" ]; then
         rm -rf -- "${root:?}/python" "${root:?}/LICENSE" "${root:?}/VERSION" "${root:?}"/*.md
         echo "     DeadDuck 0.0.1 was replaced. There is no way back to it, because it did not record"
-        echo "     its analysis tools. Those are still in Docker. quick-start.md says how to delete them."
+        echo "     its analysis tools. Those are still in Docker. docs/quick-start.md says how to delete them."
     fi
     tidy
     step "tidied"

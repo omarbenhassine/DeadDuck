@@ -1,4 +1,5 @@
 import hashlib
+import os
 import re
 from email.message import Message
 from pathlib import Path
@@ -19,11 +20,13 @@ def test_optional_plugins_are_packed_only_when_asked() -> None:
         packed(["yara"])
 
 
-def test_the_packed_guides_lead_to_packed_pages() -> None:
-    docs = Path(make_bundle.ROOT / "docs")
-    for guide in ("quick-start.md", "cli.md"):
-        linked = re.findall(r"\]\((?!https?:)([^)#]+)", (docs / guide).read_text("utf-8"))
-        assert not {f"docs/{page}" for page in linked} - set(make_bundle.PAGES)
+@pytest.mark.parametrize("page", [page for page in make_bundle.PAGES if page.endswith(".md")])
+def test_the_packed_guides_lead_to_packed_pages(page: str) -> None:
+    """So that every link works in an installation without a network."""
+    text = (make_bundle.ROOT / page).read_text("utf-8")
+    linked = re.findall(r"\]\((?!https?:|#)([^)#]+)", text)
+    paths = {os.path.normpath(Path(page).parent / link) for link in linked}
+    assert not paths - set(make_bundle.PAGES)
 
 
 def test_a_download_that_is_not_the_expected_file_is_refused(tmp_path: Path) -> None:

@@ -13,6 +13,7 @@ import sys
 from typing import Any
 
 from deadduck import __version__
+from release_notes import ROOT, UNDATED, entry
 
 GATE = "all-checks"  # the one check that needs all the others, in checks.yml
 ENVIRONMENT = "release"  # where the signing job runs, in release.yml
@@ -25,6 +26,7 @@ def problems(
     checks: list[dict[str, Any]],
     rules: list[dict[str, Any]],
     releases: list[str],
+    date: str,
 ) -> list[str]:
     result = []
     if tag != f"v{version}":
@@ -42,6 +44,8 @@ def problems(
         result.append(f"{GATE} is not green for this commit")
     if not any(rule["type"] == "required_reviewers" and rule["reviewers"] for rule in rules):
         result.append(f"the environment '{ENVIRONMENT}' does not ask a person before it signs")
+    if date == UNDATED:
+        result.append(f"CHANGELOG.md still says '{UNDATED}' instead of the date")
     if tag in releases:
         result.append(f"there is a release {tag} already")
     return result
@@ -71,6 +75,7 @@ def main() -> int:
         runs.get("check_runs", []),
         environment.get("protection_rules", []),
         [release["tag_name"] for release in ask("releases?per_page=100") or []],
+        entry(__version__, (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))[0],
     )
     for problem in found:
         print(f"No release: {problem}.", file=sys.stderr)
