@@ -80,12 +80,14 @@ PAGES = [
     "docs/lab.md",
     "docs/licences.md",
     "docs/practice.md",
+    "docs/privacy.md",
     "docs/quick-start.md",
     "docs/safe-handling.md",
     "docs/sandbox.md",
     "docs/team.md",
     "docs/testing.md",
     "docs/verdicts.md",
+    "docs/verify.md",
 ]
 
 

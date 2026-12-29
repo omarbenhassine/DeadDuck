@@ -176,6 +176,7 @@ DeadDuck does not run samples itself. It can [send one to your own CAPEv2 sandbo
 | Connect an AI program or model | [AI and MCP](docs/ai.md) |
 | Share cases with colleagues (off in the beta) | [Team server](docs/team.md) |
 | Write detection rules | [Draft rules](docs/draft-rules.md) and [rule bundles](docs/rule-bundles.md) |
+| See what stays on your computer, and what can leave it | [Privacy](docs/privacy.md) |
 | See what DeadDuck protects, and what no test covers | [Threat model](docs/threat-model.md) |
 | Add a screen, or review the interface | [Interface design](docs/design.md) |
 | Add support for a file type | [Writing a plugin](docs/writing-plugins.md) |
