@@ -23,5 +23,5 @@ Status: accepted. Date: 2026-12-27.
 ## Consequences
 
 - Ghidra and jadx come without a few libraries that DeadDuck does not use, and the packed Python without Tk and Berkeley DB. That avoids more source code to offer.
-- Libraries built into larger ones were not all checked. The list of components that is planned for each release has to show them before the first one is published.
+- Libraries built into larger ones were not all checked. The list of components that is planned for each release has to show them before the first one is published. Done on 2026-12-29: `tools/make_components.py` makes that list, and stops if a licence is not known.
 - Nobody with legal training has read this.

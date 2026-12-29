@@ -45,7 +45,7 @@ uv run pytest -m installer
 
 ## Adding a dependency or tool
 
-List it in `components.toml` with its licence and where you read it. Only permissive licences can be integrated. GPL, AGPL and similar tools must stay separate programs that users download themselves.
+List it in `components.toml` with its licence and where you read it. Only permissive licences can be integrated. GPL, AGPL and similar tools must stay separate programs that users download themselves. If a part has other libraries built into it, add them to `tools/licences.toml`. A test fails when such a part gets a new version, so that somebody looks again.
 
 ## Adding a binary test file
 

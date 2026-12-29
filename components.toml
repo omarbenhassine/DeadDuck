@@ -39,7 +39,7 @@ source = "https://github.com/danifus/pyzipper"
 [[component]]
 name = "pycryptodomex"
 kind = "python"
-licence = "BSD-2-Clause"
+licence = "BSD-2-Clause AND Unlicense"
 use = "integrate"
 source = "https://github.com/Legrandin/pycryptodome"
 

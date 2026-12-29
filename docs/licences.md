@@ -6,7 +6,7 @@ The offline installer also holds a Debian base system, Python, Java and 7-Zip. Y
 
 Each analysis tool keeps the licences of its parts: those of Debian packages in `/usr/share/doc`, those of Python packages next to the package, and most others in `/usr/share/licenses`. The packed Python has them in its folder `licences`.
 
-This list names what DeadDuck uses directly. Ghidra, jadx, YARA-X, LIEF and some others have more libraries built into them, and not every one of those was checked.
+This list names what DeadDuck uses directly. `tools/make_components.py` lists everything in an installer, down to the libraries built into other parts, and follows every file to its part. It stops at a file or a licence that it does not know. For a few programs it relies on `tools/licences.toml`, which says who names those libraries. Nobody with legal training has read either list.
 
 | Component | Licence | Part of DeadDuck | Source |
 |---|---|---|---|
@@ -56,7 +56,7 @@ This list names what DeadDuck uses directly. Ghidra, jadx, YARA-X, LIEF and some
 | pyasn1 | BSD-2-Clause | yes | <https://github.com/pyasn1/pyasn1> |
 | pyasn1-modules | BSD-2-Clause | yes | <https://github.com/pyasn1/pyasn1-modules> |
 | pycparser | BSD-3-Clause | yes | <https://github.com/eliben/pycparser> |
-| pycryptodomex | BSD-2-Clause | yes | <https://github.com/Legrandin/pycryptodome> |
+| pycryptodomex | BSD-2-Clause AND Unlicense | yes | <https://github.com/Legrandin/pycryptodome> |
 | pydantic | MIT | yes | <https://github.com/pydantic/pydantic> |
 | pydantic-core | MIT | yes | <https://github.com/pydantic/pydantic-core> |
 | pyelftools | Unlicense | yes | <https://github.com/eliben/pyelftools> |

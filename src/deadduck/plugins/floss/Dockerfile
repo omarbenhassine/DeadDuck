@@ -6,7 +6,9 @@ COPY requirements.txt /tmp/requirements.txt
 RUN --mount=type=secret,id=ca \
     if [ -f /run/secrets/ca ]; then export PIP_CERT=/run/secrets/ca; fi; \
     pip install --no-cache-dir --quiet --disable-pip-version-check --root-user-action=ignore \
-        --no-deps --require-hashes --only-binary :all: -r /tmp/requirements.txt
+        --no-deps --require-hashes --only-binary :all: -r /tmp/requirements.txt && \
+    # Two libraries of Microsoft Windows that vivisect brings along. Nothing here can use them.
+    rm /usr/local/lib/python3.12/site-packages/vtrace/platforms/windll/*/*.dll
 # Two small packages that DeadDuck does not need are replaced, see the files.
 COPY stubs/ /usr/local/lib/python3.12/site-packages/
 COPY *.py /usr/local/lib/python3.12/site-packages/deadduck/plugins/floss/

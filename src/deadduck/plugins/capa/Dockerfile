@@ -8,7 +8,9 @@ COPY requirements.txt /tmp/requirements.txt
 RUN --mount=type=secret,id=ca \
     if [ -f /run/secrets/ca ]; then export PIP_CERT=/run/secrets/ca; fi; \
     pip install --no-cache-dir --quiet --disable-pip-version-check --root-user-action=ignore \
-        --no-deps --require-hashes --only-binary :all: -r /tmp/requirements.txt
+        --no-deps --require-hashes --only-binary :all: -r /tmp/requirements.txt && \
+    # Two libraries of Microsoft Windows that vivisect brings along. Nothing here can use them.
+    rm /usr/local/lib/python3.12/site-packages/vtrace/platforms/windll/*/*.dll
 COPY *.py /usr/local/lib/python3.12/site-packages/deadduck/plugins/capa/
 # Rules and library signatures are pinned to exact versions, which the plugin's version covers.
 ADD https://github.com/mandiant/capa-rules.git#4442536bae7ba9887f793083bf99a0abeb172a2e /opt/capa-rules
