@@ -1,0 +1,46 @@
+Received: from mail.example.net (mail.example.net [192.0.2.25])
+ by mx.example.org; Tue, 01 Dec 2026 09:00:00 +0000
+Authentication-Results: mx.example.org; spf=fail smtp.mailfrom=example.com; dmarc=fail
+From: "Accounts team" <accounts@example.com>
+Reply-To: accounts@example.net
+To: office@example.org
+Subject: Invoice for December
+Date: Tue, 01 Dec 2026 09:00:00 +0000
+Message-ID: <practice-case@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="practice"
+
+--practice
+Content-Type: text/plain; charset="utf-8"
+
+Hello,
+
+your invoice for December is attached.
+
+The file is locked to keep it private.
+Password: BlueHarbor7
+
+Kind regards
+The accounts team
+--practice
+Content-Type: application/zip; name="invoice.zip"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="invoice.zip"
+
+UEsDBBQAAQAAAABIgV2Po95p/gIAAPICAAASAAAAcHJhY3RpY2Utc2NyaXB0Lmpz3ZLPFMsV1Q2n
+9Q0pHHVUze1CRyGHRTZGcSMLYDq3AwlH6FnNRzG8vvDfs3itTSTxpgu0NC0fHPkXHhyZh7B/L1Tb
+wNuK8ANs6xiebb4nY6laHTYhpWNC+/06JgsLTdxz9kf10l+ghISgLSCsIYRTp9k3Wfp80IDNRaWy
+1yRjnse9mPG3P0pAW643eSqz7pbGW7+MrxXfUYPdDwyuufFCOQ5Pax1yLgcJEa2qLbUdICl7DiAx
+/Gxm1lv93uZYK2llbCk/fwnWpiuv6QfZMOfMm4Fc2FfsGwZBF8Q4YgMWvk7Pxq9/MHltRBdOfL1m
+9EsKNEfAjnN4tDwytyOw3I1DYhtKvfRpA4CFJQaaVHmb66T4PsYRd7O6ogJ/54Ad0aEoHCcVEoUX
+HgZMPScjbZg/T0qDPtRpwrL3s7hM67oRrtkGwAP2WpZaIeH46a4EBODRnF6mkTR/ct3qSLjz0b0F
+cAVdwf/KlQn3BCUuqeH73IRWSQo0U5jlaYB4WCl3o9sYr6AKxAde/xYCMLQy8dq2/HyVMWnVp6mp
+SgV4IRt5NCgEc6oDOSf0IKluSsOGGM+q9IkneOc8pTzJ0Em6x2utL7uG43yAGOmNSJ2fEY/TYxgh
+/YpRO10xc3zKXAuKsAf1+mAfU3Cy5+2Ty5+Nb0hsLRiA0Fy6Qz/VuO8Bxqq5GXEhknj1yT+nUySN
+JBdWMk4J3PNiEdOvth809g5iQ3Nw6QKnCH6s8NYZEt79tX44iV+THApngNlkFgj/hwmB2k26bogs
+/MzEuCfN9YQEhOWH11/DLeQLLohMifFXJave2ldvrzvzXbsHMuzr5sjKHL3E2TVTbDZu7z6FCBEd
+R6Cc1NURKa3oE8h0EPV/oVlwSeU+THnRtQ7pchUomDpZTRg1FUqDs6g4dQb6jOfV23FK7RLdwatz
+VT2Lzd//F1GOhWASLgVKctsdpsjyonnzA2mPM2jUk0W4hboBW2XptiO+5XsyVoeCVBe/Q85jDE3o
+rreLcXMb1C2SzHtP6dy/glBLAQIUABQAAQAAAABIgV2Po95p/gIAAPICAAASAAAAAAAAAAAAAAAA
+AAAAAABwcmFjdGljZS1zY3JpcHQuanNQSwUGAAAAAAEAAQBAAAAALgMAAAAA
+--practice--

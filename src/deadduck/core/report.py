@@ -152,6 +152,8 @@ def _page(view: dict[str, Any], read: Reader) -> Iterator[str]:
         f'<div class="headline {sign}">{_sign(sign)}'
         f"<div><strong>{headline(len(summary['to_check']))}</strong>{meaning(summary)}</div></div>"
     )
+    if view["practice"]:
+        yield f"<p><strong>{text(view['practice'])}</strong></p>"
     yield f"<p><strong>{text(view['no_verdict'])}</strong></p>"
     if view["experimental"]:
         kinds = text(", ".join(view["experimental"]))

@@ -57,6 +57,8 @@ deadduck scan eicar.txt
 
 DeadDuck answers "1 finding to check", and names the rule that matched. Look at the bytes behind it with the command after `NEXT`.
 
+To see more, open [the practice case](practice.md). It is an invented email with a locked archive, and leads you through DeadDuck in about five minutes.
+
 ## 4. Open the web interface
 
 ```sh

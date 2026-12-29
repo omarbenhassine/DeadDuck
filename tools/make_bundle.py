@@ -79,6 +79,7 @@ PAGES = [
     "docs/file-types.md",
     "docs/lab.md",
     "docs/licences.md",
+    "docs/practice.md",
     "docs/quick-start.md",
     "docs/safe-handling.md",
     "docs/sandbox.md",

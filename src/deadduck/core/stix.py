@@ -151,7 +151,7 @@ def _techniques(view: dict[str, Any]) -> Iterator[dict[str, Any]]:
 
 
 def _description(view: dict[str, Any]) -> str:
-    lines = [view["no_verdict"]]
+    lines = [line for line in (view["practice"], view["no_verdict"]) if line]
     lines += [
         f"{item['severity']}: {printable(item['claim'], 500)}"
         for item in view["findings"][:MAX_CLAIMS]

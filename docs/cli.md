@@ -13,7 +13,7 @@ This page covers every command of version 0.0.1. The commands were run, and the 
 - [Quick reference](#quick-reference)
 - [How things are named](#how-things-are-named)
 - [Global options](#global-options) and [environment variables](#environment-variables)
-- [Work options](#work-options), which six commands share
+- [Work options](#work-options), which seven commands share
 - Commands: [analyse](#analyse), [read results](#read-results), [take things out](#take-things-out), [sandbox](#sandbox), [AI](#ai), [manage](#manage), [team](#team-server)
 - [Recipes](#recipes)
 - [Scripting](#scripting)
@@ -78,6 +78,7 @@ Read it from top to bottom: the case and its files, how many findings stand out,
 |---|---|---|
 | **Analyse** | | |
 | [`scan`](#scan) | Analyse files in a new case | Docker |
+| [`practice`](#practice) | Try DeadDuck with a harmless example | Docker |
 | [`resume`](#resume) | Finish a case, or raise its limits | Docker |
 | [`add-password`](#add-password) | Open the locked files of a case | Docker |
 | **Read results** | | |
@@ -186,7 +187,7 @@ You may see `DEADDUCK_SAMPLE_SIZE`, `DEADDUCK_REQUEST_SIZE` and `DEADDUCK_SECOND
 
 ## Work options
 
-Six commands start checks: `scan`, `resume`, `add-password`, `detonate`, `collect` and `approve`. They share these options.
+Seven commands start checks: `scan`, `practice`, `resume`, `add-password`, `detonate`, `collect` and `approve`. They share these options.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -245,6 +246,45 @@ NEXT  deadduck show F-4
 - **Writes:** a new case, with an encrypted copy of every file. Your file stays where it is, unchanged. If one of several files cannot be read, there is no case.
 - **Common errors:** [`is not an ordinary file`](#troubleshooting) for a folder, `larger than the limit` for a file above `--megabytes`, and `Docker is not running`.
 - **Related:** [`resume`](#resume), [`show`](#show), [`add-password`](#add-password)
+
+### `practice`
+
+Opens a harmless example as a case, and checks it like any other file. [The practice case](practice.md) leads through it in about five minutes.
+
+```text
+deadduck practice [WORK OPTIONS] [--json]
+```
+
+| Argument or option | Default | Meaning |
+|---|---|---|
+| `--quick`, `--depth LEVELS`, `--files COUNT`, `--megabytes MB`, `--minutes MINUTES` | off, 10, 5000, 2048, 15 | [Work options](#work-options): leave out slower checks, or change the limits |
+| `--json` | off | Print [the whole case](#what---json-prints) |
+
+**Basic example**
+
+```sh
+deadduck practice
+```
+
+```text
+Case 0001   Practice case   5 files   5 s
+
+NOTE    This is DeadDuck's practice case. Everything in it is invented, so do not put
+        its addresses or hashes on a block list. It says nothing about how much
+        malware DeadDuck finds.
+...
+```
+
+**Realistic example:** run it again. It leads to the case that is there, and finishes it if it was stopped.
+
+```text
+Case 0001 is your practice case already. To start afresh: deadduck purge 0001, then deadduck practice
+...
+```
+
+- **Writes:** a new case with the title "Practice case", or nothing if there is one.
+- **Common errors:** `Docker is not running`.
+- **Related:** [`show`](#show), [`purge`](#purge)
 
 ### `resume`
 

@@ -132,7 +132,7 @@ reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-
 
 [[file]]
 path = "docs/images/design/cases-empty.webp"
-sha256 = "ef9f92558e3c4e072e554feb064e6f631f586b21301898a6cf47abe8afe53daa"
+sha256 = "50652f00ed2d67c727cd1b1813c069c97880bf587b8c6e2b670f898004ee8545"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]

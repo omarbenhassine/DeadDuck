@@ -442,6 +442,10 @@ button.link {
   margin: 0;
   color: var(--soft);
 }
+.nothing p + p,
+.nothing button {
+  margin-top: 1rem;
+}
 .case-list {
   margin-top: 2rem;
 }

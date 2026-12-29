@@ -98,7 +98,7 @@ def test_every_route_about_a_case_or_a_file_names_a_right(office: Office) -> Non
     for route in office.service.routes:
         about = "?P<case>" in route.path or "?P<file>" in route.path
         assert isinstance(route.needs, Access) == about, route.path
-        if route.method != "GET" and route.path != "/cases":
+        if route.method != "GET" and route.path not in ("/cases", "/practice"):
             assert route.needs in (Access.EDITOR, Access.OWNER), route.path
 
 
@@ -222,6 +222,17 @@ def test_a_reader_opens_no_cases(office: Office) -> None:
     assert [person["name"] for person in office.ask("bob", "GET", "/people")] == [
         *("alice", "bob", "rita")
     ]
+
+
+def test_each_analyst_gets_a_practice_case_of_their_own(office: Office) -> None:
+    assert office.refused("rita", "POST", "/practice")[0] == 403
+    first = office.ask("alice", "POST", "/practice")["id"]
+    second = office.ask("bob", "POST", "/practice")["id"]
+    assert first != second
+    assert office.ask("alice", "POST", "/practice")["id"] == first
+    assert office.ask("bob", "GET", f"/cases/{second}")["access"] == "owner"
+    office.settle(first)
+    office.settle(second)
 
 
 def test_one_analyst_needs_none_of_this(office: Office) -> None:

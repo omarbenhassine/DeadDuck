@@ -29,7 +29,18 @@ async function open(page: Page, content: string): Promise<string> {
   return name;
 }
 
-// This one comes first. The tests share their cases, and an address that is in more than five of
+// The list is empty only at the start, so this comes before everything else.
+test("the practice case opens from the empty list", async ({ page }) => {
+  await expect(page.getByRole("heading", { name: "No cases yet" })).toBeVisible();
+  await page.getByRole("button", { name: "Open the practice case" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Practice case" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Result" })).toContainText("block list");
+  await page.getByRole("button", { name: "Delete case" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete case" }).click();
+  await expect(page.getByRole("heading", { name: "No cases yet" })).toBeVisible();
+});
+
+// This one comes next. The tests share their cases, and an address that is in more than five of
 // them no longer relates them.
 test("search and related cases lead to earlier cases", async ({ page }) => {
   const text = "evil and long enough to compare ".repeat(50);

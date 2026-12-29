@@ -1,6 +1,7 @@
 """Prints cases, files and findings. Everything from a sample goes through ``printable``."""
 
 import json
+import textwrap
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
@@ -152,6 +153,9 @@ def summary(view: dict[str, Any], *, colour: bool, seconds: float | None = None)
     paint = painter(colour)
     title = paint(BOLD, printable(case["title"], 60))
     yield f"Case {case_name(case['id'])}   {title}   {count}{time}"
+    if view["practice"]:
+        yield ""
+        yield from textwrap.wrap(f"NOTE    {view['practice']}", 86, subsequent_indent=" " * 8)
     sign, code = ("▲", SOME) if about["to_check"] else ("?", NOTHING)
     yield ""
     yield f"RESULT  {paint(code, f'{sign} {report.headline(len(about["to_check"]))}')}"

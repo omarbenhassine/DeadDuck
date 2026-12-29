@@ -119,6 +119,11 @@ function Limits({ view }: { view: CaseView }) {
   return (
     <section className="panel">
       <h2>What this does not tell</h2>
+      {view.practice ? (
+        <p>
+          <strong>{view.practice}</strong>
+        </p>
+      ) : null}
       <p>
         <strong>{view.no_verdict}</strong>
       </p>

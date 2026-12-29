@@ -129,6 +129,7 @@ export interface CaseView extends Progress {
     next: string;
   };
   no_verdict: string;
+  practice: string; // what to say if this is the practice case
   experimental: string[];
   files: SampleFile[];
   findings: Finding[];

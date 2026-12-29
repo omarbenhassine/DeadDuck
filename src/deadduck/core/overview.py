@@ -9,6 +9,7 @@ from fnmatch import fnmatchcase
 from typing import Any
 
 from deadduck import __version__
+from deadduck.core import practice
 from deadduck.core.database import Database
 from deadduck.core.model import (
     Case,
@@ -61,6 +62,7 @@ def overview(db: Database, case: Case, plugins: Iterable[Manifest]) -> dict[str,
             "next": assessment.advice.value,
         },
         "no_verdict": NO_VERDICT,
+        "practice": practice.note(files),
         "experimental": _experimental(files, runs),
         "files": files,
         "findings": [describe_finding(finding, run) for run in runs for finding in run.findings],
