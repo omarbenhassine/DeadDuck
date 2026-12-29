@@ -1,4 +1,5 @@
 import struct
+import time
 
 import pytest
 from deadduck_text import indicators, not_in, strings
@@ -9,6 +10,8 @@ from tests.devices import uimage
 PE_START = 0x80
 PLIST, APPLESCRIPT = "macos/plist", "script/applescript"
 MAIL = b"From: a\nSubject: b\nContent-Type: multipart/%s\n\nhi"
+HTML = "web/html"
+FORM = b'<form action="https://a.example/x"><input type="password"></form>'
 OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 
@@ -50,6 +53,16 @@ def disk(state: bytes, kind: int) -> bytes:
         (b"\nX-Mail: a\n\nhi", "eml", "text", 1, "email/eml"),
         (b"From ann Mon Apr 2\nSubject: d\n\nhi", "eml", "text", 1, "email/eml"),
         (b"<!DOCTYPE html><p>let x = 1", "txt", "text", 1, "web/html"),
+        (FORM, "txt", "text", 0.39, "web/html"),
+        (b"Hello&nbsp;Ann, Q&A,<br>see <b>below</b>" + FORM, "txt", "text", 1, "web/html"),
+        (b"<!-- a --> <div dir=ltr>hi</div><script>var a = 1</script>", "txt", "text", 1, HTML),
+        (b"<b>hi</b>", "twig", "code", 0.77, "web/html"),
+        (b'<a href="http://a.example">b</a>', "erb", "code", 0.55, "web/html"),
+        (b"Dear (all); see\n<a class=x href=y>this</a>", "txt", "text", 1, "web/html"),
+        (b"<note><to>a</to></note>", "txt", "text", 1, "text/plain"),
+        (b"if 1 <b then 2", "txt", "text", 1, "text/plain"),
+        (b"select a where a <b and c = 1", "sql", "code", 1, "code/sql"),
+        (b'write-host "<p>hi</p>"', "txt", "text", 1, "script/powershell"),
         (b"\xca\xfe\xba\xbe\x00\x00\x00\x34", "x", "x", 1, "java/class"),
         (b"\xca\xfe\xba\xbe\x00\x00\x00\x02", "x", "x", 1, "macos/macho"),
         (bytes(0x8001) + b"CD001", "iso", "archive", 1, "archive/iso"),
@@ -94,6 +107,14 @@ def disk(state: bytes, kind: int) -> bytes:
 )
 def test_types(data: bytes, guess: str, group: str, score: float, kind: str) -> None:
     assert decide(data, data, guess, group, score) == kind
+
+
+@pytest.mark.parametrize("piece", [b"<!--a-->", b"<!--", b"&", b"<a ", b"<form ", b"&a", b"a "])
+def test_no_text_takes_long_to_recognise(piece: bytes) -> None:
+    data = piece * (64 * 1024 // len(piece))
+    start = time.monotonic()
+    decide(data, data, "txt", "text", 1)
+    assert time.monotonic() - start < 5
 
 
 def test_strings_have_offsets_in_file_order() -> None:

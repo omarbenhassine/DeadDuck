@@ -19,7 +19,7 @@ DeadDuck decides what a file is by its contents, not by its name. Every file the
 | Email (EML and Outlook MSG) and web pages saved as MHT | Sender checks, misleading links and names, passwords in the text | Text, attachments |
 | Shortcuts (LNK and URL) | The real command, blank padding, misleading icons, network paths | The command as a script, attached data |
 | Scripts: PowerShell, JavaScript, VBScript, batch, HTA, WSF, shell, Python and compiled Python, AppleScript | Hiding tricks, downloads, starting programs, turned-off protection | Decoded content |
-| Web pages and SVG | Hidden downloads, login forms that send data elsewhere, redirects | Scripts, files built into the page |
+| Web pages and SVG | Hidden downloads, login forms that send data elsewhere, redirects. Also in the body of an email, which often is only a part of a page | Scripts, files built into the page |
 | Archives and disk images: ZIP, 7z, RAR, tar, ISO, DEB, RPM, DMG, PKG and others | Misleading names, oversized contents | All contents, with the scripts that a package runs |
 | Copies of whole disks: VHD, VHDX, VMDK, QCOW2 and raw | Misleading names, oversized contents | The partitions, and their contents |
 | Firmware of routers, cameras and other devices, and of PCs (UEFI) | Its parts, the version of its Linux, fixed passwords and keys, start-up scripts, open Telnet. Parts that are encrypted or that nobody understands are named | The files of SquashFS, CramFS, ext, JFFS2, UBI, UBIFS, UEFI and start-up archives, and the unpacked kernel |

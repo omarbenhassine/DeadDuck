@@ -71,6 +71,24 @@ test("an excerpt does not begin with the rest of a letter", () => {
   expect(textParts(cut.data, cut.start, cut.mark, "utf-8")).toEqual(["éé", "é", "é".repeat(16)]);
 });
 
+test("evidence in letters of two bytes reads as text wherever it begins", () => {
+  const text = "powershell -w hidden";
+  const swapped = (some: Uint8Array) => new Uint8Array(Buffer.from(some).swap16());
+  for (const [encoding, turn] of [
+    ["utf-16le", (some: Uint8Array) => some],
+    ["utf-16be", swapped],
+  ] as const) {
+    for (const before of [0, 1, 2, 3]) {
+      const junk = new Uint8Array(before).fill(7);
+      const data = [...junk, ...turn(wide(`cmd ${text} end`)), 1, 2, 3, 4, ...new Uint8Array(99)];
+      const mark = { start: 64 + before + 8, length: text.length * 2 };
+      const cut = excerpt(new Uint8Array(data), 64, mark);
+      expect(cut.encoding).toBe(encoding);
+      expect(textParts(cut.data, cut.start, mark, encoding)).toEqual(["cmd ", text, " end"]);
+    }
+  }
+});
+
 test("an excerpt of a program stays as bytes", () => {
   const data = new Uint8Array([0x80, 0, 1, 2, 3, 4, 5, 6]);
   expect(excerpt(data, 16, { start: 18, length: 1 })).toMatchObject({ start: 16, data });

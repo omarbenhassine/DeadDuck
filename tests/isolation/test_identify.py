@@ -72,6 +72,24 @@ FILES = {
     "document/pdf": b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n",
 }
 
+FORM = (
+    b'<form action="https://login.example.net/x" method="post"><input name="user">'
+    b'<input type="password" name="word"><button>Sign in</button></form>'
+)
+# What email programs send as HTML, without the tags that begin a page.
+BODIES = [
+    FORM,
+    b"<p>Your mailbox is full.</p>" + FORM,
+    b"Dear user,<br>your mailbox is full.<br>" + FORM,
+    b"<p>Lorem ipsum dolor sit amet, your account.</p>\n" * 60 + FORM,
+    b'<div dir="ltr">Hi Ann,<div><br></div><div>see you</div></div>',
+    b'Hello, <a href="http://a.example/x">click here</a> now',
+    b'<a href="http://a.example/x">https://b.example</a>',
+    b'<img src="http://a.example/p.gif">',
+    b"<b>hi</b>",
+    b"<style>.a{color:red}</style><p>hello</p>",
+]
+
 
 def test_identify_keeps_the_contract(workshop: Workshop) -> None:
     analysis = workshop.check("identify", POWERSHELL, None)
@@ -95,6 +113,11 @@ def test_every_kind_is_recognised(workshop: Workshop) -> None:
         assert analysis.run.facts["size"] == len(data)
         found[expected] = analysis.type
     assert found == {kind: kind for kind in FILES}
+
+
+def test_the_body_of_an_email_is_a_page(workshop: Workshop) -> None:
+    found = {body: workshop.run("identify", body, None).type for body in BODIES}
+    assert found == dict.fromkeys(BODIES, "web/html")
 
 
 def test_large_text_stays_within_the_limits(workshop: Workshop) -> None:

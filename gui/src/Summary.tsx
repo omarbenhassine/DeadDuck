@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { ask } from "./api.ts";
 import { useAction } from "./hooks.ts";
+import { dropDraft } from "./notes.ts";
 import { Glyph, ProgressBar, Sign, signOf, Trouble, working } from "./parts.tsx";
 import { caseName, headline, many, meaning, moment, printable } from "./text.ts";
 import type { CaseView, Progress } from "./types.ts";
@@ -261,6 +262,7 @@ function Delete({ view }: { view: CaseView }) {
   const remove = () =>
     run(async () => {
       await ask("DELETE", `/cases/${view.case.id}`);
+      dropDraft(view.case.id);
       location.hash = "#/";
     });
   return (

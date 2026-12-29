@@ -219,6 +219,31 @@ test("related cases are looked up again when checks have finished", async ({ pag
   await expect(page.getByRole("link", { name: new RegExp(`Case \\d+, ${first}`) })).toBeVisible();
 });
 
+test("notes that are not saved wait until one comes back", async ({ page }) => {
+  await open(page, "evil");
+  await page.getByRole("link", { name: "Report", exact: true }).click();
+  await page.getByLabel(/^Notes, which/).fill("half a thought");
+  await page.getByRole("checkbox", { name: /Is short/ }).uncheck();
+  await page.getByRole("link", { name: "To check" }).click();
+  await expect(page.getByRole("link", { name: "Report not saved" })).toBeVisible();
+  await page.getByRole("link", { name: "Cases", exact: true }).click();
+  await expect(page.getByLabel("Sort by")).toBeVisible();
+  // Closing or loading the page would lose them, so the browser asks first.
+  const leaves = () =>
+    page.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  expect(await leaves()).toBe(false);
+  await page.goBack();
+  await page.getByRole("link", { name: "Report not saved" }).click();
+  await expect(page.getByLabel(/^Notes, which/)).toHaveValue("half a thought");
+  await expect(page.getByRole("checkbox", { name: /Is short/ })).not.toBeChecked();
+  await page.getByRole("button", { name: "Save notes" }).click();
+  await expect(page.getByRole("button", { name: "Notes are saved" })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "Report", exact: true })).toBeVisible();
+  expect(await leaves()).toBe(true);
+  await page.reload();
+  await expect(page.getByLabel(/^Notes, which/)).toHaveValue("half a thought");
+});
+
 test("a report holds the notes and leaves findings out", async ({ page }) => {
   await open(page, "zip(evil,b)");
   await page.getByRole("link", { name: "Report", exact: true }).click();

@@ -479,7 +479,7 @@ On all other tabs, one line with the short result takes the place of the three p
 **Purpose:** add notes, leave findings out, and save the report.
 **Layout:** notes, tick boxes for findings, then buttons. The preview opens beside them.
 **Main action:** "Preview". It also saves the notes.
-**States:** "Save notes" becomes "Notes are saved". People who can only read cannot change the notes.
+**States:** "Save notes" becomes "Notes are saved". Until then, the tab says "not saved" and the notes wait there while you look at other pages. The browser asks before it closes the page. People who can only read cannot change the notes.
 
 ![The report tab with an empty field for notes, ticked findings, and buttons to preview or save.](images/design/case-report.webp)
 
@@ -788,14 +788,13 @@ Below 3 on purpose or by mistake: `--line` only divides, except around [filters]
 
 Do not copy these into a new screen.
 
-1. Evidence that begins at an odd position in a UTF-16 text can show up as spelled-out garbage.
-2. After you open another page, the focus goes back to the top instead of to the new content.
-3. The dialog for deleting puts the first focus on "Delete case".
-4. In high contrast mode, the open tab and the chosen finding look like the others.
-5. In the light theme, marked evidence differs from its background by only 1.62, and nothing but colour marks it.
-6. The orange of the command line reaches only 3.80 on a white terminal.
-7. Borders of filters use `--line`, which is below 3.
-8. Most screens say nothing while they load.
+1. After you open another page, the focus goes back to the top instead of to the new content.
+2. The dialog for deleting puts the first focus on "Delete case".
+3. In high contrast mode, the open tab and the chosen finding look like the others.
+4. In the light theme, marked evidence differs from its background by only 1.62, and nothing but colour marks it.
+5. The orange of the command line reaches only 3.80 on a white terminal.
+6. Borders of filters use `--line`, which is below 3.
+7. Most screens say nothing while they load.
 
 ## 11. Adding a screen
 
