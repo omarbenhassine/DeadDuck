@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { inOrder, processes } from "./events.ts";
 import { useAsk } from "./hooks.ts";
-import { Trouble } from "./parts.tsx";
+import { Loading, Trouble } from "./parts.tsx";
 import { caseName, many, printable, targetOf } from "./text.ts";
 import { nameOf } from "./tree.ts";
 import type { CaseView, Detonation, Recorded, SampleEvent } from "./types.ts";
@@ -20,7 +20,7 @@ export function Behaviour({ view, place }: { view: CaseView; place: string[] }) 
   return (
     <>
       {view.detonations.length ? <Sent view={view} /> : null}
-      <Trouble>{error}</Trouble>
+      {data ? <Trouble>{error}</Trouble> : <Loading error={error} />}
       {data && data.length > 1 ? (
         <label className="source">
           Recorded in{" "}

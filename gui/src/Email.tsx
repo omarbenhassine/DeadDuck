@@ -1,5 +1,5 @@
 import { useAsk } from "./hooks.ts";
-import { Sign, Trouble } from "./parts.tsx";
+import { Loading, Sign, Trouble } from "./parts.tsx";
 import { defanged, many, printable } from "./text.ts";
 import type { CaseView } from "./types.ts";
 
@@ -34,6 +34,7 @@ export function Email({ view, sha256 }: { view: CaseView; sha256: string }) {
     0,
     view, // or it would stay empty if it was opened before the email was read
   );
+  if (!data) return <Loading error={error} />;
   const facts = data?.find((run) => run.plugin === "email")?.facts;
   if (!facts?.from) return <Trouble>{error}</Trouble>;
   const { from, reply_to, to, subject, date } = facts;

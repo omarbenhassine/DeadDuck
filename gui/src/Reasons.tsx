@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { bytes } from "./api.ts";
 import { type Excerpt, excerpt, excerptStart, LOOK } from "./bytes.ts";
 import { messageOf, useWide } from "./hooks.ts";
-import { Glyph, Trouble } from "./parts.tsx";
+import { Glyph, Loading } from "./parts.tsx";
 import { About, evidenceLink } from "./sections.tsx";
 import { claim, many, printable } from "./text.ts";
 import { nameOf } from "./tree.ts";
@@ -157,12 +157,12 @@ function Bytes({ sha256, start, length }: { sha256: string; start: number; lengt
     box.current.scrollTop += place - box.current.clientHeight / 3;
   }, [shown]);
 
-  if (error) return <Trouble>{error}</Trouble>;
+  if (error || !shown) return <Loading error={error} />;
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard must be able to scroll it.
     <section ref={box} className="content" aria-label="Bytes of the evidence" tabIndex={0}>
-      {shown?.encoding ? <Text {...shown} encoding={shown.encoding} /> : null}
-      {shown && !shown.encoding ? <Hex {...shown} /> : null}
+      {shown.encoding ? <Text {...shown} encoding={shown.encoding} /> : null}
+      {shown.encoding ? null : <Hex {...shown} />}
     </section>
   );
 }

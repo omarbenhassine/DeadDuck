@@ -47,27 +47,27 @@ reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-
 
 [[file]]
 path = "docs/images/design/case-delete.webp"
-sha256 = "328256ae757c3f7dc48c014b3587c128c8d64ca9a8dc1f883bf6eda615845133"
+sha256 = "31a0a671ab1f3713146c479b752d5a8b01ff81541da8f2155b60d96b094d7f74"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
 path = "docs/images/design/case-file-light.webp"
-sha256 = "d1e8b874112bf6f5fab983bfa0c2f99b3d7cd14468ebb2786c0d7ddb3dee653e"
+sha256 = "f47964b5f26b6fe2a6651a629e72f3af2c1ae8deb3c0f27bf1a2fd83a4933ee3"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
 path = "docs/images/design/case-file.webp"
-sha256 = "4f6c62cc8a7aee049e3870304990e8ffffc37c9b1cddab40456ce7e27cf8eb52"
+sha256 = "9b6f0cdc17a71940522accca0e0229263d98ad36f30f0d43b80ce3974e081ecd"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
 path = "docs/images/design/case-findings-light.webp"
-sha256 = "6cbd12833df438794d4f36bc666bbeae2ff8a2a20b6c3a71fa22934bee66486b"
+sha256 = "40c000c4483a822acddd9b363943172e9f8f4cab3441c2f53763bd0bbf8b0466"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
 path = "docs/images/design/case-findings.webp"
-sha256 = "1387e93fa092c84bd9041fee9474c2ad4977bdeb000bc194478db99a8c8bd686"
+sha256 = "89bf4e0cb63b6540e6fb2b657b10395d67c0248a87c167cb262ae7a1963ae084"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
@@ -117,12 +117,12 @@ reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-
 
 [[file]]
 path = "docs/images/design/case-to-check-light.webp"
-sha256 = "9f30cd809d448bd67599403976530e7e7cea2f300ca01737ffde592db2ad5a65"
+sha256 = "d6b5bd95afd5908b63c1e079f7c26beaa6bdaef2b5d3a8b2cac314e1a145b5f1"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
 path = "docs/images/design/case-to-check.webp"
-sha256 = "ee756719dc4874294724670371750b845cf548ea76674a2bae8859066a211cb0"
+sha256 = "0d0ae12064075ed45c4fe74326d519deef3037df84087bdad3c0e602da25b234"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
@@ -142,12 +142,12 @@ reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-
 
 [[file]]
 path = "docs/images/design/cases-light.webp"
-sha256 = "5c4508638d0b5744711ddfa9f4dd323e3c98e192c04b6cda99eb62a8c3e0986e"
+sha256 = "d4b997f8f6cf51373261ab828652c4860ae1f6bf9202db40f286c01f31488786"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
 path = "docs/images/design/cases.webp"
-sha256 = "99e90f6d8b500168dbff67734670e9b8a3834c0889e7c3a47757702deb7e8654"
+sha256 = "2e60c8943d6cb40fe00c65c3a73d9c971f9f974eaf1d89a1aef943c6f2ec4bcc"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
@@ -177,22 +177,22 @@ reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-
 
 [[file]]
 path = "docs/images/design/report-file-light.webp"
-sha256 = "9a488941c9cb0d45f16fcea093ac1355ffa1c04b4f9c774a09148f01e7efff9a"
+sha256 = "62e6bd7dc50506eab06b22bb2afc1532a5639d09c9bc19857a5a38316ddb12db"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
 path = "docs/images/design/report-file.webp"
-sha256 = "3075cef12367435345ce17950a6940802e936f38adba89a28a085f052b876b6a"
+sha256 = "43454334fecc88efdbc850c60390b786ffc5f90ad2af698334d7147c434c9b2c"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
 path = "docs/images/design/report-preview-light.webp"
-sha256 = "2ae51dcf7f774b8c48cd8670f65fdf60c64336b88a33c79d631d93457cb524fe"
+sha256 = "24db229114ab3370f9ca04251c329db4909480f2a61ca111c080c19b22d9c1c2"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]
 path = "docs/images/design/report-preview.webp"
-sha256 = "39b596ef8e5bd384558034076ba634d9fc71b0256ca1d8aabcf97783c03179e8"
+sha256 = "8d9fd8bf3b30670edcd65f4c774f1ac5fcffdee4f09fcd032fb18ebd8bfea7ec"
 reason = "A screen of DeadDuck, for docs/design.md. A picture of harmless, made-up files."
 
 [[file]]

@@ -15,7 +15,7 @@ from deadduck.core.yara_draft import YaraDraft
 
 # Numbers of the terminal's own palette, so that they fit a light and a dark window. Only the orange
 # is fixed, and it is dark enough to be read on white.
-RED, YELLOW, CYAN, BOLD, ORANGE = "31", "33", "36", "1", "38;5;166"
+RED, YELLOW, CYAN, BOLD, ORANGE = "31", "33", "36", "1", "38;5;130"
 SOME, NOTHING = "33;1", "35;1"
 SEVERITIES = {"high": RED, "medium": YELLOW}
 WIDTH = 72

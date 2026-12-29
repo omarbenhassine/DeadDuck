@@ -258,6 +258,11 @@ function Next(props: {
 
 function Delete({ view }: { view: CaseView }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  const open = () => {
+    dialog.current?.showModal();
+    keep.current?.focus(); // so that one Enter too many deletes nothing
+  };
   const [run, { busy, error }] = useAction();
   const remove = () =>
     run(async () => {
@@ -267,7 +272,7 @@ function Delete({ view }: { view: CaseView }) {
     });
   return (
     <>
-      <button type="button" className="quiet" onClick={() => dialog.current?.showModal()}>
+      <button type="button" className="quiet" onClick={open}>
         Delete case
       </button>
       <dialog ref={dialog} aria-labelledby="delete-title">
@@ -278,7 +283,7 @@ function Delete({ view }: { view: CaseView }) {
           <button type="button" className="danger" disabled={busy} onClick={remove}>
             Delete case
           </button>
-          <button type="button" onClick={() => dialog.current?.close()}>
+          <button ref={keep} type="button" onClick={() => dialog.current?.close()}>
             Keep it
           </button>
         </div>

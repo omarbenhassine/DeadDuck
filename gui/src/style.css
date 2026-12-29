@@ -475,7 +475,6 @@ button.link {
   align-items: center;
   gap: 0.5rem;
   padding-inline: 0.9rem;
-  border-color: var(--line);
   font-weight: 400;
 }
 .filters button:hover {
@@ -909,7 +908,7 @@ button.quiet {
   gap: 0.4rem;
   min-height: 2.75rem;
   padding: 0.35rem 0.8rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 6px;
 }
 .filter label:hover {
@@ -1073,6 +1072,9 @@ th {
 .email li code {
   display: block;
 }
+.email .facts + p {
+  margin: 0.9rem 0 0;
+}
 .email ul {
   margin: 0;
   padding: 0;
@@ -1171,7 +1173,9 @@ pre.hex {
   width: max-content;
   white-space: pre;
 }
+/* The line tells the marked part apart where its colour is too faint. */
 mark {
+  border-bottom: 2px solid var(--ring);
   background: var(--evidence);
   color: var(--on-orange);
 }
@@ -1411,4 +1415,34 @@ details h3 {
 }
 .suggestions .dismissed p {
   text-decoration: line-through;
+}
+
+/* Quick answers come before it shows, so that a page does not flicker. */
+.loading {
+  animation: appear 0s 0.4s backwards;
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+/* Such a contrast theme takes the backgrounds away, and draws every border that was invisible. */
+@media (forced-colors: active) {
+  .tabs a {
+    border-color: Canvas;
+  }
+  .tabs a[aria-current] {
+    border-color: Highlight;
+  }
+  .choices li > button[aria-pressed="true"],
+  .filters button[aria-pressed="true"],
+  .filter label:has(:checked),
+  .processes button[aria-pressed="true"],
+  .top nav a[aria-current],
+  .tree a[aria-current],
+  tr[aria-current] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
 }

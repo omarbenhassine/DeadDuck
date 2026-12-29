@@ -13,7 +13,7 @@ import {
   textParts,
 } from "./bytes.ts";
 import { messageOf, useAction } from "./hooks.ts";
-import { Trouble } from "./parts.tsx";
+import { Loading } from "./parts.tsx";
 
 interface Props {
   sha256: string;
@@ -40,8 +40,7 @@ export function Viewer(props: Props) {
     };
   }, [sha256]);
 
-  if (error) return <Trouble>{error}</Trouble>;
-  if (!head) return null;
+  if (error || !head) return <Loading error={error} />;
   if (!size) return <p>The file is empty.</p>;
   const mode = chosen ?? (looksLikeText(head) ? "text" : "hex");
   return (
@@ -157,8 +156,7 @@ function Page(props: Props & { mode: "text" | "hex"; encoding: Encoding }) {
     } else box.current.scrollTop = 0;
   }, [shown]);
 
-  if (error) return <Trouble>{error}</Trouble>;
-  if (!shown) return null;
+  if (error || !shown) return <Loading error={error} />;
   const end = shown.start + shown.data.length;
   const move = (place: number) => onMove({ start: Math.max(place, 0), length: 0 });
   return (
