@@ -112,10 +112,10 @@ def page(components: list[dict[str, Any]]) -> str:
         " `/usr/share/licenses`. The packed Python has them in its folder `licences`.",
         "",
         "This list names what DeadDuck uses directly. `tools/make_components.py` lists everything"
-        " in an installer, down to the libraries built into other parts, and follows every file to its"
-        " part. It stops at a file or a licence that it does not know. For a few programs it relies"
-        " on `tools/licences.toml`, which says who names those libraries. Nobody with legal"
-        " training has read either list.",
+        " in an installer, down to the libraries built into other parts, and follows every file"
+        " to its part. It stops at a file or a licence that it does not know. For a few programs"
+        " it relies on `tools/licences.toml`, which says who names those libraries. Nobody with"
+        " legal training has read either list.",
         "",
         "| Component | Licence | Part of DeadDuck | Source |",
         "|---|---|---|---|",

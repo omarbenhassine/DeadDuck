@@ -1,0 +1,206 @@
+name: Release
+
+# Builds what people download, tests exactly those files, signs them and drafts a release. The owner
+# starts it by pushing a tag such as v0.1.0b1, approves the signing, and publishes the draft.
+#
+# Started by hand, or by a pull request that changes how a release is made, it is a rehearsal: it
+# builds and tests the same files, and does not sign them. No job here restores a cache, because
+# other workflows can write to those.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - components.toml
+      - docs/verify.md
+      - src/deadduck/worker_image/Dockerfile
+      - src/deadduck/plugins/*/Dockerfile
+      - src/deadduck/plugins/*/requirements.txt
+      - tests/release/**
+      - tools/check_release.py
+      - tools/licences.toml
+      - tools/make_bundle.py
+      - tools/make_components.py
+      - tools/make_sources.py
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_LOCKED: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      checks: read # to see whether the checks of this commit are green
+      actions: read # to see whether the signing job waits for a person
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
+      version: ${{ steps.sums.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # to see whether the commit is on main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - run: uv sync
+      - name: Refuse the wrong commit
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run python tools/check_release.py "$GITHUB_REF_NAME"
+      - name: Build the installer
+        run: uv run python tools/make_bundle.py
+      - name: List its parts
+        run: uv run python tools/make_components.py
+      - name: Collect the source code of its parts
+        run: uv run python tools/make_sources.py
+      - name: Note the checksums
+        id: sums
+        working-directory: dist
+        run: |
+          version=$(uv run python -c "from deadduck import __version__; print(__version__)")
+          sha256sum deadduck-* > "deadduck-$version-SHA256SUMS"
+          # GitHub takes no file of 2 GiB or more.
+          if find . -size +2147483647c | grep .; then exit 1; fi
+          ls -l
+          {
+            echo "version=$version"
+            echo "sums<<END"
+            cat "deadduck-$version-SHA256SUMS"
+            echo "END"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  test:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - run: uv sync
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: files
+          path: dist
+      - name: These are the files that were built
+        working-directory: dist
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: echo "$SUMS" | sha256sum --check --strict
+      - name: Install and scan without a network
+        run: tools/installer/try.sh dist/deadduck-*-linux-x86_64.tar
+      - name: Update, go back and remove, also when killed at every step
+        run: uv run pytest -m installer --durations=10
+      - name: The guide for checking a download, on files that others have signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run pytest -m release tests/release
+
+  # Everything a signature stands for happens before this job. It runs nothing from the repository,
+  # and signs only the files that the build job named and the test job tried.
+  sign:
+    if: github.event_name == 'push'
+    needs: [build, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release # waits for the owner
+    permissions:
+      id-token: write # to prove to the signing service which workflow this is
+      attestations: write # to keep the signature at GitHub as well
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: files
+          path: files
+      - name: These are the files that were built
+        working-directory: files
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: echo "$SUMS" | sha256sum --check --strict
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: attest
+        with:
+          subject-path: files/*
+      - name: Name the signature after the version
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          mkdir signature
+          cp "$BUNDLE" "signature/deadduck-$VERSION.sigstore.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signature
+          path: signature/
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    needs: [build, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # to create the draft
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          merge-multiple: true
+      - name: Draft the release with exactly the files that were signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SUMS: ${{ needs.build.outputs.sums }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          (cd files && echo "$SUMS" | sha256sum --check --strict)
+          pages="https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs"
+          cat > notes.md <<END
+          DeadDuck is in public beta. **Detection has not been measured on real malware.** "Nothing stands out" never means that a file is safe.
+
+          Check the download before you unpack it, as [the guide]($pages/verify.md) says:
+
+              gh attestation verify deadduck-$VERSION-linux-x86_64.tar \\
+                --bundle deadduck-$VERSION.sigstore.json \\
+                --repo $GITHUB_REPOSITORY \\
+                --signer-workflow $GITHUB_REPOSITORY/.github/workflows/release.yml \\
+                --source-ref refs/tags/$GITHUB_REF_NAME
+
+          | File | What it is |
+          |---|---|
+          | deadduck-$VERSION-linux-x86_64.tar | the installer, for Linux on x86-64, with everything it needs |
+          | deadduck-$VERSION.sigstore.json | the signature of all the other files |
+          | deadduck-$VERSION-components.cdx.json | every part of the installer with its licence (CycloneDX) |
+          | deadduck-$VERSION-sources.tar | the source code of the parts whose licence asks for it. You do not need it to use DeadDuck |
+          | deadduck-$VERSION-SHA256SUMS | the checksums |
+          END
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --draft --prerelease \
+            --title "DeadDuck $VERSION" --notes-file notes.md
