@@ -3,6 +3,11 @@
 import hashlib
 import math
 import mmap
+import os
+
+# Magika runs on onnxruntime, which reports to Microsoft unless it is told not to before it starts.
+# The container has no network either way.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 import deadduck_text as text
 import numpy
