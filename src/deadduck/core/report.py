@@ -13,8 +13,9 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
+from deadduck.core.excerpt import AROUND, Excerpt, excerpt
 from deadduck.core.model import Notes
-from deadduck.core.text import defanged, event_target, printable
+from deadduck.core.text import URL, defanged, event_target, printable
 
 type Reader = Callable[[str, int, int], bytes]
 """Part of a sample, given its hash, a position and a length."""
@@ -29,6 +30,7 @@ MAX_ROWS = 1000
 MAX_DEPTH = 12  # levels to indent
 MAX_EVENTS = 300  # of one record
 EXCERPT = 96  # bytes of evidence for each reason
+LONGEST = 600  # and how many if they are text
 
 STYLE = """
 :root { color-scheme: light; --ink: #17181b; --soft: #5a5964; --line: #d3d2da; --page: #ffffff;
@@ -58,6 +60,9 @@ ol, ul { padding-left: 1.3rem; } li { margin: .45rem 0; overflow-wrap: anywhere;
 code, pre { font: .8rem/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 code { overflow-wrap: anywhere; }
 pre { margin: .5rem 0 1.25rem; padding: .75rem .9rem; overflow-x: auto; background: var(--panel); }
+pre.text { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: .35rem; }
+pre + .soft { margin-bottom: 1.25rem; }
+mark { background: none; color: inherit; font-weight: 700; text-decoration: underline; }
 .wide { overflow-x: auto; } .wide + .wide { margin-top: 1.5rem; }
 table { width: 100%; min-width: 46rem; border-collapse: collapse; font-size: .85rem; }
 th, td { padding: .45rem .9rem .45rem 0; text-align: left; vertical-align: top;
@@ -254,8 +259,7 @@ def _reasons(view: dict[str, Any], read: Reader) -> Iterator[str]:
         )
         piece = finding["evidence"][0]
         if piece["kind"] == "offset":
-            data = read(finding["file"], piece["start"], min(piece["length"], EXCERPT))
-            yield f"<pre>{escape(chr(10).join(hexadecimal(data, piece['start'])))}</pre>"
+            yield from _bytes(finding["file"], piece["start"], piece["length"], read)
         elif piece["kind"] == "event":
             event = events[finding["file"], finding["plugin"], piece["start"]]
             yield f"<pre>{escape(event_line(event))}</pre>"
@@ -269,6 +273,45 @@ def _reasons(view: dict[str, Any], read: Reader) -> Iterator[str]:
             "ul",
             (f"{text(known[n]['claim'], 500)} (F-{n})" for n in summary["reassuring"]),
         )
+
+
+def _bytes(file: str, start: int, length: int, read: Reader) -> Iterator[str]:
+    """Evidence as text, with the line around it, or as bytes if it is no text."""
+    first = max(start - AROUND, 0)
+    length = max(length, 1)
+    shown = min(length, LONGEST)
+    data = read(file, first, start - first + shown + (AROUND if shown == length else 0))
+    if found := excerpt(data, start - first, shown):
+        more = "…" if shown < length else ""
+        before, marked, after = map(_several, _unclickable(found))
+        yield f'<pre class="text">{before}<mark>{marked}</mark>{more}{after}</pre>'
+        yield f'<p class="soft">The evidence is marked. It is at byte {start:#x} of the file.</p>'
+    else:
+        shown_bytes = data[start - first :][: min(length, EXCERPT)]
+        yield f"<pre>{escape(chr(10).join(hexadecimal(shown_bytes, start)))}</pre>"
+
+
+def _unclickable(found: Excerpt) -> Iterator[str]:
+    """The three parts, with every address in them defanged, also one that lies across them."""
+    parts = (found.before, found.marked, found.after)
+    whole = "".join(parts)
+    letters = list(whole)
+    for match in URL.finditer(whole):
+        host = match[0].index("://")
+        for at in range(match.start(), match.end()):
+            if at - match.start() > host and letters[at] == ".":
+                letters[at] = "[.]"
+        if match[0][:4].lower() == "http":
+            letters[match.start() + 1 : match.start() + 3] = "xx"
+    start = 0
+    for part in parts:
+        yield "".join(letters[start : start + len(part)])
+        start += len(part)
+
+
+def _several(some: str) -> str:
+    """Lines of a sample as harmless HTML text."""
+    return "\n".join(text(line, 2 * LONGEST) for line in some.expandtabs(4).split("\n"))
 
 
 def event_line(event: dict[str, Any]) -> str:

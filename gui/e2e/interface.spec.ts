@@ -219,6 +219,19 @@ test("related cases are looked up again when checks have finished", async ({ pag
   await expect(page.getByRole("link", { name: new RegExp(`Case \\d+, ${first}`) })).toBeVisible();
 });
 
+test("an email shows its sender and where its links lead", async ({ page }) => {
+  await open(page, "From: a message");
+  const email = page.getByRole("region", { name: "The email" });
+  await expect(email).toContainText("help[@]bad[.]example");
+  await expect(email).toContainText("other[@]bad[.]example not the sender’s address");
+  await expect(email).toContainText("SPF: pass DMARC: fail");
+  await expect(email.getByRole("listitem").first()).toHaveText(
+    /^“www.bank.example”\s+shows another address\s+hxxps:\/\/bad\[\.\]example\/a$/,
+  );
+  await expect(email).toContainText("Pay now <img src=x onerror=alert(1)>\\u{202e}");
+  await expect(email.locator("a, img")).toHaveCount(0);
+});
+
 test("notes that are not saved wait until one comes back", async ({ page }) => {
   await open(page, "evil");
   await page.getByRole("link", { name: "Report", exact: true }).click();

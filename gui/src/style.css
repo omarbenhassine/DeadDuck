@@ -1046,6 +1046,45 @@ th {
 .facts dd {
   margin: 0;
 }
+.email {
+  margin-bottom: 1.75rem;
+  padding: 1.1rem 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.email h2 {
+  margin-top: 0;
+}
+.email .facts {
+  margin: 0;
+}
+.email h3 {
+  margin: 1.1rem 0 0.4rem;
+}
+.email dd code {
+  margin-right: 0.6rem;
+}
+.email .answer {
+  margin-right: 1.1rem;
+}
+.email .answer ~ .soft,
+.email li code {
+  display: block;
+}
+.email ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.email li {
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+}
+.stands-out {
+  color: var(--medium);
+}
 dialog {
   max-width: 30rem;
   padding: 1.5rem;

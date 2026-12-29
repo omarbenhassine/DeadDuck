@@ -43,10 +43,24 @@ from deadduck.core.workspace import Workspace
 from tests.unit.test_schedule import ALL, FakeAnalyser, plugin
 
 JADX = plugin("jadx", "android/apk", produces="artefact", slow=True, on_request=True)
+EMAIL = plugin("email", "email/*")
 START, FILE, NETWORK = EventKind.PROCESS, EventKind.FILE, EventKind.NETWORK
 PEOPLE = {"alice": Role.ANALYST, "bob": Role.ANALYST, "rita": Role.READER}
 PASSWORD = "correct horse battery"  # noqa: S105 - only for the browser tests
 HOSTILE = "<img src=x onerror=alert(1)>\u202e"
+MESSAGE = {
+    "from": {"name": f"Your bank {HOSTILE}", "address": "help@bad.example"},
+    "reply_to": "other@bad.example",
+    "to": ["ann@good.example"],
+    "subject": f"Pay now {HOSTILE}",
+    "date": "Tue, 29 Dec 2026 10:00:00 +0000",
+    "sender_checks": {"spf": "pass", "dmarc": "fail"},
+    "links": [
+        {"text": "www.bank.example", "target": "https://bad.example/a", "other": True},
+        {"text": HOSTILE, "target": "https://good.example/", "other": False},
+    ],
+    "links_found": 2,
+}
 
 
 class Pretender(FakeAnalyser):
@@ -61,6 +75,10 @@ class Pretender(FakeAnalyser):
             return self.recorded(manifest, artefact)
         if manifest.name == "identify" and data.startswith(b"app"):
             return Analysis(self.finished(manifest, artefact), "android/apk")
+        if manifest.name == "identify" and data.startswith(b"From: "):
+            return Analysis(self.finished(manifest, artefact), "email/eml")
+        if manifest.name == "email":
+            return Analysis(self.finished(manifest, artefact, facts=MESSAGE))
         if manifest.name == "jadx":
             return self.classes(manifest, artefact)
         if manifest.name == "ghidra":
@@ -161,7 +179,7 @@ def main() -> None:
     home = Path(sys.argv[1])
 
     def opener() -> Workspace:
-        workspace = Talkative(home, [*ALL, JADX])
+        workspace = Talkative(home, [*ALL, JADX, EMAIL])
         workspace.analyser = cast(Analyser, Pretender(workspace.store))
         return workspace
 

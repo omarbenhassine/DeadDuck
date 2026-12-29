@@ -204,6 +204,29 @@ def test_every_part_is_there() -> None:
     assert "2026-12-25 10:20 UTC" in page
 
 
+def test_evidence_that_is_text_shows_its_line() -> None:
+    data = b"one\ntwo <b>evil</b> http://a.example/b " + "\u202e".encode() + b"\nthree"
+    view = case()
+    view["findings"][0]["evidence"] = [
+        {"kind": "offset", "start": data.index(b"evil"), "length": 4}
+    ]
+    page = html(view, lambda sha, start, length: data[start : start + length])
+    assert "two &lt;b&gt;<mark>evil</mark>&lt;/b&gt; hxxp://a[.]example/b \\u{202e}</pre>" in page
+    assert "It is at byte 0xb of the file" in page
+    assert "three" not in page
+
+
+def test_an_address_stays_harmless_where_the_evidence_cuts_it() -> None:
+    data = b"see http://a.example.com/x.js now"
+    view = case()
+    for part in (b"a.example", b"http", b"p://a.ex", b"http://a.example.com/x.js"):
+        start = data.index(part)
+        view["findings"][0]["evidence"] = [{"kind": "offset", "start": start, "length": len(part)}]
+        page = html(view, lambda sha, at, length: data[at : at + length])
+        shown = re.sub("</?mark>", "", page)
+        assert "see hxxp://a[.]example[.]com/x.js now" in shown
+
+
 def test_long_lists_are_cut_and_say_so() -> None:
     page = html(case(count=MAX_ROWS + 5), sample)
     assert "5 more are left out here" in page

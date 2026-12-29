@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Behaviour } from "./Behaviour.tsx";
 import { Checks, Live } from "./Checks.tsx";
+import { Email, emailOf } from "./Email.tsx";
 import { FilePanel } from "./FilePanel.tsx";
 import { useAsk, useMe, useTitle } from "./hooks.ts";
 import { isUnsaved, useDraft } from "./notes.ts";
@@ -137,7 +138,14 @@ function Pane(props: {
         onChange={props.onChange}
       />
     );
-  return early(view, props.now) ? <Live view={view} now={props.now} /> : <Reasons view={view} />;
+  if (early(view, props.now)) return <Live view={view} now={props.now} />;
+  const email = emailOf(view);
+  return (
+    <>
+      {email ? <Email view={view} sha256={email} /> : null}
+      <Reasons view={view} />
+    </>
+  );
 }
 
 function Tree({ view, chosen }: { view: CaseView; chosen: string }) {
