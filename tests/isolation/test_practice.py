@@ -106,9 +106,13 @@ def test_the_button_leads_to_the_same_case(tmp_path: Path) -> None:
 
         case = ask("POST", "/api/practice")["id"]
         end = time.monotonic() + 300
-        while ask("GET", f"/api/cases/{case}/state")["unfinished"]:
+        # Between a finished check and the checks that follow from it, no work is open for a moment.
+        # So this looks at the phase too, as the web interface does.
+        while (now := ask("GET", f"/api/cases/{case}/state"))["work"]["phase"] != "idle":
             assert time.monotonic() < end, "the scan did not end"
             time.sleep(0.2)
+        assert not now["unfinished"]
+        assert not now["work"]["error"]
         view = ask("GET", f"/api/cases/{case}")
         names = {file["sha256"]: file["found"][0] for file in view["files"]}
         [last] = [sha for sha, place in names.items() if place["name"] == CHAIN[-1]]
