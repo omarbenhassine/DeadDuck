@@ -99,8 +99,10 @@ def test_the_button_leads_to_the_same_case(tmp_path: Path) -> None:
             connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=60)
             connection.request(method, path, headers={"Authorization": f"Bearer {server.token}"})
             answer = connection.getresponse()
-            assert answer.status == 200
-            return json.loads(answer.read())
+            content = answer.read()
+            connection.close()
+            assert answer.status == 200, content
+            return json.loads(content)
 
         case = ask("POST", "/api/practice")["id"]
         end = time.monotonic() + 300
