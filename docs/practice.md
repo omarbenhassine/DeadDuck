@@ -191,4 +191,4 @@ Case 0001 is gone, with 5 files that no other case has.
 
 The report is a file of your own, so delete it yourself.
 
-Next, read [Handling samples safely](safe-handling.md) before you open a file that somebody sent you. The [command line guide](cli.md) explains every command.
+Next, read [Handling samples safely](safe-handling.md) before you open a file that somebody sent you. The [command line guide](cli.md) explains every command, and the [web interface guide](web-interface.md) every page.
