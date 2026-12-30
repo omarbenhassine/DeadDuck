@@ -4,7 +4,7 @@ What changed for the people who use DeadDuck. The format follows [Keep a Changel
 
 Before 1.0, any new version can change commands and files. This page then says so, and says whether you can go back.
 
-## [0.1.0b1] - Unreleased
+## [0.1.0b1] - 2026-12-31
 
 The first public beta. It is for blue teams who want to try DeadDuck, first on harmless files.
 
@@ -23,6 +23,7 @@ The first public beta. It is for blue teams who want to try DeadDuck, first on h
 - [A practice case](docs/practice.md): a harmless, invented email that leads you through DeadDuck in about five minutes. Run `deadduck practice`, or use the button on the empty case list.
 - [A way back](docs/quick-start.md#go-back-after-a-bad-update) after a bad update, with `go-back.sh`.
 - [Complete removal](docs/quick-start.md#remove-deadduck), with `remove.sh`. Your cases stay, unless you ask for more.
+- [A start page for all guides](docs/README.md), a guide to [the web interface](docs/web-interface.md), and a page for [when something does not work](docs/troubleshooting.md).
 - [A page about privacy](docs/privacy.md), which says what is stored, where, and what can leave your computer.
 - A list of every part of the installer with its licence, and the source code of those parts whose licence asks for it.
 
