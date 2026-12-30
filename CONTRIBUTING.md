@@ -36,6 +36,13 @@ npm run e2e
 
 `deadduck gui` shows what `npm run build` made. Texts from samples go through `printable` in `gui/src/text.ts`, and never into HTML.
 
+After a change to the installer, build one and try it. This needs Docker, takes about 10 minutes, and must not run next to other tests with Docker:
+
+```sh
+uv run python tools/make_bundle.py
+uv run pytest -m installer
+```
+
 ## Adding a dependency or tool
 
 List it in `components.toml` with its licence and where you read it. Only permissive licences can be integrated. GPL, AGPL and similar tools must stay separate programs that users download themselves.

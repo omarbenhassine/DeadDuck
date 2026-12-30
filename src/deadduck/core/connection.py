@@ -66,20 +66,21 @@ class Sqlite:
 
     def __init__(self, path: Path, migrations: list[str]) -> None:
         self._path = path
-        path.touch(mode=0o600, exist_ok=True)
-        self._db = sqlite3.connect(path, isolation_level=None)
-        self._db.row_factory = sqlite3.Row
-        try:
-            self.execute("PRAGMA foreign_keys = ON")
-            self.execute("PRAGMA secure_delete = ON")  # a purged case leaves no traces
-            # One at a time, because two that create or upgrade it at once get in each other's way.
-            with path.with_name(f"{path.name}.lock").open("w") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX)
+        # One at a time, because two that create or upgrade it at once get in each other's way. The
+        # file is opened only then, because going back to an earlier version replaces it.
+        with path.with_name(f"{path.name}.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            path.touch(mode=0o600, exist_ok=True)
+            self._db = sqlite3.connect(path, isolation_level=None)
+            self._db.row_factory = sqlite3.Row
+            try:
+                self.execute("PRAGMA foreign_keys = ON")
+                self.execute("PRAGMA secure_delete = ON")  # a purged case leaves no traces
                 self.execute("PRAGMA journal_mode = WAL")
                 self._upgrade(migrations)
-        except BaseException:
-            self.close()
-            raise
+            except BaseException:
+                self.close()
+                raise
 
     def execute(self, sql: str, values: Sequence[Any] = (), /) -> Rows:
         return self._db.execute(sql, values)
@@ -128,6 +129,8 @@ class Sqlite:
                 if self._db.in_transaction:
                     self.execute("ROLLBACK")
                 raise DatabaseError(f"Upgrade to layout {number} failed: {error}") from error
+        if missing and current:
+            self._drop_older_copies(current)
 
     def _back_up(self, version: int) -> None:
         target = self._path.with_name(f"{self._path.name}.v{version}.bak")
@@ -138,6 +141,13 @@ class Sqlite:
             self._db.backup(copy)
         finally:
             copy.close()
+
+    def _drop_older_copies(self, version: int) -> None:
+        """Keep the copy from this update only. Going back further is not possible anyway."""
+        for copy in self._path.parent.glob(f"{self._path.name}.v*.bak"):
+            number = copy.name.removeprefix(f"{self._path.name}.v").removesuffix(".bak")
+            if number.isdecimal() and int(number) < version:
+                copy.unlink(missing_ok=True)
 
 
 def connect_sqlite(path: Path, migrations: list[str] | None = None) -> Connection:

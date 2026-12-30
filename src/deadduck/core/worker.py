@@ -19,6 +19,7 @@ from importlib.resources import as_file, files
 from itertools import chain
 from typing import BinaryIO, cast
 
+from deadduck.core.installed import Installed, RecordError, read_record
 from deadduck.core.model import Artefact, Outcome
 
 MB = 1024 * 1024
@@ -127,6 +128,13 @@ class Runner:
         return done.stdout.strip()
 
     @cached_property
+    def _installed(self) -> Installed:
+        try:
+            return read_record()
+        except RecordError as error:
+            raise WorkerError(str(error)) from None
+
+    @cached_property
     def _uses_apparmor(self) -> bool:
         options = json.loads(self._ask("info", "--format", "{{json .SecurityOptions}}")) or []
         return any(option.startswith("name=apparmor") for option in options)
@@ -136,8 +144,13 @@ class Runner:
         return self._ask("version", "--format", "{{.Server.Version}}")
 
     def image_id(self, image: str) -> str:
-        """The exact version of an image, which changes whenever its contents do."""
-        return self._ask("image", "inspect", "--format", "{{.Id}}", image)
+        """The exact version of an image, which changes whenever its contents do.
+
+        An installed copy uses only the images that it was installed with, whatever has their
+        names by now.
+        """
+        exact = self._installed.images.get(image, image)
+        return self._ask("image", "inspect", "--format", "{{.Id}}", exact)
 
     def _options(
         self, name: str, limits: Limits, sample_size: int, request_size: int, seccomp: str
@@ -159,7 +172,7 @@ class Runner:
             *("--tmpfs", f"/tmp:size={disk_mb}m,mode=1777,nosuid,nodev"),  # noqa: S108
         ]
         if self._uses_apparmor:
-            options += ["--security-opt", f"apparmor={APPARMOR_PROFILE}"]
+            options += ["--security-opt", f"apparmor={self._installed.profile or APPARMOR_PROFILE}"]
         return options
 
     def run(

@@ -145,7 +145,7 @@ jobs:
 
   installer:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -158,6 +158,8 @@ jobs:
       - run: uv run python tools/make_bundle.py
       - name: Install and scan without a network
         run: tools/installer/try.sh dist/deadduck-*.tar
+      - name: Update, go back and remove, also when killed at every step
+        run: uv run pytest -m installer --durations=10
 
   # One fixed name for branch protection, whatever jobs exist above.
   all-checks:

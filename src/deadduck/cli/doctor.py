@@ -99,7 +99,12 @@ def _isolation(plugin: Manifest, runner: Runner) -> Check:
     command = ["python", "-I", "-c", "import platform; print(platform.version())"]
     try:
         result = runner.run(
-            plugin.image, command, [b"test"], 4, _refuse, Limits(seconds=30, memory_mb=512)
+            runner.image_id(plugin.image),
+            command,
+            [b"test"],
+            4,
+            _refuse,
+            Limits(seconds=30, memory_mb=512),
         )
         works = result.outcome is Outcome.OK
         detail = "a worker ran in gVisor" if works else f"{result.message} {result.log[-300:]}"

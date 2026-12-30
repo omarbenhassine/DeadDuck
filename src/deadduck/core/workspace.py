@@ -209,17 +209,22 @@ class Workspace:
     def overview(self, case: Case) -> dict[str, Any]:
         return overview(self.db, case, self.plugins)
 
+    def copies(self) -> list[Path]:
+        """The case database as it was at an update, or before going back from one."""
+        return sorted(self.home.glob("cases.db.v*.bak"))
+
     def purge(self, case: Case) -> int:
         """Delete a case for good, with the samples no other case has. Returns how many."""
         with only_one(self.db, case.id):
             going = self.db.only_in(case.id)
+            # Copies from an update still hold the case. They go before the case itself, so that
+            # going back to an earlier version can never bring it back.
+            for copy in self.copies():
+                copy.unlink(missing_ok=True)
             # Samples first: if this is interrupted, the case is still there to purge again.
             for sha256 in going:
                 with suppress(StoreError):
                     self.store.remove(sha256)
             self.db.delete_case(case.id)
-            # Copies made before a layout upgrade would still hold the case.
-            for backup in self.home.glob("cases.db.v*.bak"):
-                backup.unlink()
         (self.home / f"case-{case.id}.lock").unlink(missing_ok=True)
         return len(going)
