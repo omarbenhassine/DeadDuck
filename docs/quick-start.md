@@ -100,6 +100,8 @@ The [command line guide](cli.md) explains every command and option, with example
 
 [What DeadDuck can read](file-types.md) lists the kinds of files and what is looked at in each. [What DeadDuck tells you about a case](verdicts.md) explains the result. "Nothing stands out" never means that a file is safe.
 
+DeadDuck sends nothing by itself. [Privacy](privacy.md) says what stays on your computer, where, and what can leave it.
+
 ## Update
 
 Close DeadDuck, then run the installer of the new version. Your cases stay. If the update is stopped in the middle, one complete version still works, and running the installer again finishes the work.

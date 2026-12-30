@@ -21,21 +21,13 @@ from pathlib import Path
 import pytest
 
 from make_bundle import ROOT, write_sums
-from tests.installer.variant import docker, make_variant, stop_at, unpack
+from tests.installer.variant import docker, make_variant, stop_at
 
 pytestmark = pytest.mark.installer
 
 PROFILES = Path("/etc/apparmor.d")
 SMALL = ("identify", "yara")
 EICAR = r"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR" + "-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
-
-
-@pytest.fixture(scope="session")
-def full(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    bundles = sorted((ROOT / "dist").glob("deadduck-*-linux-x86_64.tar"))
-    chosen = os.environ.get("DEADDUCK_BUNDLE")
-    assert chosen or len(bundles) == 1, "build one installer first: tools/make_bundle.py"
-    return unpack(Path(chosen) if chosen else bundles[0], tmp_path_factory.mktemp("full"))
 
 
 @pytest.fixture(scope="session")
