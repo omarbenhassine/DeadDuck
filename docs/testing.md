@@ -108,6 +108,19 @@ GitHub's checks do this with two real installers, on Ubuntu 24.04. The second on
 
 **Not tested:** Windows, a computer that was not set up by GitHub, and a power cut during an update of the program. The database was tested for that, see above.
 
+## The files of a release
+
+The release workflow tests exactly the files that it signs later. It also runs [the guide for checking a download](verify.md) on a file that another project has signed in the same way.
+
+| What | Result |
+|---|---|
+| The right file, with no network and no GitHub account | Accepted |
+| The same file with one changed byte | Refused |
+| Signed by another repository, by another workflow, or for another version | Refused |
+| Every file in the installer belongs to a part in the list of components, or is named as an exception | Yes, for version 0.0.1 on 2026-12-29: 938 parts, each with a licence |
+
+**Not tested:** the check of a file that DeadDuck itself has signed. There is none yet.
+
 ## The practice case
 
 GitHub's checks follow [the guide](practice.md) with the real analysis tools and compare what they print. They also open the case from a fresh installation without a network, once by command and once as the button does.

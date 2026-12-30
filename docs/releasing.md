@@ -1,0 +1,39 @@
+# Make a release
+
+For the owner of the repository. A workflow builds, tests and signs a release: [release.yml](../.github/workflows/release.yml). Nobody builds one on their own computer.
+
+## Once, before the first release
+
+Only the owner can do this, in the settings of the repository on GitHub:
+
+1. **Environments:** create one named `release`. Tick **Required reviewers**, add yourself, and save. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the tag rule `v*`. Without the reviewer the workflow refuses to build a release.
+2. **General:** in the part **Releases**, tick **Enable release immutability**. It counts only for later releases. Then nobody can change the files or the tag of a published release, you included.
+3. **Rules, Rulesets:** add a tag ruleset for `v*` that only lets you create tags, and lets nobody change or delete them.
+
+## Rehearse
+
+Open **Actions, Release, Run workflow** and choose `main`. This builds and tests everything that a release has, but signs nothing and creates no tag and no release. A pull request that changes how a release is made does the same. The files stay on the page of the run for seven days.
+
+## Release
+
+1. Set the version in `pyproject.toml`, run `uv lock`, and merge that by pull request. Wait until **Checks** is green on `main`.
+2. Tag that commit, and push the tag:
+
+   ```sh
+   git fetch origin
+   git tag v0.1.0b1 origin/main
+   git push origin v0.1.0b1
+   ```
+
+   The workflow refuses if the tag and the version differ, if the commit is not on `main`, or if its checks are not green.
+3. After the build and the tests, GitHub asks you to approve the job **sign**. Look at the results first. **A signature goes into a public log and stays there for good**, with the name of the repository and the workflow.
+4. The workflow then drafts a release with all files. Download the installer and the signature from the draft, and [check them](verify.md).
+5. Publish the draft. With immutable releases, the files cannot change after this.
+
+## If a release is bad
+
+A published file cannot be taken back from the people who have it.
+
+1. Edit the text of the release. Say at the top what is wrong, and which version to use. [Going back](quick-start.md) to the version before works once on each computer.
+2. If it is dangerous, publish a [security advisory](https://github.com/omarbenhassine/deadduck/security/advisories) as well, and delete the release. The tag stays used: GitHub never gives the tag of an immutable release free.
+3. Repair the fault on `main` and release the next version. Never use a version number twice.

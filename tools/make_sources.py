@@ -81,6 +81,24 @@ OTHERS = [
         f"{MAVEN}/ch/qos/logback/logback-classic/1.5.38/logback-classic-1.5.38-sources.jar",
         "7f0a30657cb7b63379686419924e73851fa7e5159e0c3d7c653646030a142643",
     ),
+    Source(
+        "directories-jvm 0.1.4",
+        ("jadx",),
+        f"{MAVEN}/io/get-coursier/util/directories/0.1.4/directories-0.1.4-sources.jar",
+        "7071b767148a7757441ed2caa3f4f9e089399e193eef55bbd9c7b405bcdef50b",
+    ),
+    Source(
+        "directories-jvm 0.1.4",
+        ("jadx",),
+        f"{MAVEN}/io/get-coursier/util/directories-jni/0.1.4/directories-jni-0.1.4-sources.jar",
+        "db419443ddc9badd3bbb1fb4de6fe0f4f7f530c7c4b9294f6876de19fd490ee2",
+    ),
+    Source(
+        "Eigen 5.0.1, built into onnxruntime",
+        ("identify",),
+        "https://github.com/eigen-mirror/eigen/archive/bc3b39870ecb690a623a3f49149a358b95c5781d.zip",
+        "851549d5c28971ba2ed322e764f3c05929235d37187caa252f0019e9755c6b89",
+    ),
 ]
 
 
@@ -133,8 +151,8 @@ def page(debian: list[tuple[str, str]], others: list[Source]) -> str:
         [
             f"# Source code for DeadDuck {__version__}",
             "",
-            "The analysis tools in the installer hold programs under the GPL, the LGPL and the EPL."
-            " This file has their source code, in the versions that are in the installer.",
+            "The analysis tools in the installer hold programs under the GPL, the LGPL, the EPL and"
+            " the MPL. This file has their source code, in the versions that are in the installer.",
             "",
             "## Other parts",
             "",

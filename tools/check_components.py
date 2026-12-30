@@ -111,8 +111,11 @@ def page(components: list[dict[str, Any]]) -> str:
         " `/usr/share/doc`, those of Python packages next to the package, and most others in"
         " `/usr/share/licenses`. The packed Python has them in its folder `licences`.",
         "",
-        "This list names what DeadDuck uses directly. Ghidra, jadx, YARA-X, LIEF and some others"
-        " have more libraries built into them, and not every one of those was checked.",
+        "This list names what DeadDuck uses directly. `tools/make_components.py` lists everything"
+        " in an installer, down to the libraries built into other parts, and follows every file"
+        " to its part. It stops at a file or a licence that it does not know. For a few programs"
+        " it relies on `tools/licences.toml`, which says who names those libraries. Nobody with"
+        " legal training has read either list.",
         "",
         "| Component | Licence | Part of DeadDuck | Source |",
         "|---|---|---|---|",

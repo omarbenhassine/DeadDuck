@@ -9,7 +9,7 @@ for feature in BSim BSimFeatureVisualizer GhidraGo GhidraServer GnuDemangler PyG
 done
 # A library for 7z files, which DeadDuck never opens this way. Its licence, the LGPL, would ask for
 # its source code as well.
-rm Ghidra/Features/FileFormats/lib/sevenzipjbinding-*.jar
+rm -r Ghidra/Features/FileFormats/lib/sevenzipjbinding-*.jar Ghidra/Features/FileFormats/data/sevenzipnativelibs
 jars=$(find Ghidra -name '*.jar' -path '*/lib/*' | tr '\n' ':')
 mkdir /tmp/classes
 javac -nowarn -proc:none -cp "$jars" -d /tmp/classes "$here/TakeApart.java"
