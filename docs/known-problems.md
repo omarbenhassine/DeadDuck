@@ -131,12 +131,13 @@ None of this was ever tested. It may work, fail, or give wrong results.
 | Never tried | Who is affected | Meanwhile | Since |
 |---|---|---|---|
 | Real malware | Everybody | Do not rely on DeadDuck alone | 0.0.1 |
+| Installing on a clean computer. This version was tested only on cloud computers, which had Docker and developer tools already | Everybody | Open the [practice case](practice.md) first. If something fails, look at [Troubleshooting](troubleshooting.md) | 0.1.0b1 |
 | A real CAPE sandbox. Everything ran against an imitation | Everybody who connects one | Compare the case with CAPE's own report | 0.0.1 |
 | A real AI model or AI program | Everybody who connects one | Check each suggestion against its evidence | 0.0.1 |
 | Docker Desktop and Podman | Users of those | Use Docker Engine | 0.0.1 |
 | ARM processors and macOS. There is no installer for them | Users of those | Use Linux on x86-64 | 0.0.1 |
 | Linux distributions other than Ubuntu 24.04 | Users of those | Use Ubuntu 24.04, or open the [practice case](practice.md) first | 0.0.1 |
-| Updating, going back and removing on Windows with WSL2 | Users of Windows | [Back up](backup.md) your cases first | 0.1.0b1 |
+| Installing this version on Windows with WSL2, updating it, going back and removing it. Only 0.0.1 was installed there | Users of Windows | [Back up](backup.md) your cases first | 0.1.0b1 |
 | Browsers other than Chromium, and screen readers | Users of those | Use the terminal, which offers the same results | 0.0.1 |
 | The memory of an infected computer | Users of Volatility | Read Volatility's own output too | 0.0.1 |
 | A team in daily use | Nobody, unless you turned it on | Leave the team server off | 0.0.1 |
