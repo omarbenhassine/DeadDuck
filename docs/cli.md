@@ -2278,7 +2278,7 @@ It then ends with exit code 30.
 
 ## Troubleshooting
 
-Messages begin with `deadduck:`. Start with `deadduck doctor`, which finds most problems of the computer.
+Messages begin with `deadduck:`. Start with `deadduck doctor`, which finds most problems of the computer. For the installer, Docker and Windows, see [Troubleshooting](troubleshooting.md).
 
 | Message | Cause | Fix |
 |---|---|---|

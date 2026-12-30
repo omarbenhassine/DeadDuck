@@ -71,6 +71,8 @@ A browser opens. If none does, copy the address from the terminal. Then:
 3. Click a finding to see the bytes behind it.
 4. Open **Report** to write notes, choose the findings, and save the result as HTML, PDF, JSON or STIX.
 
+The [guide to the web interface](web-interface.md) leads through every page.
+
 Only this computer can reach the page, and only with the address from the terminal. Keep that address to yourself. Press Ctrl-C in the terminal to stop.
 
 If DeadDuck runs on another computer, for example an isolated one, reach it through SSH: start `deadduck gui --no-browser --port 8765` there, run `ssh -L 8765:127.0.0.1:8765 THAT-COMPUTER` here, and open the address that it printed.
@@ -95,7 +97,7 @@ If DeadDuck runs on another computer, for example an isolated one, reach it thro
 | Let [an AI program](ai.md) read a case | `deadduck share 1` |
 | Delete a case and its samples | `deadduck purge 1` |
 
-The [command line guide](cli.md) explains every command and option, with examples and a chapter on scripts. The installer puts a copy of all these pages into `~/.local/lib/deadduck/current/docs`.
+The [command line guide](cli.md) explains every command and option, with examples and a chapter on scripts. If something does not work, see [Troubleshooting](troubleshooting.md). The installer puts a copy of [these pages](README.md) into `~/.local/lib/deadduck/current/docs`.
 
 [What DeadDuck can read](file-types.md) lists the kinds of files and what is looked at in each. [What DeadDuck tells you about a case](verdicts.md) explains the result. "Nothing stands out" never means that a file is safe.
 

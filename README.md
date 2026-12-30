@@ -159,6 +159,8 @@ The [known problems](docs/known-problems.md) say what else can go wrong, who is 
 
 ## Guides
 
+**[Start here](docs/README.md)** if you are new: it gives the pages in a good order, and explains the words that they use.
+
 | To do this | Read |
 |---|---|
 | Install, update, go back or remove DeadDuck | [Quick start](docs/quick-start.md) |
@@ -166,7 +168,9 @@ The [known problems](docs/known-problems.md) say what else can go wrong, who is 
 | Learn how DeadDuck works, on a harmless example | [Practice case](docs/practice.md) and [pictures](docs/demo.md) |
 | See what does not work, and what was never tried | [Known problems](docs/known-problems.md) |
 | See what changed between versions | [Change log](CHANGELOG.md) |
+| Work in the browser | [Web interface](docs/web-interface.md) |
 | Look up a command, or call it from a script | [Command line guide](docs/cli.md) |
+| Solve a problem | [Troubleshooting](docs/troubleshooting.md) |
 | Back up your cases, and restore them | [Back up and restore](docs/backup.md) |
 | Understand a result | [What DeadDuck tells you](docs/verdicts.md) and [file types](docs/file-types.md) |
 | Run samples in a sandbox | [Sandbox](docs/sandbox.md) and [lab setup](docs/lab.md) |
