@@ -48,6 +48,7 @@ The analysis tools are images in Docker, with names that begin with `deadduck-`.
 
 - **Downloading** DeadDuck from GitHub shows GitHub your network address. GitHub counts the downloads of each file, and everybody can see that number.
 - **[Checking a download](verify.md)** with a network asks GitHub and Sigstore for the keys that they trust. It tells them nothing about your file.
+- **Installing and removing** use `sudo` on Ubuntu and Debian. If your computer does not know its own name, `sudo` asks your network's name server for it, as with every other command. Ubuntu usually keeps that name in `/etc/hosts`.
 - **Building from the source code** downloads parts from about ten sites. Installing a finished installer needs no network.
 
 ## Inside the analysis tools
@@ -58,7 +59,7 @@ DeadDuck contains programs that other people wrote. One of them tries to report 
 
 GitHub's checks install DeadDuck from nothing on Ubuntu 24.04. Then they scan a file, open the practice case, use the web interface, write a report and purge a case. Two tests watch this:
 
-- One records every attempt to reach another computer, also an attempt that fails. There was none.
+- One records every attempt to reach another computer, also an attempt that fails. There was none, on a computer that knows its own name.
 - The other looks for every file that appeared on the disk, and compares it with the table above. It also fails if the table names a place that stays empty.
 
 **Not tested:** what a browser sends by itself, what Docker sends by itself, and other systems than Ubuntu 24.04.

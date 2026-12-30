@@ -116,7 +116,7 @@ def test_an_attempt_would_be_seen(tmp_path: Path) -> None:
         "curl --silent --max-time 2 https://telemetry.example.com/ || true"
     )
     seen = set(record(tmp_path, script, HOME=str(tmp_path)))
-    assert {"tcp 198.51.100.7 8080", "udp 192.0.2.53 53"} <= seen
+    assert {"tcp 198.51.100.7 8080", "udp 192.0.2.53 53 telemetry.example.com"} <= seen
     if Path("/proc/net/if_inet6").exists():
         assert "tcp 2001:db8::7 80" in seen
 

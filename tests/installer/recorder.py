@@ -13,6 +13,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -41,11 +42,20 @@ ip -6 route add default dev {DEVICE}
 """
     subprocess.run(["sh", "-ec", commands], check=True)
     # Otherwise names would be asked of a server on this computer, and that would look harmless.
-    names = Path("/tmp/deadduck-names")  # noqa: S108 - only this mount namespace sees the result
-    names.write_text(f"nameserver {NAMES}\n", encoding="utf-8")
-    real = str(Path("/etc/resolv.conf").resolve())
-    subprocess.run(["mount", "--bind", str(names), real], check=True)
-    names.unlink()
+    replace("/etc/resolv.conf", f"nameserver {NAMES}\n")
+    # Ubuntu writes the computer's own name into this file, and GitHub's machines lack it. Then
+    # every sudo asks the server for names, and docs/privacy.md says so.
+    known = Path("/etc/hosts").read_text(encoding="utf-8")
+    replace("/etc/hosts", f"{known}\n127.0.1.1 {socket.gethostname()}\n")
+
+
+def replace(path: str, text: str) -> None:
+    """Give a file other contents. Only this mount namespace sees them."""
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8") as file:
+        file.write(text)
+        file.flush()
+        Path(file.name).chmod(0o644)
+        subprocess.run(["mount", "--bind", file.name, str(Path(path).resolve())], check=True)
 
 
 def describe(kind: int, packet: bytes) -> str | None:
@@ -63,7 +73,19 @@ def describe(kind: int, packet: bytes) -> str | None:
     if protocol in HOUSEKEEPING:
         return None
     port = struct.unpack("!H", packet[start + 2 : start + 4])[0] if protocol in (6, 17) else 0
-    return f"{ {6: 'tcp', 17: 'udp'}.get(protocol, protocol) } {target} {port}"
+    text = f"{ {6: 'tcp', 17: 'udp'}.get(protocol, protocol) } {target} {port}"
+    return (
+        f"{text} {asked(packet[start + 20 :])}" if text.startswith("udp") and port == 53 else text
+    )
+
+
+def asked(question: bytes) -> str:
+    """The name that somebody wants to look up."""
+    parts = []
+    while question and question[0]:
+        parts.append(question[1 : question[0] + 1].decode("ascii", "replace"))
+        question = question[question[0] + 1 :]
+    return ".".join(parts)
 
 
 def listen(line: socket.socket, found: list[str], ended: threading.Event) -> None:
