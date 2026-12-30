@@ -1,7 +1,7 @@
 import { type DragEvent, useRef, useState } from "react";
-import { upload } from "./api.ts";
+import { ask, upload } from "./api.ts";
 import { FILTERS, fits, ORDERS, type Order, sorted } from "./cases.ts";
-import { messageOf, useAsk, useChoice, useMe, useTitle } from "./hooks.ts";
+import { messageOf, useAction, useAsk, useChoice, useMe, useTitle } from "./hooks.ts";
 import { Loading, ProgressBar, Sign, State, signOf, Trouble, working } from "./parts.tsx";
 import { caseName, headline, many, moment, printable } from "./text.ts";
 import type { CaseRow, Status } from "./types.ts";
@@ -24,15 +24,30 @@ export function Inbox({ status }: { status: Status | undefined }) {
 }
 
 function Nothing() {
+  const analyst = useMe().role === "analyst";
+  const [run, { busy, error }] = useAction();
+  const practise = () =>
+    run(async () => {
+      location.hash = `#/case/${(await ask<CaseRow>("POST", "/practice")).id}`;
+    });
   return (
     <section className="nothing">
       <img src="/duck-full.webp" alt="" width="440" height="226" />
       <h1>No cases yet</h1>
       <p>
-        {useMe().role === "analyst"
+        {analyst
           ? "Drop a file above to open your first one. DeadDuck takes it apart, says what it found, and shows the bytes behind each finding."
           : "Cases will be listed here when somebody shares them with you."}
       </p>
+      {analyst ? (
+        <>
+          <p>Or try it first with a harmless example. It takes about five minutes.</p>
+          <button type="button" disabled={busy} onClick={practise}>
+            Open the practice case
+          </button>
+          <Trouble>{error}</Trouble>
+        </>
+      ) : null}
     </section>
   );
 }

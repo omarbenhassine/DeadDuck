@@ -26,7 +26,7 @@ from deadduck.api.server import Server
 from deadduck.api.team import TeamServer, encryption
 from deadduck.cli import show
 from deadduck.cli.doctor import examine
-from deadduck.core import report
+from deadduck.core import practice, report
 from deadduck.core.compare import describe, related
 from deadduck.core.database import DatabaseError
 from deadduck.core.gate import Action, Gate, RefusedError, State
@@ -141,6 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("path", nargs="+", help="a file, or - for standard input")
     scan.add_argument("--title", default="", help="name of the case (default: the file's name)")
     scan.add_argument("--password", action="append", default=[], help="password of a locked file")
+    add_work("practice", "Try DeadDuck with a harmless example")
     resume = add_work("resume", "Carry on with a case that is not finished")
     resume.add_argument("case")
     password = add_work("add-password", "Open a case's locked files with a password")
@@ -465,6 +466,19 @@ def _scan(workspace: Workspace, asked: Any) -> int:
     return _work(workspace, case, asked, asked.password)
 
 
+def _practice(workspace: Workspace, asked: Any) -> int:
+    _require_tools(workspace)
+    case, new = practice.start(workspace)
+    if not new:
+        number = show.case_name(case.id)
+        print(
+            f"Case {number} is your practice case already. To start afresh: deadduck purge"
+            f" {number}, then deadduck practice",
+            file=sys.stderr,
+        )
+    return _work(workspace, case, asked, again=not new)
+
+
 def _open_file(path: str) -> BinaryIO:
     # Without O_NONBLOCK, opening a named pipe would wait forever.
     handle = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
@@ -627,6 +641,8 @@ def _tree(workspace: Workspace, asked: Any) -> int:
 
 def _iocs(workspace: Workspace, asked: Any) -> int:
     view = workspace.overview(_case(workspace, asked.case))
+    if view["practice"]:
+        print(view["practice"], file=sys.stderr)  # apart from the list, which may go to a file
     if asked.json:
         hashes = [{"kind": "sha256", "value": file["sha256"], "seen": []} for file in view["files"]]
         _print_json(view["indicators"] + hashes)
@@ -1218,6 +1234,7 @@ def _doctor(workspace: Workspace, asked: Any) -> int:
 
 COMMANDS = {
     "scan": _scan,
+    "practice": _practice,
     "resume": _resume,
     "add-password": _add_password,
     "case": _cases,

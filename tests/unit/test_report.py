@@ -36,6 +36,7 @@ def case(count: int = 1, to_check: tuple[int, ...] = (1,)) -> dict[str, Any]:
         "deadduck": "1.0.0",
         "case": {"id": 7, "title": ATTACK, "created": "2026-12-25T10:20:30+00:00"},
         "no_verdict": NO_VERDICT,
+        "practice": "",
         "experimental": [ATTACK],
         "summary": {
             "to_check": list(to_check),

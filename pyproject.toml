@@ -41,6 +41,7 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/deadduck"]
+exclude = ["src/deadduck/core/practice/source"]  # no readable script on a user's disk
 artifacts = ["src/deadduck/api/site"]  # made by "npm run build" in gui
 
 [tool.ruff]

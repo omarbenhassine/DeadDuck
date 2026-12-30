@@ -14,7 +14,7 @@ from typing import Any, BinaryIO
 from deadduck import __version__
 from deadduck.api.work import Line, Opener
 from deadduck.cli.doctor import examine
-from deadduck.core import report, stix
+from deadduck.core import practice, report, stix
 from deadduck.core.code import Code, all_code
 from deadduck.core.compare import describe, related
 from deadduck.core.model import Access, Answer, Case, JobState, Notes, Role, User
@@ -148,6 +148,7 @@ class Service:
             Route("GET", "/search", self.search),
             Route("GET", "/cases", self.cases),
             Route("POST", "/cases", self.new_case, Role.ANALYST),
+            Route("POST", "/practice", self.practice, Role.ANALYST),
             Route("GET", case, self.case, read),
             Route("DELETE", case, self.delete, own, "deleted it"),
             Route("GET", f"{case}/state", self.state, read),
@@ -348,10 +349,21 @@ class Service:
         # The parts are read one after the other, in this order, by ``open_case``.
         sources: Any = [(name, _Part(request.body, size)) for name, size in parts]
         case = workspace.open_case(sources, printable(title))
+        self._opened(workspace, request, case)
+        self._line.add(case, quick=asked.get("quick") is True, passwords=passwords)
+        return self._listed(workspace, case)
+
+    def _opened(self, workspace: Workspace, request: Request, case: Case) -> None:
         if request.user:
             workspace.db.set_access(case.id, request.user.id, Access.OWNER)
             workspace.db.note(request.user.name, "opened it", case.id)
-        self._line.add(case, quick=asked.get("quick") is True, passwords=passwords)
+
+    def practice(self, workspace: Workspace, request: Request) -> Any:
+        """The practice case. Whoever has one already gets that one, and not a copy."""
+        case, new = practice.start(workspace, request.rights)
+        if new:
+            self._opened(workspace, request, case)
+            self._line.add(case)
         return self._listed(workspace, case)
 
     def case(self, workspace: Workspace, request: Request, case: str) -> Any:

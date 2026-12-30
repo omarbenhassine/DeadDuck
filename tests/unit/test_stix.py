@@ -22,6 +22,7 @@ def view() -> dict[str, Any]:
         "case": {"id": 1, "title": "mail\x1b"},
         "summary": {"to_check": [1, 2], "reassuring": [], "not_checked": ["a locked file"]},
         "no_verdict": NO_VERDICT,
+        "practice": "",
         "files": [
             {"sha256": TOP, "size": 5, "found": [{"name": "a.eml", "parent": None}]},
             {"sha256": CHILD, "size": 6, "found": [{"name": "b'\u202e.exe", "parent": TOP}]},

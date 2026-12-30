@@ -108,6 +108,14 @@ GitHub's checks do this with two real installers, on Ubuntu 24.04. The second on
 
 **Not tested:** Windows, a computer that was not set up by GitHub, and a power cut during an update of the program. The database was tested for that, see above.
 
+## The practice case
+
+GitHub's checks follow [the guide](practice.md) with the real analysis tools and compare what they print. They also open the case from a fresh installation without a network, once by command and once as the button does.
+
+On 2026-12-29, ClamAV 1.5.5 with its database 28210 of 2026-12-13 read the unpacked installer of version 0.0.1 in a cloud computer, the packed images included. It reported nothing. Other antivirus programs were not tested.
+
+This shows that the example works. It says nothing about how much malware DeadDuck finds.
+
 ## The reviews
 
 Each one says what was tried, what is not known, and what differs from the plan.

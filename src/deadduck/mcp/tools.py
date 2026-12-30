@@ -286,6 +286,7 @@ class Desk:
             "case": case.id,
             "title": clean(case.title),
             "no_verdict": view["no_verdict"],
+            **({"practice": view["practice"]} if view["practice"] else {}),
             "experimental": view["experimental"],
             "to_check": [f"F-{number}" for number in summary["to_check"]],
             "reassuring": [f"F-{number}" for number in summary["reassuring"]],

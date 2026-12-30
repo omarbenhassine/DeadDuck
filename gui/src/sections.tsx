@@ -141,6 +141,7 @@ export function Addresses({ view }: { view: CaseView }) {
         Ordinary software contains such traces too. Check one before you block it. Addresses are
         written so that they cannot be opened by accident.
       </p>
+      {view.practice ? <p>{view.practice}</p> : null}
       <div className="wide">
         <table>
           <thead>

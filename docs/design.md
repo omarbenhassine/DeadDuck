@@ -390,7 +390,7 @@ The head mark and wordmark lead to the case list. Then come "Cases" and "This co
 
 | State | Picture |
 |---|---|
-| **Empty.** The drawing, "No cases yet", and what to do | ![An empty case list with the drawing of the duck and the title "No cases yet".](images/design/cases-empty.webp) |
+| **Empty.** The drawing, "No cases yet", what to do, and a quiet button for the [practice case](practice.md) | ![An empty case list with the drawing of the duck, the title "No cases yet", and the button "Open the practice case".](images/design/cases-empty.webp) |
 | **Files held over the page.** The border becomes solid and orange. The words stay the same. *Demo state* | ![The place to drop files with a solid orange border while files are held over it.](images/design/cases-drop.webp) |
 | **Error.** The list stays, with the message above it. *Demo state* | ![An error box above the list says "DeadDuck does not answer. Is it still running?"](images/design/cases-error.webp) |
 
