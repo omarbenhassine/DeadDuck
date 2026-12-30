@@ -11,14 +11,14 @@ DeadDuck takes a suspicious file apart on your own computer, and shows blue team
 
 [![Licence: MIT](docs/images/badge-licence.svg)](LICENSE)
 ![Platform: Linux x86-64, Windows through WSL2](docs/images/badge-platform.svg)
-[![Status: early development](docs/images/badge-status.svg)](docs/testing.md)
+[![Status: public beta](docs/images/badge-status.svg)](docs/known-problems.md)
 
 [Quick start](#quick-start) · [What it reads](#what-it-can-analyse) · [Safety](#safety) · [Limits](#limits-and-known-problems) · [Guides](#guides)
 
 </div>
 
 > [!WARNING]
-> **Early development. DeadDuck gives no verdict.** It shows evidence, and you decide. Nobody has measured how much real malware it catches. It has never been used with a real sandbox or a real AI model. See [what was tested](docs/testing.md).
+> **Public beta. DeadDuck gives no verdict.** It shows evidence, and you decide. **Detection has not been measured on real malware.** Read the [known problems](docs/known-problems.md) first.
 >
 > **Never use real malware on an everyday computer.** Read [Safety](#safety) first.
 
@@ -31,38 +31,31 @@ DeadDuck takes a suspicious file apart on your own computer, and shows blue team
 - **You can check every finding.** It points to exact bytes, a line, a function or an event. DeadDuck refuses a finding whose evidence is not in the file.
 - **It follows what is hidden inside.** An email can lead to an archive, a script and a decoded command. Each one is checked in the same case.
 - **It says what it did not see.** Failed and missing checks are listed in every case.
-- **It works offline.** Building needs a network, scanning does not. A sample goes to a sandbox only after you approve that run.
+- **It works offline.** Neither installing nor scanning needs a network. A sample goes to a sandbox only after you approve that run.
 - **AI is optional and experimental.** An AI can suggest findings in cases that you share with it. [It cannot add or change a finding](docs/ai.md).
 
 Use it from the command line, in a local web GUI, or from an AI program through its MCP server.
 
 ## Quick start
 
-There is no ready-made release. You build DeadDuck once, then install the result.
-
 **You need**
 
 - Linux on x86-64, or Windows with Ubuntu in WSL2. Ubuntu 24.04 was tested. Docker Desktop, macOS and ARM were not.
 - [Docker Engine](https://docs.docker.com/engine/install/), and a user who may run `docker`
-- Git, [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 22 or newer, for the build
-- 8 GB of memory and 15 GB of free disk space. Building used 9 GB on one computer and 11 GB on another.
+- 8 GB of memory and 10 GB of free disk space
 
 On Windows, run every command inside Ubuntu.
 
-### 1. Build and install
+### 1. Install
 
-The build downloads the analysis tools. It took minutes on a fast connection, and over an hour on a slow one.
+Get the installer and its signature from the [releases](https://github.com/omarbenhassine/deadduck/releases). If there is none on that page, the beta is not out yet. **[Check the download](docs/verify.md) before you unpack it.** Then:
 
 ```sh
-git clone https://github.com/omarbenhassine/DeadDuck.git
-cd DeadDuck
-uv sync
-uv run python tools/make_bundle.py
-tar -xf dist/deadduck-*-linux-x86_64.tar -C dist
-dist/deadduck-*-linux-x86_64/install.sh
+tar -xf deadduck-0.1.0b1-linux-x86_64.tar
+deadduck-0.1.0b1-linux-x86_64/install.sh
 ```
 
-On Ubuntu and Debian, the installer asks for `sudo` once, to allow the isolation layer. It ends with a check of your computer:
+It needs no network. On Ubuntu and Debian, it asks for `sudo` once, to allow the isolation layer. It ends with a check of your computer:
 
 ```text
   ✓ Analysis tools   25 of 25 ready
@@ -73,32 +66,33 @@ DeadDuck is ready.
 
 If the shell does not find `deadduck` afterwards, open a new terminal, or add `~/.local/bin` to your `PATH`.
 
-### 2. Scan a harmless test file
+### 2. Open the practice case
 
-This makes the [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/), which exists to test security tools. Your antivirus may react to it too.
+A harmless, invented email shows you how DeadDuck works. It is part of the program.
 
 ```sh
-cd ~
-printf '%s%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR' '-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > eicar.txt
-deadduck scan eicar.txt
+deadduck practice
 ```
-
-You should see this:
 
 ```text
-Case 0001   eicar.txt   1 file   1 s
+Case 0001   Practice case   5 files   5 s
 
-RESULT  ▲ 1 finding to check
+NOTE    This is DeadDuck's practice case. Everything in it is invented, so do not put
+        its addresses or hashes on a block list. It says nothing about how much
+        malware DeadDuck finds.
+
+RESULT  ▲ 2 findings to check
         Look at the evidence below and decide.
         DeadDuck gives no verdict, because nobody has measured how much malware it finds.
-  + EICAR test file: harmless, and made to test security tools                F-1     high
+  + Starts PowerShell with an encoded command, which hides what it does       F-5     high
+  + The receiving server could not confirm the sender (DMARC, SPF failed)     F-2     medium
 
-NEXT  deadduck show F-1
+NEXT  deadduck show F-5
 ```
 
-`deadduck show F-1` prints the bytes behind that finding.
+[The guide](docs/practice.md) leads you through it in about five minutes. [Pictures](docs/demo.md) show the same in the web interface.
 
-### 3. Open the web GUI
+### 3. Open the web interface
 
 ```sh
 deadduck gui
@@ -106,7 +100,7 @@ deadduck gui
 
 Your browser opens with the case in the list. If it does not, copy the address from the terminal. Only this computer can reach the page. Press Ctrl-C to stop.
 
-The [full quick start](docs/quick-start.md) covers computers without a network, more commands, updating and removing.
+The [full quick start](docs/quick-start.md) covers Windows, computers without a network, updating, going back and removing.
 
 ## What it can analyse
 
@@ -157,18 +151,21 @@ DeadDuck does not run samples itself. It can [send one to your own CAPEv2 sandbo
 
 ## Limits and known problems
 
-- **Detection is unmeasured.** Missed malware is likely. "Nothing stands out" never means "safe".
-- **False alarms are only partly known.** None of 346 harmless files raised an alarm. They came from open-source projects, not from office mail or commercial software.
-- **Large programs are slow.** Some checks can take up to 15 minutes for each file.
-- **Some files are recognised but not opened**, such as Inno Setup installers and encoded scripts (`.vbe`, `.jse`).
-- **The team server has no second factor.** Keep it inside your own network or VPN.
-- **Passing the installer on has conditions.** Some tools in it ask you to offer their source code too. [Read the licences](docs/licences.md) first.
+**Detection has not been measured on real malware.** Missed malware is likely. "Nothing stands out" never means that a file is safe.
+
+The [known problems](docs/known-problems.md) say what else can go wrong, who is affected and what to do meanwhile. Nobody outside the project has tested the isolation yet, and a real sandbox and a real AI model were never tried. [What was tested](docs/testing.md) has the results.
+
+**Passing the installer on has conditions.** Some tools in it ask you to offer their source code too. [Read the licences](docs/licences.md) first.
 
 ## Guides
 
 | To do this | Read |
 |---|---|
-| Install and update DeadDuck | [Quick start](docs/quick-start.md) |
+| Install, update, go back or remove DeadDuck | [Quick start](docs/quick-start.md) |
+| Check that a download is genuine | [Check a download](docs/verify.md) |
+| Learn how DeadDuck works, on a harmless example | [Practice case](docs/practice.md) and [pictures](docs/demo.md) |
+| See what does not work, and what was never tried | [Known problems](docs/known-problems.md) |
+| See what changed between versions | [Change log](CHANGELOG.md) |
 | Look up a command, or call it from a script | [Command line guide](docs/cli.md) |
 | Back up your cases, and restore them | [Back up and restore](docs/backup.md) |
 | Understand a result | [What DeadDuck tells you](docs/verdicts.md) and [file types](docs/file-types.md) |
@@ -183,7 +180,9 @@ DeadDuck does not run samples itself. It can [send one to your own CAPEv2 sandbo
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for the rules and the checks to run. [Design decisions](docs/decisions) explain why things are the way they are. To run the tests:
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for the rules and the checks to run. [Design decisions](docs/decisions) explain why things are the way they are. [How a release is made](docs/releasing.md) is for the owner.
+
+To run the tests, you need Git, [uv](https://docs.astral.sh/uv/) and Python 3.13, which uv can get:
 
 ```sh
 uv sync

@@ -32,4 +32,11 @@ The [threat model](docs/threat-model.md) says what each wall is for, and which t
 
 ## Supported versions
 
-There is no release yet. Fixes go to the main branch.
+| Version | Gets fixes |
+|---|---|
+| The newest one on the [releases page](https://github.com/omarbenhassine/deadduck/releases) | Yes |
+| Every older one | No. Install the newest one |
+
+A fix comes as a new version, because a published one cannot be changed. DeadDuck does not look for updates by itself. To hear of new versions, choose **Watch, Custom, Releases** on the [repository's page](https://github.com/omarbenhassine/deadduck).
+
+If a version is harmful, a [security advisory](https://github.com/omarbenhassine/deadduck/security/advisories) says so. [How to check a download](docs/verify.md), and [how to go back](docs/quick-start.md#go-back-after-a-bad-update).

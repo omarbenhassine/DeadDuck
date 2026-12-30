@@ -129,8 +129,9 @@ An AI sees only cases that a person shared, and has no tool for sharing, approvi
 | A part of the installer was swapped | `test_make_bundle.py`: `test_a_download_that_is_not_the_expected_file_is_refused` |
 | A library of the Python program or the web interface has a known flaw | `pip-audit` and `npm audit`, in every run of GitHub's checks |
 | A package or tool inside an image has a known flaw | A weekly job compares every image with the public list of known flaws, and fails if a critical one could have been fixed for more than a week (`tools/scan_images.py`, `test_scan_images.py`: `test_only_critical_flaws_that_had_time_for_a_fix_fail`). It sees Debian, Python, Java and Go parts. It does **not** see tools that are plain files: gVisor's own code, 7-Zip, Ghidra, ILSpy, and the Java and .NET runtimes |
-| The installer that you downloaded was swapped | **No test.** There is no release yet. A signed release is planned |
-| Somebody takes over the maintainer's GitHub account | **No test.** One person maintains DeadDuck, and nobody else has to approve a change |
+| The installer that you downloaded was swapped | [You can check its signature](verify.md). `tests/release/test_verify.py` runs those commands on a file that another project signed, and on wrong ones. DeadDuck's own signature is **not tested** before the first release |
+| A pull request, a cache or a tool wants to get into a signed release | The job that signs runs nothing from the repository and waits for the owner. No job uses a cache. Every action and download is pinned. `test_check_release.py` holds the refusals. **No test** attacks the workflow itself |
+| Somebody takes over the maintainer's GitHub account | **No test.** One person maintains DeadDuck, and nobody else has to approve a change. Such a person can sign a release too |
 
 ## Outside these walls
 

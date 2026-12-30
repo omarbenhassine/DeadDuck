@@ -69,25 +69,43 @@ UNUSED = [
     "lib/python3.13/tkinter",
     "lib/python3.13/turtledemo",
 ]
+# These keep their folders, so that every link between them works without a network.
 PAGES = [
     "LICENSE",
-    # The quick start and the command line guide, with every page that they link to.
+    "CHANGELOG.md",
+    "SECURITY.md",
     "docs/ai.md",
     "docs/backup.md",
     "docs/cli.md",
+    "docs/decisions/0002-gvisor-inside-an-ordinary-container.md",
+    "docs/decisions/0004-launch-goals.md",
+    "docs/decisions/0007-signed-releases-and-one-way-back.md",
     "docs/draft-rules.md",
     "docs/file-types.md",
+    "docs/known-problems.md",
     "docs/lab.md",
     "docs/licences.md",
+    "docs/memory.md",
     "docs/practice.md",
     "docs/privacy.md",
     "docs/quick-start.md",
+    "docs/reviews/phase-1.md",
+    "docs/reviews/phase-2.md",
+    "docs/reviews/phase-3.md",
+    "docs/reviews/phase-4.md",
+    "docs/reviews/phase-5.md",
+    "docs/rule-bundles.md",
     "docs/safe-handling.md",
     "docs/sandbox.md",
     "docs/team.md",
     "docs/testing.md",
+    "docs/threat-model.md",
+    "docs/trials/2026-12-isolation.md",
     "docs/verdicts.md",
     "docs/verify.md",
+    "tools/lab/firewall.nft",
+    "tools/lab/guest_check.py",
+    "tools/lab/linux_guest.py",
 ]
 
 
@@ -268,7 +286,8 @@ def main() -> int:
         for script in SCRIPTS:
             shutil.copy(ROOT / "tools/installer" / script, folder)
         for page in PAGES:
-            shutil.copy(ROOT / page, folder)
+            (folder / page).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / page, folder / page)
         (folder / "VERSION").write_text(__version__ + "\n", encoding="utf-8")
         (folder / "layout").write_text(f"{len(load_migrations())}\n", encoding="utf-8")
         write_needs(folder)

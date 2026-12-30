@@ -1,6 +1,6 @@
 # What was tested
 
-This page brings together the results of the five phase reviews, so that you can judge how far to trust DeadDuck. All results are from December 2026 and version 0.0.1.
+This page brings together the results of the five phase reviews, so that you can judge how far to trust DeadDuck. All results are from December 2026. They are for version 0.0.1, or for the code that became 0.1.0b1.
 
 **In short:** the parts work together, and false alarms look rare on the harmless files tried. **How much real malware DeadDuck catches is unknown.**
 
@@ -54,6 +54,8 @@ See also the [threat model](threat-model.md).
 
 `tools/scan_images.py` compares what is in every image with the public list of known flaws. It runs every week on GitHub.
 
+**On 29 December 2026** the 26 images of version 0.1.0b1 had 143 known flaws: 3 critical, 39 high, and 11 that nobody has rated yet. 8 of the 143 have a fix.
+
 On 27 December 2026 the images moved from Debian 12 to Debian 13:
 
 | | Debian 12 | Debian 13 |
@@ -77,7 +79,7 @@ The same flaw counts once for each package version that has it. So the 3 critica
 | C++ library (GCC) | 2 | Not ruled out. Some tools use this library, and whether they use the parts with the flaws is unknown |
 | Guava | 1 | Not ruled out. It needs a stored Java object from the sample. Whether Ghidra or jadx ever reads one is unknown |
 
-If a sample could use one of them, the walls around the worker would still stand.
+A sample that uses one of them still has to break the walls around its worker.
 
 The scan does not see tools that are plain files: gVisor's own code, 7-Zip, Ghidra, ILSpy, and the Java and .NET runtimes. It also misses libraries that a tool has built in, such as the SQLite 3.53.1 inside ONNX Runtime, which the `identify` image uses. Their new versions have to be watched by hand.
 
@@ -118,12 +120,15 @@ The release workflow tests exactly the files that it signs later. It also runs [
 
 | What | Result |
 |---|---|
+| The right file, with a network | Accepted |
 | The right file, with no network and no GitHub account | Accepted |
 | The same file with one changed byte | Refused |
 | Signed by another repository, by another workflow, or for another version | Refused |
-| Every file in the installer belongs to a part in the list of components, or is named as an exception | Yes, for version 0.0.1 on 2026-12-29: 939 parts, each with a licence |
+| Every file in the installer belongs to a part in the list of components, or is named as an exception | Yes, for version 0.1.0b1 on 2026-12-29: 939 parts, each with a licence |
 
-**Not tested:** the check of a file that DeadDuck itself has signed. There is none yet.
+The workflow ran whole on GitHub for the first time on 2026-12-30, as a rehearsal: it built and tested everything, and signed nothing.
+
+**Not tested:** the signing, and the check of a file that DeadDuck itself has signed. There is none yet.
 
 ## The practice case
 

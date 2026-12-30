@@ -229,3 +229,38 @@ reason = "DeadDuck's logo for a dark page, for the README. A picture, made from 
 path = "docs/images/logo-on-light.png"
 sha256 = "91f60f57c6c5c8d00d928bad12bd4f86b78a4200c17d54bce247422aa1a9b9dc"
 reason = "DeadDuck's logo for a light page, for the README. A picture, made from the project's own logo."
+
+[[file]]
+path = "docs/images/demo/start.webp"
+sha256 = "4c4b9ca5786f033788805f15dbdf9501299d2831ddad3c48f3bf5ad10935cfba"
+reason = "The empty case list of DeadDuck, with the button for the practice case. A picture of the harmless practice case, made by gui/demo/record.mjs."
+
+[[file]]
+path = "docs/images/demo/result.webp"
+sha256 = "ca0b9b8dd19b9d769297799b18109ff3a5367dee10103a349d140048f2bc6d2c"
+reason = "The practice case with two findings to check, what the result does not tell, and what to do next. A picture of the harmless practice case, made by gui/demo/record.mjs."
+
+[[file]]
+path = "docs/images/demo/files.webp"
+sha256 = "9e6ed70adc5e3ad436a69e14c86c60fcf4308c52b11ee4e7a5b11d0ca959fa37"
+reason = "The five files of the practice case, from the email to the hidden command. A picture of the harmless practice case, made by gui/demo/record.mjs."
+
+[[file]]
+path = "docs/images/demo/command.webp"
+sha256 = "0685eaae7dfc511038c1cb2b79d5c7e467f73ebeaefcd4364edcd25440599c03"
+reason = "The hidden command, decoded. A picture of the harmless practice case, made by gui/demo/record.mjs."
+
+[[file]]
+path = "docs/images/demo/evidence.webp"
+sha256 = "5e5c6c55559c5ab8564d9d439b3614c6af16813f591eccd83c83ef2759e00e60"
+reason = "A finding beside the bytes that it points to. A picture of the harmless practice case, made by gui/demo/record.mjs."
+
+[[file]]
+path = "docs/images/demo/unchecked.webp"
+sha256 = "f4972f4134bd6f84fc3f32bbee49ebf7de803825a3eb32dd2f848b87dcda384a"
+reason = "The result again, which says that every check ran to the end. A picture of the harmless practice case, made by gui/demo/record.mjs."
+
+[[file]]
+path = "docs/images/demo/report.webp"
+sha256 = "0e910a56942ececd8d903fa4a1af5a847b6fd9ba27fd3781f698151bfa4c1b3e"
+reason = "The report with its preview. A picture of the harmless practice case, made by gui/demo/record.mjs."

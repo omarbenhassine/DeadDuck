@@ -53,7 +53,7 @@ The analysis tools are images in Docker, with names that begin with `deadduck-`.
 
 ## Inside the analysis tools
 
-DeadDuck contains programs that other people wrote. One of them tries to report on its use: onnxruntime from Microsoft, which the [file type check](file-types.md) needs. DeadDuck switches this off. It could not have worked before either, because every analysis tool runs in a container without a network. The [threat model](https://github.com/omarbenhassine/deadduck/blob/main/docs/threat-model.md#1-between-a-sample-and-the-computer) names the tests for that.
+DeadDuck contains programs that other people wrote. One of them tries to report on its use: onnxruntime from Microsoft, which the [file type check](file-types.md) needs. DeadDuck switches this off. It could not have worked before either, because every analysis tool runs in a container without a network. The [threat model](threat-model.md#1-between-a-sample-and-the-computer) names the tests for that.
 
 ## How this page was checked
 
