@@ -1,7 +1,7 @@
 name: Release
 
 # Builds what people download, tests exactly those files, signs them and drafts a release. The owner
-# starts it by pushing a tag such as v0.1.0b1, approves the signing, and publishes the draft.
+# starts it by pushing a tag such as v0.1.0b2, approves the signing, and publishes the draft.
 #
 # Started by hand, or by a pull request that changes how a release is made, it is a rehearsal: it
 # builds and tests the same files, and does not sign them. No job here restores a cache, because
@@ -22,6 +22,7 @@ on:
       - src/deadduck/plugins/*/requirements.txt
       - tests/release/**
       - tools/check_release.py
+      - tools/follow_guide.py
       - tools/licences.toml
       - tools/make_bundle.py
       - tools/make_components.py
@@ -221,8 +222,31 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # What every user does first. A signature is no use if the guide for checking it does not work.
+  check:
+    needs: [build, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: made
+      - name: Follow the guide for checking a download, with the signed files
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          mkdir download
+          cp "made/files/deadduck-$VERSION-linux-x86_64.tar" \
+            "made/signature/deadduck-$VERSION.sigstore.json" download/
+          python3 tools/follow_guide.py download
+
   draft:
-    needs: [build, film, sign]
+    needs: [build, film, sign, check]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

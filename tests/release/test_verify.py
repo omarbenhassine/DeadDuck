@@ -3,25 +3,27 @@
     uv run pytest -m release tests/release
 
 Everything is pinned, so the answers stay the same. The file is a package of the Sigstore project,
-signed by a workflow on GitHub in the same way as DeadDuck's releases.
+signed by a workflow on GitHub in the same way as DeadDuck's releases. One more is DeadDuck's own.
 """
 
 import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from deadduck import __version__
 from make_bundle import ROOT, fetch
 
 pytestmark = pytest.mark.release
 
 PAGE = ROOT / "docs/verify.md"
-OURS = "omarbenhassine/deadduck"
+OURS = "omarbenhassine/DeadDuck"
 THEIRS = "sigstore/sigstore-js"
 KEYS = "https://raw.githubusercontent.com/sigstore/root-signing/fc2cb4b05d8c6e92c7724b994f8523cc3974dd93/targets/trusted_root.json"
 PROVENANCE = "https://slsa.dev/provenance/v1"
@@ -69,11 +71,15 @@ def check(
     network: bool = False,
 ) -> tuple[int, str]:
     """Run the command of the page. Only the names are other ones, and npm counts in SHA-512."""
-    changed = command.replace("deadduck-0.1.0b1-linux-x86_64.tar", file)
-    changed = changed.replace("deadduck-0.1.0b1.sigstore.json", "signature.json")
+    changed = command.replace(f"deadduck-{__version__}-linux-x86_64.tar", file)
+    changed = changed.replace(f"deadduck-{__version__}.sigstore.json", "signature.json")
     changed = changed.replace(OURS, repository).replace("release.yml", workflow)
-    changed = changed.replace("refs/tags/v0.1.0b1", ref).rstrip() + " --digest-alg sha512"
-    assert "0.1.0b1" not in changed
+    changed = changed.replace(f"refs/tags/v{__version__}", ref).rstrip() + " --digest-alg sha512"
+    assert __version__ not in changed
+    return run(folder, changed, network=network)
+
+
+def run(folder: Path, command: str, *, network: bool = False) -> tuple[int, str]:
     # As a person sees it who has no account at GitHub.
     environment = {"PATH": os.environ["PATH"], "HOME": str(folder), "GH_FORCE_TTY": "1"}
     if not network:  # Then every way out ends here.
@@ -82,7 +88,7 @@ def check(
         environment["HTTPS_PROXY"] = proxy
     [path] = re.findall(r"^export PATH=.*$", commands()[0], re.MULTILINE)
     done = subprocess.run(
-        ["sh", "-c", f"{path}\n{changed}"],
+        ["sh", "-c", f"{path}\n{command}"],
         cwd=folder,
         env=environment | {"NO_COLOR": "1"},
         capture_output=True,
@@ -113,6 +119,21 @@ def test_anything_else_is_refused(folder: Path, change: dict[str, Any], reason: 
     assert code != 0
     assert reason in answer
     assert "✓" not in answer
+
+
+def test_a_file_that_deadduck_signed(folder: Path) -> None:
+    """The names in the guide have to be written as in the signature, capital letters too.
+
+    Version 0.1.0b1 was signed and not published, because they were not.
+    """
+    for signed in (ROOT / "tests/fixtures/release").iterdir():
+        shutil.copy(signed, folder)
+    first = commands()[3].replace(f"deadduck-{__version__}-linux-x86_64.tar", "SUMS")
+    first = first.replace(__version__, "0.1.0b1").replace("SUMS", "deadduck-0.1.0b1-SHA256SUMS")
+    code, answer = run(folder, first)
+    assert (code, "✓ Verification succeeded!" in answer) == (0, True), answer
+    code, answer = run(folder, first.replace("v0.1.0b1", "v0.1.0b2"))
+    assert (code != 0, "✗ Policy verification failed" in answer) == (True, True), answer
 
 
 def test_the_same_with_a_network(folder: Path) -> None:

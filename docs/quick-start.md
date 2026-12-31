@@ -20,7 +20,7 @@ DeadDuck runs inside Ubuntu, which Windows runs through WSL2. This was done once
 
 ## 1. Download and check
 
-From the [releases](https://github.com/omarbenhassine/deadduck/releases), get the installer, `deadduck-0.1.0b1-linux-x86_64.tar`, and its signature, `deadduck-0.1.0b1.sigstore.json`. If there is none on that page, the beta is not out yet. For another version, change the number in the commands below.
+From the [releases](https://github.com/omarbenhassine/deadduck/releases), get the installer, `deadduck-0.1.0b2-linux-x86_64.tar`, and its signature, `deadduck-0.1.0b2.sigstore.json`. If there is none on that page, the beta is not out yet. For another version, change the number in the commands below.
 
 **[Check the download](verify.md) before you unpack it.** That takes about a minute. The page also says how to do it on a computer without a network.
 
@@ -31,8 +31,8 @@ You can also [build the installer yourself](#build-it-yourself).
 ## 2. Install it
 
 ```sh
-tar -xf deadduck-0.1.0b1-linux-x86_64.tar
-deadduck-0.1.0b1-linux-x86_64/install.sh
+tar -xf deadduck-0.1.0b2-linux-x86_64.tar
+deadduck-0.1.0b2-linux-x86_64/install.sh
 ```
 
 The installer needs no network. It first checks your computer, the free space and its own files, and changes nothing if something is missing. On Ubuntu and Debian it asks for `sudo` once, to allow DeadDuck's isolation layer. It ends with a check of the computer, which you can repeat with `deadduck doctor`.

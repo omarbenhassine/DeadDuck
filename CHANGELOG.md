@@ -4,9 +4,9 @@ What changed for the people who use DeadDuck. The format follows [Keep a Changel
 
 Before 1.0, any new version can change commands and files. This page then says so, and says whether you can go back.
 
-## [0.1.0b1] - 2026-12-31
+## [0.1.0b2] - 2027-01-01
 
-The first public beta. It is for blue teams who want to try DeadDuck, first on harmless files.
+The first public beta. Version 0.1.0b1 was signed but never published, because the command for checking the download did not work. It is for blue teams who want to try DeadDuck, first on harmless files.
 
 **Read the [known problems](docs/known-problems.md) before you rely on anything.** Detection has not been measured on real malware. DeadDuck shows evidence and gives no verdict.
 
@@ -44,4 +44,4 @@ Sandbox, AI and several kinds of files are [experimental](docs/testing.md).
 - **From 0.0.1:** your cases stay. There is no way back to 0.0.1, so [save a copy](docs/backup.md) first. [What 0.0.1 leaves behind](docs/quick-start.md#from-version-001) has to be deleted by hand.
 - **From this version on:** you can go back once, to the version from just before the last update. If the update changed the layout of the database, cases from after the update are lost by going back. Deleting a case can remove the way back.
 
-[0.1.0b1]: https://github.com/omarbenhassine/deadduck/releases/tag/v0.1.0b1
+[0.1.0b2]: https://github.com/omarbenhassine/deadduck/releases/tag/v0.1.0b2

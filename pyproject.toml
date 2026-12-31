@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "deadduck"
-version = "0.1.0b1"
+version = "0.1.0b2"
 description = "Private malware analysis workspace that links every finding to its evidence"
 readme = "README.md"
 requires-python = ">=3.12"

@@ -31,4 +31,4 @@ DeadDuck gets a ready-made installer. Whoever swaps it owns the computers of the
 
 ## How it is tested
 
-`tests/installer` updates, goes back and removes with two real installers, and kills each script at every step. `tests/release` runs the commands of the guide on a file that another project signed. `tests/unit/test_check_release.py` holds the refusals. [What was tested](../testing.md) has the results.
+`tests/installer` updates, goes back and removes with two real installers, and kills each script at every step. `tests/release` runs the commands of the guide on a file that another project signed, and on one that DeadDuck signed. The release workflow runs them again on each new release, before it makes the draft. `tests/unit/test_check_release.py` holds the refusals. [What was tested](../testing.md) has the results.
