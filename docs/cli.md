@@ -2,7 +2,7 @@
 
 `deadduck` takes suspicious files apart on your own computer, keeps them in numbered cases, and links every finding to its evidence. **It gives evidence and no verdict**: it never says that a file is malicious or safe, and "Nothing stands out" does not mean safe.
 
-This page covers every command of version 0.1.0b1. The commands were run, and the output below them is real. It is shortened only where you see `...`. [What was not tested](#what-was-not-tested) lists the rest.
+This page covers every command of version 0.1.0b2. The commands were run, and the output below them is real. It is shortened only where you see `...`. [What was not tested](#what-was-not-tested) lists the rest.
 
 > [!WARNING]
 > Never use real malware on an everyday computer. Read [Handling samples safely](safe-handling.md) first.

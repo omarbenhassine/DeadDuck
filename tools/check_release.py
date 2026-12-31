@@ -1,6 +1,6 @@
 """Refuses to build a release from the wrong commit. For the release workflow on GitHub.
 
-    uv run python tools/check_release.py v0.1.0b1
+    uv run python tools/check_release.py v0.1.0b2
 
 The tag has to name the version in pyproject.toml. The commit has to be on main, with green checks.
 The signing step has to wait for a person, and there must be no release with this tag yet.

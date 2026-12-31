@@ -51,8 +51,8 @@ On Windows, run every command inside Ubuntu.
 Get the installer and its signature from the [releases](https://github.com/omarbenhassine/deadduck/releases). If there is none on that page, the beta is not out yet. **[Check the download](docs/verify.md) before you unpack it.** Then:
 
 ```sh
-tar -xf deadduck-0.1.0b1-linux-x86_64.tar
-deadduck-0.1.0b1-linux-x86_64/install.sh
+tar -xf deadduck-0.1.0b2-linux-x86_64.tar
+deadduck-0.1.0b2-linux-x86_64/install.sh
 ```
 
 It needs no network. On Ubuntu and Debian, it asks for `sudo` once, to allow the isolation layer. It ends with a check of your computer:

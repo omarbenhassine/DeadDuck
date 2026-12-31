@@ -1,6 +1,6 @@
 # What was tested
 
-This page brings together the results of the five phase reviews, so that you can judge how far to trust DeadDuck. All results are from December 2026. They are for version 0.0.1, or for the code that became 0.1.0b1.
+This page brings together the results of the five phase reviews, so that you can judge how far to trust DeadDuck. All results are from December 2026. They are for version 0.0.1, or for the code that became 0.1.0b1. Version 0.1.0b2 has the same program, with other guides.
 
 **In short:** the parts work together, and false alarms look rare on the harmless files tried. **How much real malware DeadDuck catches is unknown.**
 
@@ -116,7 +116,7 @@ GitHub's checks compare [the privacy page](privacy.md) with a fresh installation
 
 ## The files of a release
 
-The release workflow tests exactly the files that it signs later. It also runs [the guide for checking a download](verify.md) on a file that another project has signed in the same way.
+The release workflow tests exactly the files that it signs later. It also runs [the guide for checking a download](verify.md) on two signed files, one from another project and one from DeadDuck 0.1.0b1. After the signing, it follows the guide with the new files too.
 
 | What | Result |
 |---|---|
@@ -128,7 +128,7 @@ The release workflow tests exactly the files that it signs later. It also runs [
 
 The workflow ran whole on GitHub for the first time on 2026-12-30, as a rehearsal: it built and tested everything, and signed nothing.
 
-**Not tested:** the signing, and the check of a file that DeadDuck itself has signed. There is none yet.
+Version 0.1.0b1 was the first one to be signed, on 2026-12-31. The signature was good, but the command in the guide refused it, because it wrote the name of the repository in small letters. So 0.1.0b1 was not published. The guide now accepts its files, also without a network.
 
 ## The practice case
 

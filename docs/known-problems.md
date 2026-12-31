@@ -2,7 +2,7 @@
 
 > **Detection has not been measured on real malware.** Nobody knows how much DeadDuck misses. "Nothing stands out" never means that a file is safe.
 
-This page is for version 0.1.0b1, the public beta. The most serious problems come first. "Since 0.0.1" means that it was never different. Version 0.0.1 was never published.
+This page is for version 0.1.0b2, the public beta. The most serious problems come first. "Since 0.0.1" means that it was never different. Versions 0.0.1 and 0.1.0b1 were never published.
 
 Is something missing here? [Open an issue](https://github.com/omarbenhassine/deadduck/issues). If it could put analysts at risk, follow the [security policy](../SECURITY.md) instead.
 
@@ -108,14 +108,14 @@ Is something missing here? [Open an issue](https://github.com/omarbenhassine/dea
 - **What happens:** if an update changed the layout of the database, going back brings back the copy from before the update. Cases, notes and results since then are not in it. You can go back only once.
 - **Who:** everybody who goes back after such an update
 - **Meanwhile:** save the reports that you need first. `go-back.sh` lists the cases before it changes anything. [Go back after a bad update](quick-start.md#go-back-after-a-bad-update)
-- **Since:** 0.1.0b1. Version 0.0.1 had no way back at all
+- **Since:** 0.1.0b2. Version 0.0.1 had no way back at all
 
 ### Deleting a case can remove the way back
 
 - **What happens:** older copies of the database hold the deleted case too, so they are deleted with it. This is on purpose.
 - **Who:** everybody who deletes a case soon after an update
 - **Meanwhile:** see that the new version works before you delete a case.
-- **Since:** 0.1.0b1
+- **Since:** 0.1.0b2
 
 ### Deleted data can stay on the drive
 
@@ -131,13 +131,13 @@ None of this was ever tested. It may work, fail, or give wrong results.
 | Never tried | Who is affected | Meanwhile | Since |
 |---|---|---|---|
 | Real malware | Everybody | Do not rely on DeadDuck alone | 0.0.1 |
-| Installing on a clean computer. This version was tested only on cloud computers, which had Docker and developer tools already | Everybody | Open the [practice case](practice.md) first. If something fails, look at [Troubleshooting](troubleshooting.md) | 0.1.0b1 |
+| Installing on a clean computer. This version was tested only on cloud computers, which had Docker and developer tools already | Everybody | Open the [practice case](practice.md) first. If something fails, look at [Troubleshooting](troubleshooting.md) | 0.1.0b2 |
 | A real CAPE sandbox. Everything ran against an imitation | Everybody who connects one | Compare the case with CAPE's own report | 0.0.1 |
 | A real AI model or AI program | Everybody who connects one | Check each suggestion against its evidence | 0.0.1 |
 | Docker Desktop and Podman | Users of those | Use Docker Engine | 0.0.1 |
 | ARM processors and macOS. There is no installer for them | Users of those | Use Linux on x86-64 | 0.0.1 |
 | Linux distributions other than Ubuntu 24.04 | Users of those | Use Ubuntu 24.04, or open the [practice case](practice.md) first | 0.0.1 |
-| Installing this version on Windows with WSL2, updating it, going back and removing it. Only 0.0.1 was installed there | Users of Windows | [Back up](backup.md) your cases first | 0.1.0b1 |
+| Installing this version on Windows with WSL2, updating it, going back and removing it. Only 0.0.1 was installed there | Users of Windows | [Back up](backup.md) your cases first | 0.1.0b2 |
 | Browsers other than Chromium, and screen readers | Users of those | Use the terminal, which offers the same results | 0.0.1 |
 | The memory of an infected computer | Users of Volatility | Read Volatility's own output too | 0.0.1 |
 | A team in daily use | Nobody, unless you turned it on | Leave the team server off | 0.0.1 |
